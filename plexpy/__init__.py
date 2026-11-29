@@ -3135,7 +3135,7 @@ def generate_first_run_password():
 
     password = secrets.token_urlsafe(12)
     if not CONFIG.HTTP_USERNAME:
-        CONFIG.HTTP_USERNAME = 'tautulli'
+        CONFIG.HTTP_USERNAME = 'tautullby'
     CONFIG.HTTP_PASSWORD = make_hash(password)
     # The login page shows a notice while this password is in use
     CONFIG.HTTP_GENERATED_PASSWORD = CONFIG.HTTP_PASSWORD
@@ -3143,7 +3143,7 @@ def generate_first_run_password():
     CONFIG.HTTP_HASHED_PASSWORD = 1
     CONFIG.JWT_SECRET = generate_uuid()
     CONFIG.write()
-    title = "Tautulli login" if CONFIG.FIRST_RUN_COMPLETE else "Setup wizard login"
+    title = "Tautullby login" if CONFIG.FIRST_RUN_COMPLETE else "Setup wizard login"
     lines = [title, "Username: %s    Password: %s" % (CONFIG.HTTP_USERNAME, password)]
     width = max(len(x) for x in lines) + 4
     for line in ["*" * width] + ["* " + x.ljust(width - 4) + " *" for x in lines] + ["*" * width]:

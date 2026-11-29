@@ -32,12 +32,12 @@ def run():
 
 def test_generates_password(app_config):
     lines = run()
-    assert app_config.HTTP_USERNAME == "tautulli"
+    assert app_config.HTTP_USERNAME == "tautullby"
     box = lines[1:-1]
     assert len(lines) == 4
     assert set(lines[0]) == {"*"} and lines[-1] == lines[0]
     assert all(x.startswith("* ") and x.endswith(" *") and len(x) == len(lines[0]) for x in box)
-    assert "Username: tautulli " in box[1]
+    assert "Username: tautullby " in box[1]
     assert "Setup wizard login " in box[0]
     password = box[1].split("Password: ")[1][:-2].strip()
     assert len(password) >= 16
@@ -90,8 +90,8 @@ def upgrade(app_config, monkeypatch, password=""):
 def test_upgrade_without_password(app_config, monkeypatch):
     config, lines = upgrade(app_config, monkeypatch)
     assert len(lines) == 4
-    assert "Tautulli login " in lines[1]
-    assert "Username: tautulli " in lines[2]
+    assert "Tautullby login " in lines[1]
+    assert "Username: tautullby " in lines[2]
     password = lines[2].split("Password: ")[1][:-2].strip()
     saved = plexpy.config.Config(config._config_file)
     assert check_hash(password, saved.HTTP_PASSWORD)

@@ -156,12 +156,12 @@ jobs:
             REPO: ${{ github.repository }}
             ISSUE NUMBER: ${{ github.event.issue.number }}
 
-            Tautulli is a Python/CherryPy application that monitors Plex Media Server.
+            Tautullby is a Python/CherryPy application that monitors Emby Server.
             This tracker takes bug reports and feature requests only. Support questions
-            belong on Discord: https://tautulli.com/discord
+            belong on Discord: https://github.com/Flawkee/Tautullby/issues
 
             Verify this bug report:
-            - Name any required template field left blank. Those are Tautulli version,
+            - Name any required template field left blank. Those are Tautullby version,
               git branch, commit hash, platform, Python version, browser, and the logs link.
             - Search open and closed issues for a duplicate and link it.
             - Say which this is: bug, feature request, or support question.

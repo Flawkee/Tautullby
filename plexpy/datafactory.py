@@ -19,6 +19,7 @@ import json
 import re
 
 import plexpy
+from plexpy import activity_processor
 from plexpy import common
 from plexpy import database
 from plexpy import datatables
@@ -352,6 +353,8 @@ class DataFactory(object):
             table_name_union = 'sessions'
             # Very hacky way to match the custom where parameters for the unioned table
             custom_where_union = [[c[0].split('.')[-1], c[1]] for c in custom_where]
+            custom_where_union.append([activity_processor.ACTIVE_SESSION_WHERE,
+                                       helpers.timestamp() - common.STALE_PAUSE_SECONDS])
             group_by_union = ['session_key']
 
             columns_union = [
@@ -447,8 +450,7 @@ class DataFactory(object):
 
         if include_activity:
             sessions_alias = ", (CASE WHEN live = 1 THEN 'live' ELSE media_type END) AS media_type_live"
-            sessions_where, sessions_args = datatables.build_custom_where(
-                [[c[0].split('.')[-1], c[1]] for c in custom_where])
+            sessions_where, sessions_args = datatables.build_custom_where(custom_where_union)
             sessions_count = ("SELECT c FROM (SELECT COUNT(DISTINCT session_key) AS c%s "
                               "FROM sessions %s)" % (sessions_alias, sessions_where))
             filtered_count_query = 'SELECT (%s) + (%s) AS filtered_count' % (history_count, sessions_count)

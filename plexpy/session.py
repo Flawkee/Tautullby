@@ -1,6 +1,6 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
-#  This file is part of Tautulli.
+#  This file is part of Tautullby.
 #
 #  Tautulli is free software: you can redistribute it and/or modify
 #  it under the terms of the GNU General Public License as published by
@@ -152,9 +152,37 @@ def allow_session_library(section_id):
     Returns True or False if the section_id is allowed for the current logged in session
     """
     session_library_ids = get_session_shared_libraries()
-    if session_library_ids and str(section_id) not in session_library_ids:
-        return False
-    return True
+    if session_library_ids:
+        return str(section_id) in session_library_ids
+    return not get_session_user_id()
+
+def _emby_visible_items(rating_keys):
+    from plexpy.emby_users import is_emby_user_id
+
+    user_id = get_session_user_id()
+    keys = {str(key) for key in rating_keys if key}
+    if not is_emby_user_id(user_id) or not keys:
+        return keys
+
+    from plexpy.plextv import PlexTV
+
+    native_id = get_session_info().get('emby_user_id')
+    token = get_session_user_token()
+    if not native_id or not token:
+        return set()
+
+    client = PlexTV(token=token)
+    keys = sorted(keys)
+    visible = set()
+    for start in range(0, len(keys), 100):
+        visible.update(client.get_accessible_item_keys(native_id, keys[start:start + 100], token))
+    return visible
+
+
+def allow_session_item(rating_key):
+    """Check media visibility with the logged-in Emby user's permissions."""
+    return str(rating_key) in _emby_visible_items([rating_key])
+
 
 def friendly_name_to_username(list_of_dicts):
     """
@@ -187,11 +215,13 @@ def filter_session_info(list_of_dicts, filter_key=None):
     if filter_key == 'user_id' and session_user_id:
         return [d for d in list_of_dicts if str(d.get('user_id','')) == session_user_id]
 
-    elif filter_key == 'section_id' and session_library_ids:
+    elif filter_key == 'section_id':
+        visible = _emby_visible_items(d.get('rating_key') for d in list_of_dicts)
         new_list_of_dicts = []
 
         for d in list_of_dicts:
-            if str(d.get('section_id','')) not in session_library_ids:
+            if (str(d.get('section_id', '')) not in session_library_ids
+                    or (d.get('rating_key') and str(d['rating_key']) not in visible)):
                 continue
 
             # Rows without a media type cannot be evaluated against the
@@ -240,12 +270,14 @@ def mask_session_info(list_of_dicts, mask_metadata=True):
     session_library_ids = get_session_shared_libraries()
     session_library_filters = get_session_library_filters()
 
+    visible = _emby_visible_items(d.get('rating_key') for d in list_of_dicts) if mask_metadata else set()
+
     keys_to_mask = {
         'user_id': '',
-        'user': 'Plex User',
-        'username': 'Plex User',
+        'user': 'Emby User',
+        'username': 'Emby User',
         'email': '',
-        'friendly_name': 'Plex User',
+        'friendly_name': 'Emby User',
         'user_thumb': common.DEFAULT_USER_THUMB,
         'ip_address': 'N/A',
         'ip_address_public': 'N/A',
@@ -261,41 +293,41 @@ def mask_session_info(list_of_dicts, mask_metadata=True):
         'directors': [],
         'edition_title': '',
         'file': '',
-        'full_title': 'Plex Media',
+        'full_title': 'Emby Media',
         'genres': [],
         'grandparent_guid': '',
         'grandparent_guids': [],
         'grandparent_rating_key': '',
         'grandparent_thumb': common.DEFAULT_POSTER_THUMB,
-        'grandparent_title': 'Plex Media',
+        'grandparent_title': 'Emby Media',
         'grandparent_year': '',
         'guid': '',
         'guids': [],
         'labels': [],
         'library_name': '',
         'media_index': '0',
-        'original_title': 'Plex Media',
+        'original_title': 'Emby Media',
         'originally_available_at': '',
         'parent_guid': '',
         'parent_guids': [],
         'parent_media_index': '0',
         'parent_rating_key': '',
         'parent_thumb': common.DEFAULT_POSTER_THUMB,
-        'parent_title': 'Plex Media',
+        'parent_title': 'Emby Media',
         'parent_year': '',
         'rating_key': '',
         'section_id': '',
         'shared_libraries': [],
-        'sort_title': 'Plex Media',
+        'sort_title': 'Emby Media',
         'studio': '',
         'summary': '',
         'tagline': '',
         'thumb': common.DEFAULT_POSTER_THUMB,
-        'title': 'Plex Media',
+        'title': 'Emby Media',
         'writers': [],
         'year': '',
 
-        'last_played': 'Plex Media',
+        'last_played': 'Emby Media',
     }
 
     list_of_dicts = friendly_name_to_username(list_of_dicts)
@@ -308,7 +340,8 @@ def mask_session_info(list_of_dicts, mask_metadata=True):
         if not mask_metadata:
             continue
 
-        if str(d.get('section_id','')) not in session_library_ids:
+        if (str(d.get('section_id', '')) not in session_library_ids
+                or (d.get('rating_key') and str(d['rating_key']) not in visible)):
             for k, v in metadata_to_mask.items():
                 if k in d: d[k] = metadata_to_mask[k]
             continue

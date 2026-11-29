@@ -20,6 +20,8 @@ def test_parse_skips_betas_and_joins_notes():
         '## v2.1 (2020-01-01)\n\n'
         '* Other:\n'
         '  * Fix: Old.\n'
+        '<!-- Upstream Tautulli releases -->\n'
+        '## v1.0 (2019-01-01)\n'
     )
     assert script.parse(text) == [
         ('2.1.1', '2020-02-02', [('Notes', ['Fix: A &amp; B &lt;x&gt;. Note: More.',

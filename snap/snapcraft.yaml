@@ -1,8 +1,8 @@
-name: tautulli
-adopt-info: tautulli
-summary: A Python based monitoring and tracking tool for Plex Media Server.
+name: tautullby
+adopt-info: tautullby
+summary: A Python based monitoring and tracking tool for Emby Server.
 description: >
-  Tautulli is a 3rd party application that you can run alongside your Plex Media Server to monitor activity and track various statistics. 
+  Tautullby is a 3rd party application that you can run alongside your Emby Server to monitor activity and track various statistics.
   Most importantly, these statistics include what has been watched, who watched it, when and where they watched it, and how it was watched. 
   The only thing missing is "why they watched it", but who am I to question your 42 plays of Frozen. 
   All statistics are presented in a nice and clean interface with many tables and graphs, which makes it easy to brag about your server to everyone else.
@@ -23,7 +23,7 @@ plugs:
     private: true
 
 parts:
-  tautulli:
+  tautullby:
     plugin: dump
     source: .
     # Exclude entries only. One include entry makes snapcraft stage only the included files.
@@ -52,7 +52,7 @@ parts:
       - python3-cryptography
     override-pull: |
       craftctl default
-      git config --global --add safe.directory /data/parts/tautulli/src
+      git config --global --add safe.directory /data/parts/tautullby/src
       TAG_FULL=$(git describe --tag)
       TAG=$(echo $TAG_FULL | grep -oP '(v\d+\.\d+\.\d+(?>-beta)?)')
       BRANCH=$(git rev-parse --abbrev-ref HEAD)
@@ -82,8 +82,8 @@ parts:
       ln -s /usr/bin/python3 usr/bin/python3
 
 apps:
-  tautulli:
-    command: usr/bin/python3 $SNAP/Tautulli.py --datadir $SNAP_USER_COMMON/Tautulli --config $SNAP_USER_COMMON/Tautulli/config.ini --quiet --nolaunch
+  tautullby:
+    command: usr/bin/python3 $SNAP/Tautullby.py --datadir $SNAP_USER_COMMON/Tautulli --config $SNAP_USER_COMMON/Tautulli/config.ini --quiet --nolaunch
     daemon: simple
     restart-condition: on-abnormal
     restart-delay: 5s
@@ -94,4 +94,4 @@ apps:
       - removable-media
     environment:
       PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$PYTHONPATH
-      TAUTULLI_SNAP: "True"
+      TAUTULLBY_SNAP: "True"

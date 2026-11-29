@@ -6,7 +6,7 @@ sys.modules['FixTk'] = None
 block_cipher = None
 
 analysis = Analysis(
-    ['..\\Tautulli.py'],
+    ['..\\Tautullby.py'],
     pathex=['lib'],
     datas=[
         ('..\\data', 'data'),
@@ -29,7 +29,7 @@ exe = EXE(
     pyz,
     analysis.scripts,
     exclude_binaries=True,
-    name='Tautulli',
+    name='Tautullby',
     console=False,
     icon='..\\data\\interfaces\\default\\images\\logo-circle.ico',
     contents_directory='.'
@@ -39,5 +39,5 @@ coll = COLLECT(
     analysis.binaries,
     analysis.zipfiles,
     analysis.datas,
-    name='Tautulli'
+    name='Tautullby'
 )

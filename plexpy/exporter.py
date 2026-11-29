@@ -1925,7 +1925,7 @@ class Export(object):
             user_data = users.Users()
             user_info = user_data.get_details(user_id=self.user_id)
             user_tokens = user_data.get_tokens(user_id=self.user_id)
-            plex_token = user_tokens['server_token']
+            plex_token = user_tokens['server_token'] or ''
         else:
             plex_token = plexpy.CONFIG.PMS_TOKEN
 
@@ -2512,8 +2512,15 @@ class Export(object):
         if not resource_url:
             return
 
-        r = requests.get(resource_url, stream=True)
-        if r.status_code != 200:
+        client = getattr(getattr(item, '_server', None), 'client', None)
+        if client:
+            path = resource_url.removeprefix(client.api_url)
+            if not path.startswith('/Items/'):
+                return
+            r = client.request(path)
+        else:
+            r = requests.get(resource_url, stream=True)
+        if r is None or r.status_code != 200:
             return
 
         if media_type in ('season', 'episode', 'album', 'track'):

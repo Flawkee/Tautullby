@@ -1,0 +1,9 @@
+% if data is None:
+<div class="dashboard-activity-empty">Unable to retrieve current activity.</div>
+% elif not data['sessions']:
+<div class="dashboard-activity-empty">No activity</div>
+% else:
+    % for stream in data['sessions']:
+        <%include file="current_activity_instance.html" args="session=stream"/>
+    % endfor
+% endif

@@ -1,10 +1,20 @@
-/* Tautulli orange, from data/interfaces/default/css/tautulli.css. */
+/* Emby green accents from the Tautullby interface. */
 :root {
-  --ifm-color-primary: #cc7b19;
-  --ifm-color-primary-dark: #b86f17;
-  --ifm-color-primary-darker: #ad6815;
-  --ifm-color-primary-darkest: #8f5612;
-  --ifm-color-primary-light: #e0871c;
-  --ifm-color-primary-lighter: #e38d25;
-  --ifm-color-primary-lightest: #e79f48;
+  --ifm-color-primary: #2c6d30;
+  --ifm-color-primary-dark: #27622b;
+  --ifm-color-primary-darker: #255d29;
+  --ifm-color-primary-darkest: #1f4c22;
+  --ifm-color-primary-light: #307835;
+  --ifm-color-primary-lighter: #337d37;
+  --ifm-color-primary-lightest: #3d913d;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #69c362;
+  --ifm-color-primary-dark: #5abc52;
+  --ifm-color-primary-darker: #52b54b;
+  --ifm-color-primary-darkest: #429f3b;
+  --ifm-color-primary-light: #79cd71;
+  --ifm-color-primary-lighter: #83d17c;
+  --ifm-color-primary-lightest: #9bdc95;
 }

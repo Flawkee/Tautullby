@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Tautulli
+Name=Tautullby
 Comment=Monitor and track your Plex Media Server
-Exec=tautulli
-Icon=com.tautulli.Tautulli
+Exec=tautullby
+Icon=io.github.flawkee.Tautullby
 Terminal=false
 Categories=Network;
 Keywords=Plex;Monitoring;Statistics;

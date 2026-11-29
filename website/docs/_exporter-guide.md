@@ -31,7 +31,7 @@ sidebar_position: 11
 
 ## Introduction
 
-The exporter feature of Tautulli allows you to export metadata and media info from your Plex library. The exporter can be accessed from various locations:
+The exporter feature of Tautullby allows you to export metadata and media info from your Plex library. The exporter can be accessed from various locations:
 
 1. On any library page from the [Collections](./images/exporter_library_collections.png), [Playlists](./images/exporter_library_playlists.png), or [Export](./images/exporter_library_export.png) tabs. This will allow you to export all of your collections, playlists or all items for any library on your Plex server.
 1. On any user page from the [Playlists](./images/exporter_user_playlists.png) tab. This will allow you to export all of a user's playlists for any user on your Plex server.
@@ -41,7 +41,7 @@ Clicking on the export button on any of those pages will open up the [export met
 
 The [metadata exports table](./images/exporter_table.png) on the library, user, or media info page will list all your previous exports and allow you to view or download a copy of the exported files. The download will return the exported file if only a single data file is exported, otherwise the download will return a `zip` archive containing all the exported data files and images. A progress percentage will be shown in the downloads column while an export is in progress. Exports are processed in the background so you may leave the page and check back later when it is complete.
 
-* **Note:** The exporter only exports metadata. There is no import feature available in Tautulli.
+* **Note:** The exporter only exports metadata. There is no import feature available in Tautullby.
 
 
 ## File Formats

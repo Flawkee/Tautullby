@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **THIS IS NOT THE PLACE TO ASK FOR SUPPORT!** Please use [Discord](https://tautulli.com/discord) for support issues.
+        Please search [existing issues](https://github.com/Flawkee/Tautullby/issues) before opening a report.
         **DO NO POST AI GENERATED BUG REPORTS!** Please do not use AI to generate bug reports. You may use AI to assist and provide context, but the report must be written in your own words.
   - type: checkboxes
     id: search-existing
@@ -53,17 +53,17 @@ body:
     id: relevant
     attributes:
       label: Relevant Settings
-      description: Include all settings/configuration that are relevant to your issue. For example, Plex Media Server, newsletter, or notification settings.
+      description: Include all settings/configuration that are relevant to your issue. For example, Emby Server, newsletter, or notification settings.
       placeholder: |
-        - eg. Plex Media Server IP address/port/checkboxes/proxy/etc.
+        - eg. Emby Server IP address/port/checkboxes/proxy/etc.
         - eg. Notification agent configuration/triggers/conditions/text/delay/grouping/etc.
         - eg. Newsletter agent configuration/checkboxes/template/etc.
         - Other settings
   - type: input
     id: version
     attributes:
-      label: Tautulli Version
-      description: Check Tautulli Settings > Help & Info page.
+      label: Tautullby Version
+      description: Check Tautullby Settings > Help & Info page.
       placeholder: eg. v2.7.5
     validations:
       required: true
@@ -71,7 +71,7 @@ body:
     id: branch
     attributes:
       label: Git Branch
-      description: Check Tautulli Settings > Help & Info page.
+      description: Check Tautullby Settings > Help & Info page.
       placeholder: eg. master
     validations:
       required: true
@@ -79,7 +79,7 @@ body:
     id: hash
     attributes:
       label: Git Commit Hash
-      description: Check Tautulli Settings > Help & Info page.
+      description: Check Tautullby Settings > Help & Info page.
       placeholder: eg. 2cc5bf812fe05e0666aeaeb37ed550c59816fb4c
     validations:
       required: true
@@ -87,7 +87,7 @@ body:
     id: platform
     attributes:
       label: Platform and Version
-      description: Check Tautulli Settings > Help & Info page.
+      description: Check Tautullby Settings > Help & Info page.
       placeholder: eg. Windows 10
     validations:
       required: true
@@ -95,7 +95,7 @@ body:
     id: python
     attributes:
       label: Python Version
-      description: Check Tautulli Settings > Help & Info page.
+      description: Check Tautullby Settings > Help & Info page.
       placeholder: eg. 3.14.8
     validations:
       required: true

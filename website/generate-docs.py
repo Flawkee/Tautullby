@@ -7,7 +7,7 @@ docs/exporter-guide.md is docs/_exporter-guide.md with the field tables from
 build_export_docs() in plexpy/exporter.py, the generator behind /exporter_docs.
 The tables replace the marker line.
 
-Both use the libraries bundled in lib/. Neither needs a running Tautulli,
+Both use the libraries bundled in lib/. Neither needs a running Tautullby,
 a config, or a database.
 """
 import os
@@ -46,7 +46,7 @@ commands = len(api._api_docs())
 if commands < MIN_COMMANDS:
     fail('found %d API commands, expected at least %d.' % (commands, MIN_COMMANDS))
 body = api._api_make_md().removeprefix('<pre>').removesuffix('</pre>')
-write('api-reference.md', '---\ntitle: Tautulli API Reference\nsidebar_position: 12\n---\n\n' + body,
+write('api-reference.md', '---\ntitle: Tautullby API Reference\nsidebar_position: 12\n---\n\n' + body,
       commands, 'API commands')
 
 # build_export_docs() escapes < and > for the <pre> page at /exporter_docs.

@@ -60,7 +60,7 @@
                 <li role="presentation"><a id="nav-tabs-general" href="#tabs-general" aria-controls="tabs-general" role="tab" data-toggle="tab">General</a></li>
                 <li role="presentation"><a id="nav-tabs-homepage" href="#tabs-homepage" aria-controls="tabs-homepage" role="tab" data-toggle="tab">Homepage</a></li>
                 <li role="presentation"><a id="nav-tabs-web_interface" href="#tabs-web_interface" aria-controls="tabs-web_interface" role="tab" data-toggle="tab">Web Interface</a></li>
-                <li role="presentation"><a id="nav-tabs-plex_media_server" href="#tabs-plex_media_server" aria-controls="tabs-plex_media_server" role="tab" data-toggle="tab">Plex Media Server</a></li>
+                <li role="presentation"><a id="nav-tabs-plex_media_server" href="#tabs-plex_media_server" aria-controls="tabs-plex_media_server" role="tab" data-toggle="tab">Emby Server</a></li>
                 <li role="presentation"><a id="nav-tabs-notifications" href="#tabs-notifications" aria-controls="tabs-notifications" role="tab" data-toggle="tab">Notifications & Newsletters</a></li>
                 <li role="presentation"><a id="nav-tabs-notification_agents" href="#tabs-notification_agents" aria-controls="tabs-notification_agents" role="tab" data-toggle="tab">Notification Agents</a></li>
                 <li role="presentation"><a id="nav-tabs-newsletter_agents" href="#tabs-newsletter_agents" aria-controls="tabs-newsletter_agents" role="tab" data-toggle="tab">Newsletter Agents</a></li>
@@ -80,21 +80,21 @@
                         </div>
                         % endif
                         <div class="padded-header">
-                            <h3>Tautulli News</h3>
+                            <h3>Tautullby News</h3>
                         </div>
                         <div id="tautulli-news">
                             <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading news...</div>
                             <br>
                         </div>
                         <div class="padded-header">
-                            <h3>Tautulli Configuration</h3>
+                            <h3>Tautullby Configuration</h3>
                         </div>
                         <div id="plexpy-configuration-table">
                             <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading configuration table...</div>
                             <br>
                         </div>
                         <div class="padded-header">
-                            <h3>Tautulli Scheduled Tasks</h3>
+                            <h3>Tautullby Scheduled Tasks</h3>
                         </div>
                         <div id="plexpy-scheduler-table">
                             <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading scheduler table...</div>
@@ -142,7 +142,7 @@
                             <label>
                                 <input type="checkbox" id="get_file_sizes" name="get_file_sizes" value="1" ${config['get_file_sizes']}> Calculate Total File Sizes
                             </label>
-                            <p class="help-block">Enable if you want Tautulli to calculate the total file size for TV Shows/Seasons and Artists/Albums on the media info tables.</p>
+                            <p class="help-block">Enable if you want Tautullby to calculate the total file size for TV Shows/Seasons and Artists/Albums on the media info tables.</p>
                         </div>
 
                         <div class="padded-header">
@@ -243,9 +243,9 @@
 
                         <div class="checkbox">
                             <label>
-                                <input type="checkbox" id="check_github" name="check_github" value="1" ${config['check_github']}> Check for Tautulli Updates
+                                <input type="checkbox" id="check_github" name="check_github" value="1" ${config['check_github']}> Check for Tautullby Updates
                             </label>
-                            <p class="help-block">Enable to check for Tautulli updates.</p>
+                            <p class="help-block">Enable to check for Tautullby updates.</p>
                         </div>
                         <div id="git_update_options">
                             <div class="form-group">
@@ -257,7 +257,7 @@
                                     <div id="check_github_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
                                 </div>
                                 <p class="help-block">
-                                    The interval (in hours) Tautulli will check for a new update. Minimum 1, default 6.
+                                    The interval (in hours) Tautullby will check for a new update. Minimum 1, default 6.
                                 </p>
                             </div>
                             % if not plexpy.SNAP and not plexpy.FLATPAK and not plexpy.FROZEN:
@@ -265,16 +265,16 @@
                                 <label>
                                     <input type="checkbox" id="plexpy_auto_update" name="plexpy_auto_update" value="1" ${config['plexpy_auto_update']} ${docker_setting}> Update Automatically ${docker_msg | n}
                                 </label>
-                                <p class="help-block">Update Tautulli automatically if an update is available.</p>
+                                <p class="help-block">Update Tautullby automatically if an update is available.</p>
                             </div>
                             % endif
                             <div class="checkbox advanced-setting">
                                 <label>
-                                    <input type="checkbox" name="notify_plexpy_update_repeat" id="notify_plexpy_update_repeat" value="1" ${config['notify_plexpy_update_repeat']}> Repeat Tautulli Update Notifications
+                                    <input type="checkbox" name="notify_plexpy_update_repeat" id="notify_plexpy_update_repeat" value="1" ${config['notify_plexpy_update_repeat']}> Repeat Tautullby Update Notifications
                                 </label>
                                 <p class="help-block">
-                                    Enable to allow Tautulli to send repeat update notifications everytime it checks for updates.
-                                    Disable to only send one notifications for each Tautulli version.
+                                    Enable to allow Tautullby to send repeat update notifications everytime it checks for updates.
+                                    Disable to only send one notifications for each Tautullby version.
                                 </p>
                             </div>
                             <div class="form-group advanced-setting">
@@ -329,7 +329,7 @@
                         <div class="form-group advanced-setting">
                             <label>Repair Git Install</label>
                             <p class="help-block">
-                                Attempt to fix updating by resetting your Tautulli installation back to <strong>${common.RELEASE}</strong>.<br />
+                                Attempt to fix updating by resetting your Tautullby installation back to <strong>${common.RELEASE}</strong>.<br />
                                 Note: This will not affect any saved history or settings.
                             </p>
                             <div class="row">
@@ -350,7 +350,7 @@
                             <label>
                                 <input type="checkbox" id="verbose_logs" name="verbose_logs" value="1" ${config['verbose_logs']}> Enable Debug Logging
                             </label>
-                            <p class="help-block">Write debug messages to the Tautulli log. Turn this on when you send logs for support.</p>
+                            <p class="help-block">Write debug messages to the Tautullby log. Turn this on when you send logs for support.</p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
@@ -366,7 +366,7 @@
                                 <input type="checkbox" id="log_blacklist_usernames" name="log_blacklist_usernames" value="1" ${config['log_blacklist_usernames']}> Mask Usernames in Logs
                             </label>
                             <p class="help-block">
-                                Enable to mask Plex usernames with asterisks (*) in the logs.<br />
+                                Enable to mask Emby usernames with asterisks (*) in the logs.<br />
                                 Note: Only logs from the time this setting is enabled will be masked.
                             </p>
                         </div>
@@ -382,7 +382,7 @@
                             <label>
                                 <input type="checkbox" id="system_analytics" name="system_analytics" value="1" ${config['system_analytics']}> Send Anonymous System Analytics
                             </label>
-                            <p class="help-block">Enable anonymous system analytics to help improve Tautulli. No personal information is collected. Refer to the
+                            <p class="help-block">Enable anonymous system analytics to help improve Tautullby. No personal information is collected. Refer to the
                                 <a href="${anon_url('https://docs.tautulli.com/frequently-asked-questions#general-q21')}" target="_blank" rel="noreferrer">
                                     FAQ
                                 </a>
@@ -577,20 +577,20 @@
                             <label>
                                 <input type="checkbox" class="http-settings" name="sys_tray_icon" id="sys_tray_icon" value="1" ${config['sys_tray_icon']} ${tray_disabled}> Enable ${tray[common.PLATFORM]} Icon ${tray_disabled_msg | n}
                             </label>
-                            <p class="help-block">Show Tautulli shortcut in the ${tray[common.PLATFORM].lower()}.</p>
+                            <p class="help-block">Show Tautullby shortcut in the ${tray[common.PLATFORM].lower()}.</p>
                         </div>
                         <div class="checkbox">
                             <label>
                                 <input type="checkbox" name="launch_startup" id="launch_startup" value="1" ${config['launch_startup']}> Launch at System Startup
                             </label>
-                            <p class="help-block">Start Tautulli automatically after Login.</p>
+                            <p class="help-block">Start Tautullby automatically after Login.</p>
                         </div>
                         % endif
                         <div class="checkbox">
                             <label>
                                 <input type="checkbox" name="launch_browser" id="launch_browser" value="1" ${config['launch_browser']}> Launch Browser on Startup
                             </label>
-                            <p class="help-block">Launch browser pointed to Tautulli on startup.</p>
+                            <p class="help-block">Launch browser pointed to Tautullby on startup.</p>
                         </div>
                         <div class="form-group">
                             <label for="http_port">HTTP Port</label> ${docker_msg | n}
@@ -603,7 +603,7 @@
                             <p class="help-block">Port to bind web server to. Note that ports below 1024 may require root.</p>
                         </div>
                         <div class="form-group advanced-setting">
-                            <label for="http_base_url">Public Tautulli Domain</label>
+                            <label for="http_base_url">Public Tautullby Domain</label>
                             <div class="row">
                                 <div class="col-md-8">
                                     <input type="text" class="form-control" id="http_base_url" name="http_base_url" value="${config['http_base_url']}" placeholder="http://mydomain.com" data-parsley-trigger="change" data-parsley-pattern="^https?:\/\/\S+$" data-parsley-errors-container="#http_base_url_error"  data-parsley-error-message="Invalid URL">
@@ -611,7 +611,7 @@
                                 <div id="http_base_url_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
                             <p class="help-block">
-                                Set your public Tautulli domain for self-hosted notification images and newsletters. (e.g. http://mydomain.com)
+                                Set your public Tautullby domain for self-hosted notification images and newsletters. (e.g. http://mydomain.com)
                             </p>
                         </div>
                         <div class="form-group advanced-setting">
@@ -640,7 +640,7 @@
                                     </select>
                                 </div>
                             </div>
-                            <p class="help-block">Sets the X-Frame-Options header to control whether the browser should allow Tautulli to be displayed inside a frame.</p>
+                            <p class="help-block">Sets the X-Frame-Options header to control whether the browser should allow Tautullby to be displayed inside a frame.</p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
@@ -653,7 +653,7 @@
                                 <label>
                                     <input type="checkbox" class="http-settings" name="https_create_cert" id="https_create_cert" value="1" ${config['https_create_cert']} /> Create Self-signed Certificate
                                 </label>
-                                <p class="help-block">Check to have Tautulli create a self-signed SSL certificate. Uncheck if you want to use your own certificate.</p>
+                                <p class="help-block">Check to have Tautullby create a self-signed SSL certificate. Uncheck if you want to use your own certificate.</p>
                             </div>
                             <div id="https_options_self-signed">
                                 <div class="form-group advanced-setting">
@@ -663,7 +663,7 @@
                                             <input type="text" class="form-control http-settings" id="https_domain" name="https_domain" value="${config['https_domain']}">
                                         </div>
                                     </div>
-                                    <p class="help-block">The domain names used to access Tautulli, separated by commas (,).</p>
+                                    <p class="help-block">The domain names used to access Tautullby, separated by commas (,).</p>
                                 </div>
                                 <div class="form-group advanced-setting">
                                     <label for="https_ip">HTTPS IPs</label>
@@ -672,7 +672,7 @@
                                             <input type="text" class="form-control http-settings" id="https_ip" name="https_ip" value="${config['https_ip']}">
                                         </div>
                                     </div>
-                                    <p class="help-block">The IP addresses used to access Tautulli, separated by commas (,).</p>
+                                    <p class="help-block">The IP addresses used to access Tautullby, separated by commas (,).</p>
                                 </div>
                             </div>
                             <div class="form-group advanced-setting">
@@ -731,7 +731,7 @@
                                     <input type="text" class="form-control auth-settings" id="http_username" name="http_username" value="${config['http_username']}" size="30">
                                 </div>
                             </div>
-                            <p class="help-block">Your Tautulli admin username. Leave empty to disable.</p>
+                            <p class="help-block">Your Tautullby admin username. Leave empty to disable.</p>
                         </div>
                         <div class="form-group">
                             <label for="http_password">Admin Password</label>
@@ -740,30 +740,30 @@
                                     <input type="password" class="form-control auth-settings" id="http_password" name="http_password" value="${config['http_password']}" size="30" autocomplete="new-password">
                                 </div>
                             </div>
-                            <p class="help-block">Your Tautulli admin password. Leave empty to disable.</p>
+                            <p class="help-block">Your Tautullby admin password. Leave empty to disable.</p>
                         </div>
 
                         <input type="checkbox" name="auth_changed" id="auth_changed" value="1" style="display: none;">
 
                         <div class="checkbox">
                             <label>
-                                <input type="checkbox" class="auth-settings" name="http_plex_admin" id="http_plex_admin" value="1" ${config['http_plex_admin']} data-parsley-trigger="change"> Allow Plex Admin Login
+                                <input type="checkbox" class="auth-settings" name="http_plex_admin" id="http_plex_admin" value="1" ${config['http_plex_admin']} data-parsley-trigger="change"> Allow Emby Admin Login
                             </label>
                             <span id="allowPlexCheck" class="settings-warning"></span>
-                            <p class="help-block">Allow the Plex server admin to login as a Tautulli admin using their Plex.tv account.</p>
+                            <p class="help-block">Allow the Emby server admin to login as a Tautullby admin using their Emby Server account.</p>
                         </div>
                         <div class="checkbox">
                             <label>
-                                <input type="checkbox" id="allow_tautulli_login" name="allow_tautulli_login" value="1" ${config['allow_tautulli_login']}> Allow Tautulli Login
+                                <input type="checkbox" id="allow_tautulli_login" name="allow_tautulli_login" value="1" ${config['allow_tautulli_login']}> Allow Tautullby Login
                             </label>
-                            <p class="help-block">Allow the Tautulli admin to login using the username and password. If unchecked, only Sign In with Plex works and Allow Plex Admin Login must be enabled.</p>
+                            <p class="help-block">Allow the Tautullby admin to login using the username and password. If unchecked, only Sign In with Emby works and Allow Emby Admin Login must be enabled.</p>
                         </div>
                         <div class="checkbox">
                             <label>
-                                <input type="checkbox" id="allow_guest_access" name="allow_guest_access" value="1" ${config['allow_guest_access']}> Allow Guest Access to Tautulli
+                                <input type="checkbox" id="allow_guest_access" name="allow_guest_access" value="1" ${config['allow_guest_access']}> Allow Guest Access to Tautullby
                             </label>
                             <span id="allowGuestCheck" class="settings-warning"></span>
-                            <p class="help-block">Allow shared users to login to Tautulli using their Plex.tv account. Individual user access needs to be enabled from Users > Edit Mode.</p>
+                            <p class="help-block">Allow shared users to login to Tautullby using their Emby Server account. Individual user access needs to be enabled from Users > Edit Mode.</p>
                         </div>
 
                         <div class="padded-header">
@@ -774,7 +774,7 @@
                             <label>
                                 <input type="checkbox" id="api_enabled" name="api_enabled" value="1" ${config['api_enabled']}> Enable API
                             </label>
-                            <p class="help-block">Allow external applications to interface with Tautulli.</p>
+                            <p class="help-block">Allow external applications to interface with Tautullby.</p>
                         </div>
                         <div id="apioptions">
                             <div class="form-group">
@@ -792,7 +792,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <p class="help-block">API key used to access the Tautulli API.</p>
+                                <p class="help-block">API key used to access the Tautullby API.</p>
                             </div>
                         </div>
 
@@ -803,11 +803,11 @@
                     <div role="tabpanel" class="tab-pane" id="tabs-plex_media_server">
 
                         <div class="padded-header">
-                            <h3 id="resources-xml">Plex Media Server <small style="color: #fff;">Version <span id="pms_version">${config['pms_version']}</span></small></h3>
+                            <h3 id="resources-xml">Emby Server <small style="color: #fff;">Version <span id="pms_version">${config['pms_version']}</span></small></h3>
                         </div>
 
                         <div class="form-group has-feedback" id="pms_ip_group">
-                            <label for="pms_ip_selectize">Plex IP Address or Hostname</label>
+                            <label for="pms_ip_selectize">Emby IP Address or Hostname</label>
                             <div class="row">
                                 <div class="col-md-9" id="selectize-pms-ip-container">
                                     <div class="input-group">
@@ -828,38 +828,38 @@
                                 </div>
                                 <div id="pms_ip_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">Select your Plex Media Server from the dropdown menu or enter an IP address or hostname.</p>
+                            <p class="help-block">Select your Emby Server from the dropdown menu or enter an IP address or hostname.</p>
                         </div>
                         <div class="form-group">
-                            <label for="pms_port">Plex Port</label>
+                            <label for="pms_port">Emby Port</label>
                             <div class="row">
                                 <div class="col-md-2">
                                     <input data-parsley-type="integer" class="form-control pms-settings" type="text" id="pms_port" name="pms_port" value="${config['pms_port']}" size="30" data-parsley-trigger="change" data-parsley-errors-container="#pms_port_error" required>
                                 </div>
                                 <div id="pms_port_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">Port that Plex Media Server is listening on.</p>
+                            <p class="help-block">Port that Emby Server is listening on.</p>
                         </div>
                         <div class="checkbox">
                             <label>
                                 <input type="checkbox" id="pms_ssl_checkbox" class="checkbox-toggle pms-settings" data-id="pms_ssl" value="1" ${checked(config['pms_ssl'])}> Use Secure Connection
                                 <input type="hidden" id="pms_ssl" name="pms_ssl" value="${config['pms_ssl']}">
                             </label>
-                            <p class="help-block">Connect to your Plex server using HTTPS if you have <a href="${anon_url('https://support.plex.tv/articles/206225077-how-to-use-secure-server-connections')}" target="_blank" rel="noreferrer">secure connections</a> enabled.</p>
+                            <p class="help-block">Connect using HTTPS if your Emby server is configured for secure connections.</p>
                         </div>
                         <div class="form-group">
-                            <label for="pms_url">Plex Server URL</label>
+                            <label for="pms_url">Emby Server URL</label>
                             <div class="row">
                                 <div class="col-md-9">
                                     <input type="text" class="form-control" id="pms_url" name="pms_url" value="${config['pms_url']}" size="30" readonly>
                                 </div>
                             </div>
                             <p class="help-block">
-                                The server URL that Tautulli will use to connect to your Plex server. Retrieved automatically.
+                                The server URL that Tautullby will use to connect to your Emby server. Retrieved automatically.
                             </p>
                         </div>
                         <div class="form-group advanced-setting">
-                            <label for="pms_url">Plex Server Identifier</label>
+                            <label for="pms_url">Emby Server Identifier</label>
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="input-group">
@@ -871,7 +871,7 @@
                                 </div>
                             </div>
                             <p class="help-block">
-                                The unique identifier for your Plex server. Retrieved automatically.
+                                The unique identifier for your Emby server. Retrieved automatically.
                             </p>
                         </div>
                         <div class="checkbox advanced-setting">
@@ -881,11 +881,11 @@
                             <p class="help-block">Use the user defined connection details. Do not retrieve the server connection URL automatically.</p>
                         </div>
                         <div class="form-group advanced-setting">
-                            <label for="pms_web_url">Plex Web URL</label>
+                            <label for="pms_web_url">Emby Web URL</label>
                             <div class="row">
                                 <div class="col-md-9">
                                     <div class="input-group">
-                                        <input type="text" class="form-control" id="pms_web_url" name="pms_web_url" value="${config['pms_web_url']}" size="30" data-parsley-trigger="change" data-parsley-pattern="^https?:\/\/\S+$|^https:\/\/app.plex.tv\/desktop$" data-parsley-errors-container="#pms_web_url_error"  data-parsley-error-message="Invalid Plex Web URL">
+                                        <input type="text" class="form-control" id="pms_web_url" name="pms_web_url" value="${config['pms_web_url']}" size="30" data-parsley-trigger="change" data-parsley-pattern="^https?:\/\/\S+$" data-parsley-errors-container="#pms_web_url_error"  data-parsley-error-message="Invalid Emby Web URL">
                                         <span class="input-group-btn">
                                             <button class="btn btn-form" type="button" id="test_pms_web_button">Test URL</button>
                                         </span>
@@ -894,7 +894,7 @@
                                 <div id="pms_web_url_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
                             <p class="help-block">
-                                Optional: Manually override the Plex Web URL used for click-through links on the media info pages and notifications. Default <strong>https://app.plex.tv/desktop</strong>.
+                                Override the Emby web URL used in links on the media info pages and in notifications. Leave it blank to open the configured Emby web client.
                             </p>
                         </div>
 
@@ -902,7 +902,7 @@
                         <input type="checkbox" name="server_changed" id="server_changed" value="1" style="display: none;">
 
                         <div class="form-group advanced-setting">
-                            <label for="pms_logs_folder">Plex Logs Folder</label>
+                            <label for="pms_logs_folder">Emby Logs Folder</label>
                             <div class="row">
                                 <div class="col-md-7">
                                     <div class="input-group">
@@ -915,17 +915,16 @@
                                 <div id="pms_logs_folder_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
                             <p class="help-block">
-                                Optional: Set your Plex logs folder to use Tautulli as a log viewer. Plex logs are not needed for Tautulli to function.
-                                A complete folder path is required, shortcuts are not recognized, and the logs must be accessible from the machine where Tautulli is installed.
-                                <a href="${anon_url('https://support.plex.tv/hc/en-us/articles/200250417-Plex-Media-Server-Log-Files')}" target="_blank" rel="noreferrer">Click here</a> for help.
+                                Optional: Set your Emby logs folder to use Tautullby as a log viewer. Emby logs are not needed for Tautullby to function.
+                                A complete folder path is required, shortcuts are not recognized, and the logs must be accessible from the machine where Tautullby is installed.
                             </p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
-                                <input type="checkbox" id="cache_images" name="cache_images" value="1" ${config['cache_images']}> Cache Plex Images
+                                <input type="checkbox" id="cache_images" name="cache_images" value="1" ${config['cache_images']}> Cache Emby Images
                             </label>
                             <p class="help-block">
-                                Enable to cache images from Plex to reduce API calls and improve loading times.<br />
+                                Enable to cache images from Emby to reduce API calls and improve loading times.<br />
                                 Note: Video preview thumbnails (BIF) are not cached.
                             </p>
                         </div>
@@ -936,9 +935,9 @@
 
                         <div class="checkbox">
                             <label>
-                                <input type="checkbox" id="monitor_pms_updates" name="monitor_pms_updates" value="1" ${config['monitor_pms_updates']}> Monitor Plex Updates
+                                <input type="checkbox" id="monitor_pms_updates" name="monitor_pms_updates" value="1" ${config['monitor_pms_updates']}> Monitor Emby Updates
                             </label>
-                            <p class="help-block">Enable to have Tautulli check if updates are available for the Plex Media Server.</p>
+                            <p class="help-block">Enable to have Tautullby check if updates are available for the Emby Server.</p>
                         </div>
                         <div id="pms_update_options">
                             <div class="form-group">
@@ -959,7 +958,7 @@
                                 </div>
                             </div>
                             <div class="form-group">
-                                <label for="pms_update_check_interval">Plex Update Check Interval</label>
+                                <label for="pms_update_check_interval">Emby Update Check Interval</label>
                                 <div class="row">
                                     <div class="col-md-2">
                                         <input type="text" class="form-control" data-parsley-type="integer" id="pms_update_check_interval" name="pms_update_check_interval" value="${config['pms_update_check_interval']}" size="3" data-parsley-min="1" data-parsley-trigger="change" data-parsley-errors-container="#pms_update_check_interval_error" required>
@@ -967,16 +966,16 @@
                                     <div id="pms_update_check_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
                                 </div>
                                 <p class="help-block">
-                                    The interval (in hours) Tautulli will check for a new Plex Media Server update. Minimum 1, default 24.
+                                    The interval (in hours) Tautullby will check for a new Emby Server update. Minimum 1, default 24.
                                 </p>
                             </div>
                             <div class="checkbox advanced-setting">
                                 <label>
-                                    <input type="checkbox" name="notify_server_update_repeat" id="notify_server_update_repeat" value="1" ${config['notify_server_update_repeat']}> Repeat Plex Server Update Notifications
+                                    <input type="checkbox" name="notify_server_update_repeat" id="notify_server_update_repeat" value="1" ${config['notify_server_update_repeat']}> Repeat Emby Server Update Notifications
                                 </label>
                                 <p class="help-block">
-                                    Enable to allow Tautulli to send repeat Plex server update notifications everytime it checks for updates.
-                                    Disable to only send one notifications for each Plex server version.
+                                    Enable to allow Tautullby to send repeat Emby server update notifications everytime it checks for updates.
+                                    Disable to only send one notifications for each Emby server version.
                                 </p>
                             </div>
                         </div>
@@ -989,19 +988,19 @@
                                 </div>
                                 <div id="refresh_users_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">The interval (in hours) Tautulli will request an updated friends list from Plex.tv. Minimum 1, maximum 24, default 12.</p>
+                            <p class="help-block">The interval (in hours) Tautullby will request an updated user list from Emby. Minimum 1, maximum 24, default 12.</p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
                                 <input type="checkbox" id="refresh_users_on_startup" name="refresh_users_on_startup" value="1" ${config['refresh_users_on_startup']}> Refresh Users List on Startup
                             </label>
-                            <p class="help-block">Refresh the users list when Tautulli starts.</p>
+                            <p class="help-block">Refresh the users list when Tautullby starts.</p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
                                 <input type="checkbox" id="auto_unarchive_users" name="auto_unarchive_users" value="1" ${config['auto_unarchive_users']}> Automatically Unarchive Returning Users
                             </label>
-                            <p class="help-block">Unarchive an archived user when they regain access to the Plex server. Users which never lost access stay archived.</p>
+                            <p class="help-block">Unarchive an archived user when they regain access to the Emby server. Users which never lost access stay archived.</p>
                         </div>
 
                         <div class="form-group advanced-setting">
@@ -1012,30 +1011,33 @@
                                 </div>
                                 <div id="refresh_libraries_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">The interval (in hours) Tautulli will request an updated libraries list from your Plex Media Server. Minimum 1, maximum 24, default 12.</p>
+                            <p class="help-block">The interval (in hours) Tautullby will request an updated libraries list from your Emby Server. Minimum 1, maximum 24, default 12.</p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
                                 <input type="checkbox" id="refresh_libraries_on_startup" name="refresh_libraries_on_startup" value="1" ${config['refresh_libraries_on_startup']}> Refresh Libraries List on Startup
                             </label>
-                            <p class="help-block">Refresh the libraries list when Tautulli starts.</p>
+                            <p class="help-block">Refresh the libraries list when Tautullby starts.</p>
                         </div>
 
                         <div class="padded-header">
-                            <h3>Plex.tv Authentication</h3>
+                            <h3>Emby Authentication</h3>
                         </div>
 
                         <div class="form-group has-feedback">
-                            <label for="pms_token">Plex.tv Account Token</label>
+                            <label for="pms_token">Emby API Key</label>
                             <div class="row">
                                 <div class="col-md-8">
-                                    <button id="sign-in-plex" class="btn btn-form" type="button">Fetch New Token</button>
-                                    <span style="margin-left: 10px; display: none;" id="pms-token-status"></span>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control pms-settings" id="pms_token" name="pms_token" autocomplete="new-password">
+                                        <span class="input-group-btn">
+                                            <button id="sign-in-plex" class="btn btn-form" type="button">Verify API Key</button>
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
-                            <p class="help-block">Fetch a new Plex.tv account authentication token.</p>
+                            <p class="help-block">Create a key under API Keys in the Emby Server dashboard. Leave this field blank to use the saved key.</p>
                         </div>
-                        <input type="hidden" id="pms_client_id" name="pms_client_id" value="${config['pms_client_id']}">
 
                         <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
 
@@ -1059,7 +1061,7 @@
                                 The number of buffer events required before triggering the first notification.
                                 Buffer events increment on each incoming websocket message if the play state is buffering.
                                 <br>
-                                Note: Buffer warnings only work on certain Plex clients. Some clients can send excessive buffer messages or no messages at all.
+                                Note: Buffer warnings only work on certain Emby clients. Some clients can send excessive buffer messages or no messages at all.
                                 This notification may be unreliable and not indicative of a real problem.
                             </p>
                         </div>
@@ -1071,7 +1073,7 @@
                                 </div>
                                 <div id="buffer_wait_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">The value (in seconds) Tautulli should wait before triggering the next buffer warning. Set to 0 to always trigger.</p>
+                            <p class="help-block">The value (in seconds) Tautullby should wait before triggering the next buffer warning. Set to 0 to always trigger.</p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
@@ -1099,7 +1101,7 @@
                                 </div>
                                 <div id="notify_concurrent_threshold_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">The number of concurrent streams by a single user for Tautulli to trigger a notification. Minimum 2.</p>
+                            <p class="help-block">The number of concurrent streams by a single user for Tautullby to trigger a notification. Minimum 2.</p>
                         </div>
                         <div class="checkbox advanced-setting">
                             <label>
@@ -1177,7 +1179,7 @@
                             </label>
                             <p class="help-block">
                                 Enable to send another recently added notification when adding a new version of existing media.<br />
-                                Note: If multiple versions are available, Tautulli will assume the higher quality one is newer.
+                                Note: If multiple versions are available, Tautullby will assume the higher quality one is newer.
                             </p>
                         </div>-->
 
@@ -1186,14 +1188,14 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="notify_server_connection_threshold">Plex Server Down Threshold</label>
+                            <label for="notify_server_connection_threshold">Emby Server Down Threshold</label>
                             <div class="row">
                                 <div class="col-md-2">
                                     <input type="text" class="form-control" data-parsley-type="integer" id="notify_server_connection_threshold" name="notify_server_connection_threshold" value="${config['notify_server_connection_threshold']}" size="5" data-parsley-min="60" data-parsley-trigger="change" data-parsley-errors-container="#notify_server_connection_threshold_error" required>
                                 </div>
                                 <div id="notify_server_connection_threshold_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">The duration (in seconds) for the Plex server to be down before sending a notification. Minimum 60, default 60.</p>
+                            <p class="help-block">The duration (in seconds) for the Emby server to be down before sending a notification. Minimum 60, default 60.</p>
                         </div>
                         <div class="form-group">
                             <label for="notify_remote_access_threshold">Remote Access Down Threshold</label>
@@ -1203,7 +1205,7 @@
                                 </div>
                                 <div id="notify_remote_access_threshold_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">The duration (in seconds) for Plex remote access to be down before sending a notification. Minimum 60, default 60.</p>
+                            <p class="help-block">The duration (in seconds) for Emby remote access to be down before sending a notification. Minimum 60, default 60.</p>
                         </div>
 
                         <div class="padded-header">
@@ -1221,7 +1223,7 @@
                                 <p class="help-block" id="self_host_newsletter_message">
                                     Note: The <span class="inline-pre">${http_root}newsletter</span> endpoint on your domain must be publicly accessible from the internet.
                                 </p>
-                                <p class="help-block settings-warning base-url-warning">Warning: Public Tautulli domain not set under <a data-tab-destination="web_interface" data-target="http_base_url">Web Interface</a>.</p>
+                                <p class="help-block settings-warning base-url-warning">Warning: Public Tautullby domain not set under <a data-tab-destination="web_interface" data-target="http_base_url">Web Interface</a>.</p>
                             </div>
                             <div class="form-group">
                                 <label for="newsletter_auth">Newsletter Authentication</label>
@@ -1230,7 +1232,7 @@
                                         <select class="form-control" id="newsletter_auth" name="newsletter_auth">
                                             <option value="0" ${'selected' if config['newsletter_auth'] == 0 else ''}>Disabled</option>
                                             <option value="1" ${'selected' if config['newsletter_auth'] == 1 else ''}>Password</option>
-                                            <option value="2" ${'selected' if config['newsletter_auth'] == 2 else ''}>Tautulli Guest Access</option>
+                                            <option value="2" ${'selected' if config['newsletter_auth'] == 2 else ''}>Tautullby Guest Access</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1366,7 +1368,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <p class="help-block">Select where to host Plex images for notifications and newsletters.</p>
+                            <p class="help-block">Select where to host Emby images for notifications and newsletters.</p>
                         </div>
                         <div id="imgur_upload_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 1 else 'block'}">
                             <div class="form-group">
@@ -1393,7 +1395,7 @@
                         <div id="self_host_image_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 2 else 'block'}">
                             <div class="form-group">
                                 <p class="help-block" id="self_host_image_message">Note: The <span class="inline-pre">${http_root}image</span> endpoint on your domain must be publicly accessible from the internet.</p>
-                                <p class="help-block settings-warning base-url-warning">Warning: Public Tautulli domain not set under <a data-tab-destination="web_interface" data-target="http_base_url">Web Interface</a>.</p>
+                                <p class="help-block settings-warning base-url-warning">Warning: Public Tautullby domain not set under <a data-tab-destination="web_interface" data-target="http_base_url">Web Interface</a>.</p>
                             </div>
                         </div>
                         <div id="cloudinary_upload_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 3 else 'block'}">
@@ -1478,7 +1480,7 @@
                         </div>
                         <div class="form-group">
                             <label for="delete_lookup_info">Delete Lookup Info</label>
-                            <p class="help-block">Delete all cached metadata lookup info in Tautulli.</p>
+                            <p class="help-block">Delete all cached metadata lookup info in Tautullby.</p>
                             <div class="row">
                                 <div class="col-md-9">
                                     <div class="btn-group">
@@ -1502,7 +1504,7 @@
 
                         <div class="form-group">
                             <label for="database_import">Database Import</label>
-                            <p class="help-block">Click a button below to import an existing Tautulli database.</p>
+                            <p class="help-block">Click a button below to import an existing Tautullby database.</p>
                             <div class="row">
                                 <div class="col-md-9">
                                     <div class="btn-group">
@@ -1513,7 +1515,7 @@
                         </div>
                         <div class="form-group">
                             <label for="config_import">Configuration Import</label>
-                            <p class="help-block">Click the button below to import an existing Tautulli configuration.</p>
+                            <p class="help-block">Click the button below to import an existing Tautullby configuration.</p>
                             <div class="row">
                                 <div class="col-md-9">
                                     <div class="btn-group">
@@ -1535,7 +1537,7 @@
                                 </div>
                                 <div id="backup_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
-                            <p class="help-block">The interval (in hours) Tautulli will backup the database and configuration file. Minimum 1, maximum 24, default 6.</p>
+                            <p class="help-block">The interval (in hours) Tautullby will backup the database and configuration file. Minimum 1, maximum 24, default 6.</p>
                         </div>
                         <div class="form-group">
                             <label for="backup_interval">Backup Days</label>
@@ -1636,7 +1638,7 @@
                                 <a href="${anon_url('https://play.google.com/store/apps/details?id=com.tautulli.tautulli_remote')}" target="_blank" rel="noreferrer">Google Play</a>
                                 or the
                                 <a href="${anon_url('https://apps.apple.com/us/app/tautulli-remote/id1570909086?platform=iphone')}" target="_blank" rel="noreferrer">App Store</a>
-                                to access Tautulli from your mobile device.
+                                to access Tautullby from your mobile device.
                                 <br />
                             </p>
                             <p class="help-block">
@@ -1872,7 +1874,7 @@
                 <div>
                     <div style="padding-bottom: 10px;">
                         <p class="help-block">
-                            Note: Tags separate the <em>media type</em> that triggered the notifications (i.e. a complete show added to Plex vs. a single episode added to Plex).
+                            Note: Tags separate the <em>media type</em> that triggered the notifications (i.e. a complete show added to Emby vs. a single episode added to Emby).
                             They <em>do not</em> separate the notification parameters (i.e. <span class="inline-pre">{show_name}</span> vs. <span class="inline-pre">{episode_name}</span>.
                         </p>
                         <p class="help-block">
@@ -1885,7 +1887,7 @@
                     <div style="padding-bottom: 10px;">
                         <p class="help-block">All text inside <span class="inline-pre">&lt;movie&gt;&lt;/movie&gt;</span> tags will only be sent when the media type is movie.</p>
                         <p><strong style="color: #fff;">Example:</strong></p>
-                        <pre>{title}&lt;movie&gt;({year})&lt;/movie&gt; was recently added to Plex</pre>
+                        <pre>{title}&lt;movie&gt;({year})&lt;/movie&gt; was recently added to Emby</pre>
                     </div>
                     <div>
                         <h4>Show / Season / Episode Tags</h4>
@@ -1896,7 +1898,7 @@
                             tags will only be sent when the media type is show, season, or episode, respectively.
                         </p>
                         <p><strong style="color: #fff;">Example:</strong></p>
-                        <pre>{show_name}&lt;season&gt; - Season {season_num}&lt;/season&gt;&lt;episode&gt; - S{season_num}E{episode_num} - {episode_name}&lt;/episode&gt; was recently added to Plex.</pre>
+                        <pre>{show_name}&lt;season&gt; - Season {season_num}&lt;/season&gt;&lt;episode&gt; - S{season_num}E{episode_num} - {episode_name}&lt;/episode&gt; was recently added to Emby.</pre>
                     </div>
                     <div>
                         <h4>Artist / Album / Track Tag</h4>
@@ -1907,7 +1909,7 @@
                             tags will only be sent when the media type is artist, album, or track, respectively.
                         </p>
                         <p><strong style="color: #fff;">Example:</strong></p>
-                        <pre>{artist_name}&lt;album&gt; - {album_name}&lt;/album&gt;&lt;track&gt; - {album_name} - {track_name}&lt;/track&gt; was recently added to Plex.</pre>
+                        <pre>{artist_name}&lt;album&gt; - {album_name}&lt;/album&gt;&lt;track&gt; - {album_name} - {track_name}&lt;/track&gt; was recently added to Emby.</pre>
                     </div>
                     <div>
                         <h4>Live TV Tag</h4>
@@ -2128,7 +2130,7 @@ Rating: {rating}/10   --> Rating: /10
             </div>
             <div class="modal-body">
                 <div style="text-align: center; margin-top: 20px; margin-bottom: 20px;">
-                    You have changed settings that require Tautulli to restart.<br />Click the restart button below to restart now.
+                    You have changed settings that require Tautullby to restart.<br />Click the restart button below to restart now.
                 </div>
             </div>
             <div class="modal-footer">
@@ -2147,23 +2149,23 @@ Rating: {rating}/10   --> Rating: /10
             <div class="modal-body">
                 <label>Instructions</label>
                 <p class="help-block">
-                    Scan the QR code below with the Tautulli Remote app to automatically register it with the server (make sure the Tautulli Address below is correct)
+                    Scan the QR code below with the Tautulli Remote app to automatically register it with the server (make sure the Tautullby Address below is correct)
                     or manually enter the connection info and device token into the app settings. This window will automatically close once device registration is successful.
                 </p>
                 <p class="help-block">
-                    Note: Tautulli must be able to reach relay.tautulliremote.com (e.g. not blocked in Pi-hole) to validate the device and deliver notifications.
+                    Note: Tautullby must be able to reach relay.tautulliremote.com (e.g. not blocked in Pi-hole) to validate the device and deliver notifications.
                 </p>
                 <label>QR Code</label>
                 <div id="api_qr_code"></div>
-                <label>Tautulli Address</label>
+                <label>Tautullby Address</label>
                 <input type="text" class="form-control" id="api_qr_address">
                 <p class="help-block" id="api_qr_localhost" style="display: none;">
                     Note: <span class="inline-pre">127.0.0.1</span> and <span class="inline-pre">localhost</span> will not work.
                     Please enter an internal or external IP address, or hostname or domain instead.
                 </p>
                 <p class="help-block" id="api_qr_private" style="display: none;">
-                    Note: This is a private IP address. Tautulli will not be reachable outside of your home network.
-                    Access Tautulli via an external address or manually enter the address above to generate the QR code for remote access.
+                    Note: This is a private IP address. Tautullby will not be reachable outside of your home network.
+                    Access Tautullby via an external address or manually enter the address above to generate the QR code for remote access.
                 </p>
                 <p class="help-block" id="api_qr_https" style="display: none;">
                     Note: This URL is not secure. Requests between the app and the server will not be encrypted.
@@ -2415,6 +2417,10 @@ $(document).ready(function() {
         loadUpdateDistros();
         setBaseURLSuffix();
         toggleRevealTokens();
+        if ($('#pms_token').val()) {
+            $('#pms_token').val('');
+            $('#token_error_bar').hide();
+        }
         settingsChanged = false;
     }
 
@@ -2454,7 +2460,7 @@ $(document).ready(function() {
     initConfigCheckbox('#newsletter_self_hosted');
 
     $('#menu_link_shutdown').click(function() {
-        $('#confirm-message').text("Are you sure you want to shutdown Tautulli?");
+        $('#confirm-message').text("Are you sure you want to shutdown Tautullby?");
         $('#confirm-modal').modal();
         $('#confirm-modal').one('click', '#confirm-button', function () {
             postAndShowPage('shutdown');
@@ -2462,7 +2468,7 @@ $(document).ready(function() {
     });
 
     $('#menu_link_restart').click(function() {
-        $("#confirm-message").text("Are you sure you want to restart Tautulli?");
+        $("#confirm-message").text("Are you sure you want to restart Tautullby?");
         $('#confirm-modal').modal();
         $('#confirm-modal').one('click', '#confirm-button', function () {
             postAndShowPage('restart');
@@ -2514,31 +2520,31 @@ $(document).ready(function() {
     });
 
     $("#backup_config").click(function () {
-        var msg = 'Are you sure you want to create a backup of the Tautulli config?';
+        var msg = 'Are you sure you want to create a backup of the Tautullby config?';
         var url = 'backup_config';
         confirmAjaxCall(url, msg);
     });
 
     $("#backup_database").click(function () {
-        var msg = 'Are you sure you want to create a backup of the Tautulli database?';
+        var msg = 'Are you sure you want to create a backup of the Tautullby database?';
         var url = 'backup_db';
         confirmAjaxCall(url, msg);
     });
 
     $("#clear_cache").click(function () {
-        var msg = 'Are you sure you want to clear the Tautulli cache?';
+        var msg = 'Are you sure you want to clear the Tautullby cache?';
         var url = 'delete_cache';
         confirmAjaxCall(url, msg);
     });
 
     $("#clear_image_cache").click(function () {
-        var msg = 'Are you sure you want to clear the Tautulli image cache?';
+        var msg = 'Are you sure you want to clear the Tautullby image cache?';
         var url = 'delete_image_cache';
         confirmAjaxCall(url, msg);
     });
 
     $("#clear_exports").click(function () {
-        var msg = 'Are you sure you want to clear the Tautulli metadata exports?';
+        var msg = 'Are you sure you want to clear the Tautullby metadata exports?';
         var url = 'delete_export?delete_all=true';
         confirmAjaxCall(url, msg);
     });
@@ -2571,7 +2577,7 @@ $(document).ready(function() {
             showMsg('<i class="fa fa-exclamation-circle"></i> Already on the ' + current_remote + ' ' + current_branch + ' branch.', false, true, 5000, true)
         } else {
             var msg = 'Are you sure you want to switch to the <strong>' + new_remote + '/' + new_branch + '</strong> branch?' +
-                '<br />Switching branches may cause Tautulli to become unstable.<br /><br />Tautulli will restart.';
+                '<br />Switching branches may cause Tautullby to become unstable.<br /><br />Tautullby will restart.';
             $('#confirm-message').html(msg);
             $('#confirm-modal').modal();
             $('#confirm-modal').one('click', '#confirm-button', function () {
@@ -2582,8 +2588,8 @@ $(document).ready(function() {
     });
 
     $("#reset_git_install").click(function () {
-        var msg = 'Are you sure you want to reset your Tautulli installtion back to <strong>${common.RELEASE}</strong>?' +
-                '<br /><br />Tautulli will restart.';
+        var msg = 'Are you sure you want to reset your Tautullby installtion back to <strong>${common.RELEASE}</strong>?' +
+                '<br /><br />Tautullby will restart.';
         $('#confirm-message').html(msg);
         $('#confirm-modal').modal();
         $('#confirm-modal').one('click', '#confirm-button', function () {
@@ -2688,7 +2694,7 @@ $(document).ready(function() {
 
             $("#pms_identifier").val(identifier !== 'undefined' ? identifier : '');
             $('#pms_ip').val(ip !== 'undefined' ? ip : value);
-            $('#pms_port').val(port !== 'undefined' ? port : 32400);
+            $('#pms_port').val(port !== 'undefined' ? port : 8096);
             $('#pms_ssl_checkbox').prop('checked', (ssl !== 'undefined' && ssl === 1));
             $('#pms_ssl').val(ssl !== 'undefined' && ssl === 1 ? 1 : 0);
             $('#pms_url_manual').prop('checked', false);
@@ -2723,17 +2729,18 @@ $(document).ready(function() {
     function verifyServer(_callback) {
         var pms_ip = $("#pms_ip").val();
         var pms_port = $("#pms_port").val();
-        var pms_identifier = $("#pms_identifier").val();
         var pms_ssl = $("#pms_ssl").val();
         var pms_url_manual = $("#pms_url_manual").is(':checked') ? 1 : 0;
 
-        if (($("#pms_ip").val() !== '') || ($("#pms_port").val() !== '')) {
+        if (pms_ip && pms_port) {
             $("#pms_verify").html('<i class="fa fa-refresh fa-spin"></i>').fadeIn('fast');
-            showMsg('Verifying Plex server...', true, true, 10000, false);
+            showMsg('Verifying Emby server...', true, true, 10000, false);
             $.ajax({
                 url: 'get_server_id',
+                type: 'POST',
                 data: {
                     hostname: pms_ip,
+                    token: $('#pms_token').val().trim(),
                     port: pms_port,
                     ssl: pms_ssl,
                     manual: pms_url_manual,
@@ -2790,7 +2797,7 @@ $(document).ready(function() {
         } else {
             $("#pms_verify").html('<i class="fa fa-close"></i>').fadeIn('fast');
             $("#pms_ip_group").addClass("has-error");
-            showMsg('<i class="fa fa-exclamation-circle"></i> Plex IP address and port cannot be blank.', false, true, 5000, true)
+            showMsg('<i class="fa fa-exclamation-circle"></i> Emby IP address and port cannot be blank.', false, true, 5000, true)
         }
     }
 
@@ -2800,12 +2807,14 @@ $(document).ready(function() {
 
     function verifyPMSWebURL() {
         var pms_web_url = $.trim($("#pms_web_url").val());
-        $("#pms_web_url").val(pms_web_url || 'https://app.plex.tv/desktop');
+        $("#pms_web_url").val(pms_web_url);
     }
 
     $('#test_pms_web_button').on('click', function(){
         var pms_web_url = $.trim($("#pms_web_url").val());
-        window.open(pms_web_url, '_blank');
+        const serverUrl = $('#pms_url').val();
+        const url = pms_web_url || (/^https?:\/\//i.test(serverUrl) && serverUrl.replace(/\/$/, '') + '/web/index.html');
+        if (url) window.open(url, '_blank', 'noopener');
     });
 
     $.ajax({
@@ -2819,29 +2828,8 @@ $(document).ready(function() {
         }
     });
 
-    function OAuthPreFunction() {
-        $("#pms-token-status").html('<i class="fa fa-refresh fa-spin"></i>&nbsp; Waiting for authentication... <span id="pms-token-timer"></span>').fadeIn('fast');
-    }
-    function OAuthPollCallback(counter) {
-        $("#pms-token-timer").html(moment.duration(counter, 'seconds').format('*mm:ss'));
-    }
-    function OAuthSuccessCallback(authToken) {
-        $.post('save_pms_token', { token: authToken, client_id: $('#pms_client_id').val() }, function() {
-            showMsg('<i class="fa fa-check"></i> Saved new Plex.tv token.', false, true, 5000);
-            getServerOptions();
-        });
-        $("#pms-token-status").html('<i class="fa fa-check"></i>&nbsp; Authentication successful.').fadeIn('fast');
-        $("#token_error_bar").hide();
-    }
-    function OAuthErrorCallback() {
-        $("#pms-token-status").html('<i class="fa fa-exclamation-circle"></i>&nbsp; Error communicating with Plex.tv.').fadeIn('fast');
-    }
-    function OAuthMaxRetryCallback() {
-        $("#pms-token-status").html('<i class="fa fa-exclamation-circle"></i>&nbsp; Authentication timed out. Please try again.').fadeIn('fast');
-    }
-
-    $('#sign-in-plex').click(function() {
-        PlexOAuth(OAuthSuccessCallback, OAuthErrorCallback, OAuthMaxRetryCallback, OAuthPollCallback, OAuthPreFunction, $('#pms_client_id').val(uuidv4()).val());
+    $('#sign-in-plex').on('click', function() {
+        verifyServer();
     });
 
     // Load database import modal
@@ -2974,7 +2962,7 @@ $(document).ready(function() {
     function allowPlexAdminCheck () {
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
             $("#http_plex_admin").attr("checked", false).attr("disabled", true);
-            $("#allowPlexCheck").html("You must set an admin username and password above to allow Plex admin login.");
+            $("#allowPlexCheck").html("You must set an admin username and password above to allow Emby admin login.");
         } else {
             $("#http_plex_admin").attr("disabled", false);
             $("#allowPlexCheck").html("");
@@ -3002,17 +2990,17 @@ $(document).ready(function() {
         allowGuestAccessCheck();
     });
 
-    function allowTautulliLoginCheck() {
+    function allowTautullbyLoginCheck() {
         if ($('#http_plex_admin').is(':checked')) {
             $("#allow_tautulli_login").attr("disabled", false);
         } else {
             $("#allow_tautulli_login").attr("checked", false).attr("disabled", true);
         }
     }
-    allowTautulliLoginCheck();
+    allowTautullbyLoginCheck();
 
     $('#http_plex_admin').change(function () {
-        allowTautulliLoginCheck();
+        allowTautullbyLoginCheck();
     });
 
     function unmaskLoginIPCheck() {
@@ -3205,7 +3193,7 @@ $(document).ready(function() {
         var name = $(this).text();
 
         var msg = 'Are you sure you want to delete all the metadata lookup info from <strong>' + name + '</strong>?' +
-            '<br /><br />Tautulli will lookup the metadata info again the next time a notification is sent.';
+            '<br /><br />Tautullby will lookup the metadata info again the next time a notification is sent.';
         var url = 'delete_lookup_info';
         var data = { service: service, delete_all: true };
         confirmAjaxCall(url, msg, data, false);

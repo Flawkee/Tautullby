@@ -48,6 +48,7 @@ from plexpy import logger
 from plexpy import mobile_app
 from plexpy import newsletters
 from plexpy import newsletter_handler
+from plexpy import newsletter_delivery
 from plexpy import notification_handler
 from plexpy import notifiers
 from plexpy import plex
@@ -106,7 +107,7 @@ COMMITS_BEHIND = None
 PREV_RELEASE = None
 LATEST_RELEASE = None
 UPDATE_AVAILABLE = False
-# The token value that plex.tv rejected, kept in memory only.
+# The Emby API key rejected by the server, kept in memory only.
 PLEXTV_BAD_TOKEN = None
 
 UMASK = None
@@ -205,7 +206,7 @@ def initialize(config_file):
         else:
             build = ''
 
-        logger.info("Starting Tautulli {}".format(
+        logger.info("Starting Tautullby {}".format(
             common.RELEASE
         ))
         logger.info("{}{} {} ({}{}) ({})".format(
@@ -453,7 +454,15 @@ def initialize_scheduler():
         schedule_job(config.make_backup, 'Backup Tautulli config',
                      hours=backup_hours, minutes=0, seconds=0, args=(True, True))
 
-        if WS_CONNECTED and CONFIG.PMS_IP and CONFIG.PMS_TOKEN:
+        monitor_enabled = bool(CONFIG.FIRST_RUN_COMPLETE and CONFIG.PMS_IP and CONFIG.PMS_TOKEN)
+        schedule_job(activity_pinger.check_active_sessions, 'Check active playback sessions',
+                     hours=0, minutes=0, seconds=10 * monitor_enabled)
+        schedule_job(activity_pinger.check_recently_added, 'Check recently added media',
+                     hours=0, minutes=1 * monitor_enabled, seconds=0)
+        schedule_job(activity_pinger.check_remote_access, 'Check media server remote access',
+                     hours=0, minutes=2 * monitor_enabled, seconds=0)
+
+        if PLEX_SERVER_UP and monitor_enabled:
             schedule_job(plextv.get_server_resources, 'Refresh Plex server URLs',
                          hours=12 * (not bool(CONFIG.PMS_URL_MANUAL)), minutes=0, seconds=0)
 
@@ -470,9 +479,9 @@ def initialize_scheduler():
                          hours=library_hours, minutes=0, seconds=0)
 
             schedule_job(activity_pinger.connect_server, 'Check for server response',
-                         hours=0, minutes=0, seconds=0)
+                         hours=0, minutes=0, seconds=30 * (not WS_CONNECTED), args=(False,))
             schedule_job(web_socket.send_ping, 'Websocket ping',
-                         hours=0, minutes=0, seconds=10 * bool(CONFIG.WEBSOCKET_MONITOR_PING_PONG))
+                         hours=0, minutes=0, seconds=10 * bool(WS_CONNECTED and CONFIG.WEBSOCKET_MONITOR_PING_PONG))
 
             schedule_job(plextv.notify_token_expired, 'Check Tautulli Plex token',
                          hours=1, minutes=0, seconds=0)
@@ -492,7 +501,7 @@ def initialize_scheduler():
 
             # Schedule job to reconnect server
             schedule_job(activity_pinger.connect_server, 'Check for server response',
-                         hours=0, minutes=0, seconds=30, args=(False,))
+                         hours=0, minutes=0, seconds=30 * monitor_enabled, args=(False,))
             schedule_job(web_socket.send_ping, 'Websocket ping',
                          hours=0, minutes=0, seconds=0)
 
@@ -544,9 +553,6 @@ def start():
     if _INITIALIZED:
         logger.filter_usernames()
 
-        # Start refreshes on a separate thread
-        threading.Thread(target=startup_refresh).start()
-
         global SCHED
         SCHED = BackgroundScheduler(timezone=timezone.utc)
         activity_handler.ACTIVITY_SCHED = BackgroundScheduler(timezone=timezone.utc)
@@ -576,6 +582,7 @@ def start():
             run_analytics()
 
         _STARTED = True
+        threading.Thread(target=startup_refresh, name="startup-refresh").start()
 
 
 def startup_refresh():
@@ -589,9 +596,10 @@ def startup_refresh():
 
     # Connect server after server resource is refreshed
     if CONFIG.FIRST_RUN_COMPLETE:
+        activity_pinger.check_recently_added()
         activity_pinger.connect_server(log=True, startup=True)
     else:
-        logger.info("Setup wizard not completed. Skipping Plex server connection.")
+        logger.info("Setup wizard not completed. Skipping Emby server connection.")
 
 
     # Refresh the users list on startup
@@ -810,6 +818,8 @@ def dbcheck():
         "start_time INTEGER, end_time INTEGER, uuid TEXT UNIQUE, filename TEXT, email_msg_id TEXT, "
         "success INTEGER DEFAULT 0)"
     )
+
+    newsletter_delivery.create_tables(c_db)
 
     # recently_added table :: This table keeps record of recently added items
     c_db.execute(
@@ -3264,7 +3274,7 @@ def get_tautulli_info():
     return tautulli
 
 
-def alert_message(msg, title='Tautulli Startup Error'):
+def alert_message(msg, title='Tautullby Startup Error'):
     if common.PLATFORM == 'Windows':
         ctypes.windll.user32.MessageBoxW(0, str(msg), str(title), 0)
     elif common.PLATFORM == 'Darwin':

@@ -1,5 +1,5 @@
 {
-  "name": "tautulli-docs",
+  "name": "tautullby-docs",
   "private": true,
   "scripts": {
     "prestart": "python3 generate-docs.py",

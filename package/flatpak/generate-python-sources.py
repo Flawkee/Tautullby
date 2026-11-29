@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write python3-requirements.json for cryptography.
 
-Tautulli vendors its other dependencies in lib/. The version comes from
+Tautullby vendors its other dependencies in lib/. The version comes from
 package/requirements-package.txt, the same pin the installers use.
 Change it there, then run this script.
 It resolves one wheel set per architecture with pip, looks up each file URL on PyPI,

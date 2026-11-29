@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+* Tautullby monitors Emby Server and retains the Tautulli API v2 contract.
+
+<!-- Upstream Tautulli releases -->
+
 ## v2.19.1 (2026-11-10)
 
 * Other:

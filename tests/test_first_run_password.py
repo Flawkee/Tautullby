@@ -162,20 +162,20 @@ def login_page(app_config, monkeypatch):
 
 HINT = ('<div class="alert alert-warning" role="alert">On a new install, the username and password are in the '
         '<a class="alert-link" href="https://docs.tautulli.com/installation#tautulli-login" '
-        'target="_blank" rel="noreferrer">Tautulli logs</a>.</div>')
+        'target="_blank" rel="noreferrer">Tautullby logs</a>.</div>')
 
 
 def test_login_page_during_the_wizard(app_config, login_page):
     app_config.FIRST_RUN_COMPLETE = 0
     html = login_page()
     assert HINT in html
-    assert "Sign In with Plex" not in html
+    assert "Sign In with Emby" not in html
 
 
-UPGRADE_HINT = ('<div class="alert alert-warning" role="alert">Tautulli set a password because none was set. '
+UPGRADE_HINT = ('<div class="alert alert-warning" role="alert">Tautullby set a password because none was set. '
                 'The username and password are in the <a class="alert-link" '
                 'href="https://docs.tautulli.com/installation#tautulli-login" '
-                'target="_blank" rel="noreferrer">Tautulli logs</a>.</div>')
+                'target="_blank" rel="noreferrer">Tautullby logs</a>.</div>')
 
 
 def test_login_page_during_the_wizard_with_the_generated_password(app_config, login_page):
@@ -200,7 +200,7 @@ def test_login_page_after_the_wizard(app_config, login_page):
     html = login_page()
     assert HINT not in html
     assert UPGRADE_HINT not in html
-    assert "Sign In with Plex" in html
+    assert "Sign In with Emby" in html
 
 
 def test_login_page_after_upgrade(app_config, login_page):
@@ -209,7 +209,7 @@ def test_login_page_after_upgrade(app_config, login_page):
     html = login_page()
     assert UPGRADE_HINT in html
     assert HINT not in html
-    assert "Sign In with Plex" in html
+    assert "Sign In with Emby" in html
     # Plex sign-in opens first, so the notice sits above the collapsed Tautulli form.
     assert html.index(UPGRADE_HINT) < html.index('id="login-methods"')
     # A new password from the admin ends the notice.

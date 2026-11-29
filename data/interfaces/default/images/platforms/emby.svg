@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Emby">
+  <rect x="1" y="1" width="22" height="22" rx="5" fill="#191919"/>
+  <path d="m12 3 9 9-9 9-9-9z" fill="#52b54b"/>
+  <path d="M10 8.5l5.5 3.5-5.5 3.5z" fill="#fff"/>
+</svg>

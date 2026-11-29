@@ -12,7 +12,7 @@ _**Do not**_ use right click > Save As.. on the script link as this will save th
 ![](./images/github_download_raw.png)
 
 
-## How to Set Up a Custom Script in Tautulli
+## How to Set Up a Custom Script in Tautullby
 
 1. Go to Settings > Notification Agents > Add a new notification agent > Script.
 
@@ -25,7 +25,7 @@ _**Do not**_ use right click > Save As.. on the script link as this will save th
     ![](./images/scripts_4.png)
 
 1. Set a "Script Folder" and select a "Script File".
-    * Note: A script folder on a mounted path requires `allow_mounted_folders = 1` in the Tautulli config file.
+    * Note: A script folder on a mounted path requires `allow_mounted_folders = 1` in the Tautullby config file.
 
     ![](./images/scripts_5.png)
 
@@ -38,13 +38,13 @@ _**Do not**_ use right click > Save As.. on the script link as this will save th
     ![](./images/scripts_7.png)
 
 1. Set the arguments that should be passed to the script.
-    * Note: _Do not_ fill in the Tautulli notification `{parameters}`.
+    * Note: _Do not_ fill in the Tautullby notification `{parameters}`.
 
     ![](./images/scripts_8.png)
 
 1. Save. Voilà, all done!
 
-1. If you are using the "Test Notifications" tab for the script, you _must_ fill in all the Tautulli `{parameters}` with actual values.
+1. If you are using the "Test Notifications" tab for the script, you _must_ fill in all the Tautullby `{parameters}` with actual values.
     * For example script arguments:
         ```
         --jbop stream --username {username} --sessionId {session_id}
@@ -59,19 +59,19 @@ _**Do not**_ use right click > Save As.. on the script link as this will save th
 
 ## Environment Variables
 
-Tautulli will pass the following environment variables to the script.
+Tautullby will pass the following environment variables to the script.
 
 | Variable | Description |
 | --- | --- |
 | `PLEX_URL` | The URL used to connect to the Plex server (e.g. `http://127.0.0.1:32400`). |
 | `PLEX_TOKEN` | The admin's Plex token. |
 | `PLEX_USER_TOKEN` | The user's Plex token only available for notifications with a user context (i.e. Playback triggers). |
-| `TAUTULLI_URL` | The URL used to connect to the Tautulli server (e.g. `http://127.0.0.1:8181`). |
-| `TAUTULLI_PUBLIC_URL` | The Public Tautulli Domain only if set in the Tautulli settings. |
-| `TAUTULLI_APIKEY` | The Tautulli API key. |
-| `TAUTULLI_ENCODING` | The system encoding used by Tautulli (e.g. `UTF-8`). |
-| `TAUTULLI_PYTHON_VERSION` | The Python version running Tautulli (e.g. `3.14.0`). |
-| `PLEXAPI_LOG_PATH` | The path to the `plexapi_script.log` file in the Tautulli logs folder. |
+| `TAUTULLI_URL` | The URL used to connect to the Tautullby server (e.g. `http://127.0.0.1:8181`). |
+| `TAUTULLI_PUBLIC_URL` | The Public Tautullby Domain only if set in the Tautullby settings. |
+| `TAUTULLI_APIKEY` | The Tautullby API key. |
+| `TAUTULLI_ENCODING` | The system encoding used by Tautullby (e.g. `UTF-8`). |
+| `TAUTULLI_PYTHON_VERSION` | The Python version running Tautullby (e.g. `3.14.0`). |
+| `PLEXAPI_LOG_PATH` | The path to the `plexapi_script.log` file in the Tautullby logs folder. |
 
 
 ## Windows Script Guide
@@ -125,18 +125,18 @@ python "<path to script file>" --additional arguments
 ### Visit the [JBOPS GitHub Repository](https://github.com/blacktwin/JBOPS) for more up-to-date scripts created by @Blacktwin.
 
 
-### Tautulli Scripts:
+### Tautullby Scripts:
 
 | Description | Language | Author |
 | --- | --- | --- |
 | [Kill streams](https://github.com/blacktwin/JBOPS/blob/master/killstream/) | Python | [blacktwin](https://github.com/blacktwin) |
 | [Throttle nzb client](https://gist.github.com/Hellowlol/a5d0cab4bde185b38404) | Python | [Hellowlol](https://gist.github.com/Hellowlol) |
 | [Send an Email notification to users when a new episode to their "favorite" show have been added to Plex](https://github.com/blacktwin/JBOPS/blob/master/notify/notify_user_favorites.py) | Python | [blacktwin](https://gist.github.com/blacktwin) |
-| [Send a Tautulli notification with the movie directors' IMDB page](https://gist.github.com/JonnyWong16/d508d8d5d1fcb336efc1a3d167eb7b1a) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
+| [Send a Tautullby notification with the movie directors' IMDB page](https://gist.github.com/JonnyWong16/d508d8d5d1fcb336efc1a3d167eb7b1a) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Send a random Chuck Norris joke when a movie starring Chuck Norris is played](https://gist.github.com/JonnyWong16/6e3b07bbc99eeb15183ba86be5bdf9a7) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
-| [Send a Tautulli notification with geolocation data](https://gist.github.com/JonnyWong16/48d6362884b5edbf5e6d78859035183a) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
+| [Send a Tautullby notification with geolocation data](https://gist.github.com/JonnyWong16/48d6362884b5edbf5e6d78859035183a) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Get notified when Plex disk usage exceeds a certain threshold](https://gist.github.com/JonnyWong16/f561f06a6266db66dad9) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
-| [Delete Tautulli history older than "X" days](https://gist.github.com/JonnyWong16/cb1b53e71b89d2159313) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
+| [Delete Tautullby history older than "X" days](https://gist.github.com/JonnyWong16/cb1b53e71b89d2159313) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Restart Plex](https://gist.github.com/Hellowlol/daaa7aa4c5f8bd54033895df5a5fb2d2) | bat | [Hellowlol](https://gist.github.com/Hellowlol) |
 | [Plex Docker Container Restart with Rancher](https://gist.github.com/JigSawFr/70d7f95f16f1f6f27528a18e183ee67c) | Bash | [JigSawFr](https://gist.github.com/JigSawFr) |
 | [Generate map from user geolocation data](https://github.com/blacktwin/JBOPS/tree/master/maps) | Python | [blacktwin](https://gist.github.com/blacktwin) |
@@ -145,7 +145,7 @@ python "<path to script file>" --additional arguments
 | [Automatically add a label to recently added items](https://gist.github.com/JonnyWong16/4cfcf8ea50dab1b720b4d30e9a01835c) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Automatically mark a multi-episode file as watched in Plex](https://gist.github.com/JonnyWong16/7708c5e755c74e169c115490b0749279) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Automatically change episode artwork in Plex to hide spoilers](https://gist.github.com/JonnyWong16/ea8f51f674fdb4ebf4e47e53cd1a10e5) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
-| [Updates all metadata in the Tautulli database after moving Plex libraries](https://gist.github.com/JonnyWong16/f554f407832076919dc6864a78432db2) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
+| [Updates all metadata in the Tautullby database after moving Plex libraries](https://gist.github.com/JonnyWong16/f554f407832076919dc6864a78432db2) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Send recently added through native iOS push (OneSignal)](https://gist.github.com/LuisNunezC/64a3e677887c8ffb76e0f0de1c43311b) | Python | [LuisNunezC](https://github.com/LuisNunezC) |
 | [Notify Sonarr that a plexDVR recording has been added to the library](https://gist.github.com/metaMMA/4ecd6579476fce7e93b6c8a5271c12ae) | Bash | [metaMMA](https://github.com/metaMMA) |
 | [Notification script for Facebook Groups](https://gist.github.com/spuniun/56624e1464c621c91e52f88e03321582) | Python | [spuniun](https://github.com/spuniun) |

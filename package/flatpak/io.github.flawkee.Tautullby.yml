@@ -1,0 +1,38 @@
+app-id: io.github.flawkee.Tautullby
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: tautullby
+finish-args:
+  - --share=network
+  - --env=TAUTULLBY_FLATPAK=True
+modules:
+  - python3-requirements.json
+  - name: tautullby
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/share/tautullby
+      - cp -r Tautullby.py CHANGELOG.md LICENSE data lib plexpy version.txt branch.txt /app/share/tautullby/
+      - install -Dm755 package/flatpak/tautullby.sh /app/bin/tautullby
+      - install -Dm644 package/flatpak/io.github.flawkee.Tautullby.desktop -t /app/share/applications
+      - install -Dm644 package/flatpak/io.github.flawkee.Tautullby.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 data/interfaces/default/images/logo-circle.svg /app/share/icons/hicolor/scalable/apps/io.github.flawkee.Tautullby.svg
+    sources:
+      - type: dir
+        path: ../..
+        skip: 
+          - .git
+          - .github
+          - .dockerignore
+          - Dockerfile
+          - contrib
+          - init-scripts
+          - pylintrc
+          - snap
+          - start.bat
+          - tests
+          - pytest.ini
+          - requirements-dev.txt
+          - .flatpak-builder
+          - flatpak_app
+          - repo

@@ -1,4 +1,4 @@
-"""Every admin page shows a banner while plex.tv rejects the Plex.tv token."""
+"""Every admin page shows a banner while Emby rejects the server API key."""
 
 import re
 
@@ -28,7 +28,7 @@ def test_admin_sees_the_banner_while_the_token_is_flagged(pages, monkeypatch):
     monkeypatch.setattr(plexpy, "PLEXTV_BAD_TOKEN", "tok")
     for page in (pages.home(), pages.users(), pages.history()):
         assert bar_style(page) == ""
-        assert "Your Plex.tv token is no longer valid." in page
+        assert "Your Emby API key is no longer valid." in page
 
 
 def test_banner_is_hidden_when_the_token_is_not_flagged(pages):
@@ -50,11 +50,11 @@ def test_guest_gets_no_banner(pages, monkeypatch):
     assert "no longer valid" not in page
 
 
-def test_link_opens_the_plex_media_server_tab_from_any_page(pages, monkeypatch):
+def test_link_opens_the_emby_server_tab_from_any_page(pages, monkeypatch):
     monkeypatch.setattr(plexpy, "PLEXTV_BAD_TOKEN", "tok")
     page = pages.history()
     assert 'href="%ssettings#tabs_tabs-plex_media_server"' % plexpy.HTTP_ROOT in page
-    assert 'data-tab-destination="plex_media_server" data-target="sign-in-plex"' in page
+    assert 'data-tab-destination="plex_media_server" data-target="pms_token"' in page
 
 
 def test_token_banner_replaces_the_update_bar(pages, monkeypatch):
@@ -73,6 +73,6 @@ def test_settings_page_has_one_banner(pages, monkeypatch):
     assert pages.settings().count('id="token_error_bar"') == 1
 
 
-def test_link_text_is_fetch_a_new_token(pages, monkeypatch):
+def test_link_text_is_update_api_key(pages, monkeypatch):
     monkeypatch.setattr(plexpy, "PLEXTV_BAD_TOKEN", "tok")
-    assert re.search(r'<a href="[^"]*settings#[^"]*"[^>]*>fetch a new token</a>', pages.history())
+    assert re.search(r'<a href="[^"]*settings#[^"]*"[^>]*>update the API key</a>', pages.history())

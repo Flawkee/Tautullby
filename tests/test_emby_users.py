@@ -1,0 +1,88 @@
+from types import SimpleNamespace
+
+import pytest
+
+from plexpy import webauth
+from plexpy.emby_users import EmbyUsers, emby_connect_email, emby_user_id
+from plexpy.users import Users
+
+
+USER = '75a48793-f340-4c5b-bcab-53e42aa2b76e'
+
+
+def test_emby_user_ids_fit_integers_shared_by_api_database_and_browser():
+    public_id = emby_user_id(USER)
+    assert public_id == emby_user_id(USER.upper().replace('-', ''))
+    assert public_id == int(float(public_id))
+    assert public_id != emby_user_id('e6815b68-833b-4ac6-8dbb-5620e6cb2d3d')
+    assert emby_user_id(None) == 0
+
+
+def test_connect_email_requires_a_link_and_address():
+    assert emby_connect_email({'ConnectUserName': 'viewer@example.org'}) == ''
+    assert emby_connect_email({'ConnectLinkType': 'LinkedUser', 'ConnectUserName': 'viewer'}) == ''
+    assert emby_connect_email({
+        'ConnectLinkType': 'LinkedUser', 'ConnectUserName': 'viewer@example.org',
+    }) == 'viewer@example.org'
+
+
+def test_emby_user_refresh_uses_stable_identity_and_only_shared_folders(monkeypatch, app_config, app_db):
+    app_config.PMS_IDENTIFIER = 'server-id'
+
+    class Client(EmbyUsers):
+        def _get(self, path):
+            return {
+                '/Users/Query': {'Items': [{
+                    'Id': USER,
+                    'Name': 'Viewer',
+                    'ConnectLinkType': 'LinkedUser',
+                    'ConnectUserName': 'viewer@example.org',
+                    'Policy': {'EnableAllFolders': False, 'EnabledFolders': ['FOLDER-GUID']},
+                }]},
+                '/Library/VirtualFolders/Query': {'Items': [
+                    {'ItemId': '42', 'Guid': 'folder-guid'},
+                    {'ItemId': '83', 'Guid': 'other-guid'},
+                ]},
+            }[path]
+
+    monkeypatch.setattr('plexpy.plextv.PlexTV', Client)
+    assert webauth.refresh_users()
+    details = Users().get_user_details(user_id=emby_user_id(USER))
+    assert details['email'] == 'viewer@example.org'
+    assert details['shared_libraries'] == ('42',)
+    assert details['is_admin'] == 0
+
+
+def test_emby_credentials_use_user_auth_and_do_not_send_app_credentials(app_config):
+    app_config.PMS_TOKEN = 'app-key'
+
+    class Client(EmbyUsers):
+        def request(self, path, **kwargs):
+            assert path == '/Users/AuthenticateByName'
+            assert kwargs == {
+                'method': 'POST', 'data': {'Username': 'Viewer', 'Pw': 'password'}, 'token': '',
+            }
+            return SimpleNamespace(ok=True, json=lambda: {
+                'User': {'Id': USER, 'Name': 'Viewer', 'Policy': {'IsAdministrator': False}},
+                'AccessToken': 'user-token',
+            })
+
+    user = Client().authenticate_user(username='Viewer', password='password')
+    assert user['user_id'] == str(emby_user_id(USER))
+    assert user['server_token'] == 'user-token'
+    assert not user['is_admin']
+
+
+@pytest.mark.parametrize('credentials', [
+    {'emby_login': 'connect', 'username': 'viewer@example.org', 'password': 'password'},
+    {'emby_login': '1', 'token': 'emby-user-token'},
+    {'token': 'emby-server-api-key'},
+])
+def test_removed_emby_login_methods_are_rejected_before_contacting_the_server(app_config, monkeypatch, credentials):
+    app_config.HTTP_PLEX_ADMIN = 1
+
+    def unexpected_server_connection():
+        pytest.fail('Unsupported sign-in method contacted the Emby server')
+
+    monkeypatch.setattr(webauth, 'PlexTV', unexpected_server_connection)
+    assert webauth.check_credentials(**credentials) == (False, None, None)

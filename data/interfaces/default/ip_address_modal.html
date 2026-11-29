@@ -24,7 +24,7 @@
                     <% icon = {'0': 'times', '1': 'check'} %>
                     <li>Location: <strong>${(kwargs['location'] or 'unknown').upper()}</strong></li>
                     <li>Secure Connection: <i class="fa fa-${icon.get(kwargs['secure'], 'question')}"></i></li>
-                    <li>Plex Relay: <i class="fa fa-${icon.get(kwargs['relayed'], 'question')}"></i></li>
+                    <li>Relay: <i class="fa fa-${icon.get(kwargs['relayed'], 'question')}"></i></li>
                 </ul>
             </div>
             % endif

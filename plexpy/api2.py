@@ -154,15 +154,15 @@ class API2(object):
                 self._api_kwargs = kwargs
 
         if self._api_msg:
-            logger.api_warn('Tautulli APIv2 :: %r.' % self._api_msg)
+            logger.api_warn('Tautullby APIv2 :: %r.' % self._api_msg)
 
-        logger.api_debug('Tautulli APIv2 :: Cleaned kwargs: %s' % self._api_kwargs)
+        logger.api_debug('Tautullby APIv2 :: Cleaned kwargs: %s' % self._api_kwargs)
 
         return self._api_kwargs
 
     def get_logs(self, sort='', search='', order='desc', regex='', start=0, end=0, **kwargs):
         """
-            Get the Tautulli logs.
+            Get the Tautullby logs.
 
             ```
             Required parameters:
@@ -194,7 +194,7 @@ class API2(object):
         end = int(end)
 
         if regex:
-            logger.api_debug("Tautulli APIv2 :: Filtering log using regex '%s'" % regex)
+            logger.api_debug("Tautullby APIv2 :: Filtering log using regex '%s'" % regex)
             reg = re.compile(regex, flags=re.I)
 
         with open(logfile, 'r', encoding='utf-8') as f:
@@ -227,7 +227,7 @@ class API2(object):
                     templog.append(d)
 
         if search:
-            logger.api_debug("Tautulli APIv2 :: Searching log values for '%s'" % search)
+            logger.api_debug("Tautullby APIv2 :: Searching log values for '%s'" % search)
             tt = [d for d in templog if any(search.lower() in str(v).lower() for v in d.values())]
             templog = tt
 
@@ -243,11 +243,11 @@ class API2(object):
             templog = templog[::-1]
 
         if sort:
-            logger.api_debug("Tautulli APIv2 :: Sorting log based on '%s'" % sort)
+            logger.api_debug("Tautullby APIv2 :: Sorting log based on '%s'" % sort)
             templog = sorted(templog, key=lambda k: k[sort], reverse=(order == 'desc'))
 
         if end > 0 or start > 0:
-            logger.api_debug("Tautulli APIv2 :: Slicing the log from %s to %s" % (start, end))
+            logger.api_debug("Tautullby APIv2 :: Slicing the log from %s to %s" % (start, end))
             templog = templog[start:end]
 
         return templog
@@ -299,9 +299,9 @@ class API2(object):
         return settings
 
     def sql(self, query=''):
-        """ Query the Tautulli database with raw SQL. Automatically makes a backup of
+        """ Query the Tautullby database with raw SQL. Automatically makes a backup of
             the database if the latest backup is older then 24h. `api_sql` must be
-            manually enabled in the config file while Tautulli is shut down.
+            manually enabled in the config file while Tautullby is shut down.
 
             ```
             Required parameters:
@@ -353,28 +353,28 @@ class API2(object):
         return data
 
     def restart(self, **kwargs):
-        """ Restart Tautulli."""
+        """ Restart Tautullby."""
 
         plexpy.SIGNAL = 'restart'
-        self._api_msg = 'Restarting Tautulli'
+        self._api_msg = 'Restarting Tautullby'
         self._api_result_type = 'success'
 
     def update(self, **kwargs):
-        """ Update Tautulli."""
+        """ Update Tautullby."""
 
         plexpy.SIGNAL = 'update'
-        self._api_msg = 'Updating Tautulli'
+        self._api_msg = 'Updating Tautullby'
         self._api_result_type = 'success'
 
     def refresh_libraries_list(self, **kwargs):
-        """ Refresh the Tautulli libraries list."""
+        """ Refresh the Tautullby libraries list."""
         data = libraries.refresh_libraries()
         self._api_result_type = 'success' if data else 'error'
 
         return data
 
     def refresh_users_list(self, **kwargs):
-        """ Refresh the Tautulli users list."""
+        """ Refresh the Tautullby users list."""
         data = users.refresh_users()
         self._api_result_type = 'success' if data else 'error'
 
@@ -394,7 +394,7 @@ class API2(object):
                 version (str):            The version of the app
                 friendly_name (str):      A friendly name to identify the mobile device
                 push_token (str):         The push notification token for the mobile device
-                min_version (str):        The minimum Tautulli version supported by the mobile device, e.g. v2.5.6
+                min_version (str):        The minimum Tautullby version supported by the mobile device, e.g. v2.5.6
 
             Returns:
                 json:
@@ -433,7 +433,7 @@ class API2(object):
             return
 
         elif min_version and helpers.version_to_tuple(min_version) > helpers.version_to_tuple(common.RELEASE):
-            self._api_msg = 'Device registration failed: Tautulli version {} ' \
+            self._api_msg = 'Device registration failed: Tautullby version {} ' \
                             'does not meet the minimum requirement of {}.'.format(common.RELEASE, min_version)
             self._api_result_type = 'error'
             return
@@ -468,7 +468,7 @@ class API2(object):
         return
 
     def notify(self, notifier_id='', subject='', body='', **kwargs):
-        """ Send a notification using Tautulli.
+        """ Send a notification using Tautullby.
 
             ```
             Required parameters:
@@ -500,7 +500,7 @@ class API2(object):
         # Remove notify_action if present, as it will be set to 'api' in the notify call
         kwargs.pop('notify_action', None)
 
-        logger.api_debug('Tautulli APIv2 :: Sending notification.')
+        logger.api_debug('Tautullby APIv2 :: Sending notification.')
         success = notification_handler.notify(notifier_id=notifier_id,
                                               notify_action='api',
                                               subject=subject,
@@ -517,7 +517,7 @@ class API2(object):
             return
 
     def notify_newsletter(self, newsletter_id='', subject='', body='', message='', **kwargs):
-        """ Send a newsletter using Tautulli.
+        """ Send a newsletter using Tautullby.
 
             ```
             Required parameters:
@@ -547,7 +547,7 @@ class API2(object):
 
         kwargs.pop('notify_action', None)
 
-        logger.api_debug('Tautulli APIv2 :: Sending newsletter.')
+        logger.api_debug('Tautullby APIv2 :: Sending newsletter.')
         success = newsletter_handler.notify(newsletter_id=newsletter_id,
                                             notify_action='api',
                                             subject=subject,
@@ -673,7 +673,7 @@ General optional parameters:
                     out = self._api_callback + '(' + out + ');'
             # if we fail to generate the output fake an error
             except Exception as e:
-                logger.api_exception('Tautulli APIv2 :: ' + traceback.format_exc())
+                logger.api_exception('Tautullby APIv2 :: ' + traceback.format_exc())
                 self._api_response_code = 500
                 out['message'] = traceback.format_exc()
                 out['result'] = 'error'
@@ -683,7 +683,7 @@ General optional parameters:
             try:
                 out = xmltodict.unparse(out, pretty=True)
             except Exception as e:
-                logger.api_exception('Tautulli APIv2 :: Failed to parse xml result')
+                logger.api_exception('Tautullby APIv2 :: Failed to parse xml result')
                 self._api_response_code = 500
                 try:
                     out['message'] = e
@@ -691,7 +691,7 @@ General optional parameters:
                     out = xmltodict.unparse(out, pretty=True)
 
                 except Exception as e:
-                    logger.api_exception('Tautulli APIv2 :: Failed to parse xml result error message %s' % e)
+                    logger.api_exception('Tautullby APIv2 :: Failed to parse xml result error message %s' % e)
                     out = '''<?xml version="1.0" encoding="utf-8"?>
                                 <response>
                                     <message>%s</message>
@@ -716,7 +716,7 @@ General optional parameters:
                 logger._BLACKLIST_WORDS.add(kwargs['push_token'])
 
         result = None
-        logger.api_debug('Tautulli APIv2 :: API called with kwargs: %s' % kwargs)
+        logger.api_debug('Tautullby APIv2 :: API called with kwargs: %s' % kwargs)
 
         self._api_validate(**kwargs)
 
@@ -734,7 +734,7 @@ General optional parameters:
 
                 result = call(**self._api_kwargs)
             except Exception as e:
-                logger.api_exception('Tautulli APIv2 :: Failed to run %s with %s: %s' % (self._api_cmd, self._api_kwargs, e))
+                logger.api_exception('Tautullby APIv2 :: Failed to run %s with %s: %s' % (self._api_cmd, self._api_kwargs, e))
                 self._api_response_code = 500
                 if self._api_debug:
                     cherrypy.request.show_tracebacks = True

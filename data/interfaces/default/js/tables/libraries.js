@@ -52,7 +52,7 @@ libraries_list_table_options = {
                 var inactive = '';
                 if (rowData['deleted_section']) { inactive = '<span class="inactive-library-tooltip" data-toggle="tooltip" title="Deleted library"><i class="fa fa-trash-o"></i></span>'; }
                 else if (rowData['is_archived']) { inactive = '<span class="inactive-library-tooltip" data-toggle="tooltip" title="Archived library"><i class="fa fa-archive"></i></span>'; }
-                else if (!rowData['is_active']) { inactive = '<span class="inactive-library-tooltip" data-toggle="tooltip" title="Library not on Plex server"><i class="fa fa-exclamation-triangle"></i></span>'; }
+                else if (!rowData['is_active']) { inactive = '<span class="inactive-library-tooltip" data-toggle="tooltip" title="Library not on Emby server"><i class="fa fa-exclamation-triangle"></i></span>'; }
                 if (cellData !== null && cellData !== '') {
                     if (rowData['library_thumb'].substring(0, 4) == "http") {
                         $(td).html('<a href="' + page('library', rowData['section_id']) + '"><div class="libraries-poster-face" style="background-image: url(' + rowData['library_thumb'] + ');">' + inactive + '</div></a>');

@@ -2,12 +2,12 @@
 
 # This file is part of Tautulli.
 #
-#  Tautulli is free software: you can redistribute it and/or modify
+#  Tautullby is free software: you can redistribute it and/or modify
 #  it under the terms of the GNU General Public License as published by
 #  the Free Software Foundation, either version 3 of the License, or
 #  (at your option) any later version.
 #
-#  Tautulli is distributed in the hope that it will be useful,
+#  Tautullby is distributed in the hope that it will be useful,
 #  but WITHOUT ANY WARRANTY; without even the implied warranty of
 #  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 #  GNU General Public License for more details.
@@ -19,13 +19,13 @@ import base64
 import csv
 from hmac import compare_digest
 import html
+import re
 from io import open, BytesIO
 import json
 import linecache
 import os
 import shutil
 import sqlite3
-import ssl as _ssl
 import sys
 import tempfile
 import threading
@@ -43,7 +43,6 @@ from mako.lookup import TemplateLookup
 import mako.template
 import mako.exceptions
 
-import certifi
 import websocket
 
 if sys.version_info >= (3, 6):
@@ -59,11 +58,10 @@ from plexpy import datafactory
 from plexpy import exporter
 from plexpy import graphs
 from plexpy import helpers
-from plexpy import http_handler
 from plexpy import libraries
 from plexpy import log_reader
 from plexpy import logger
-from plexpy import newsletter_handler
+from plexpy import newsletter_handler, newsletter_delivery
 from plexpy import newsletters
 from plexpy import mobile_app
 from plexpy import notification_handler
@@ -75,8 +73,10 @@ from plexpy import versioncheck
 from plexpy import web_socket
 from plexpy import webstart
 from plexpy.api2 import API2
-from plexpy.helpers import checked, addtoapi, get_ip, create_https_certificates, build_datatables_json, sanitize_out
-from plexpy.session import get_session_info, get_session_csrf_token, get_session_user_id, allow_session_user, allow_session_library
+from plexpy.emby import EmbyClient, configured_url, server_url
+from plexpy.emby_server import native_image_parts
+from plexpy.helpers import checked, addtoapi, create_https_certificates, build_datatables_json, sanitize_out
+from plexpy.session import get_session_info, get_session_csrf_token, get_session_user_id, allow_session_user, allow_session_library, allow_session_item
 from plexpy.webauth import AuthController, requireAuth, member_of, check_auth, get_jwt_token
 if common.PLATFORM == 'Windows':
     from plexpy import windows
@@ -227,17 +227,20 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     def save_pms_token(self, token=None, client_id=None, **kwargs):
         if token is not None:
-            plexpy.CONFIG.PMS_TOKEN = token
+            if not EmbyClient(token=token.strip()).check_token():
+                return {'result': 'error', 'message': 'Emby rejected the API key or could not be reached.'}
+            plexpy.CONFIG.PMS_TOKEN = token.strip()
         if client_id is not None:
             plexpy.CONFIG.PMS_CLIENT_ID = client_id
         plexpy.CONFIG.write()
+        return {'result': 'success'}
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
     @addtoapi("get_server_list")
     def discover(self, all_servers=True, **kwargs):
-        """ Get all your servers that are published to Plex.tv.
+        """ Get the configured Emby server.
 
             ```
             Required parameters:
@@ -377,16 +380,35 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth(member_of("admin"))
     def open_plex_xml(self, endpoint='', plextv=False, **kwargs):
-        if helpers.bool_true(plextv):
-            base_url = 'https://plex.tv'
+        # Only allow known read-only operations. Keep the server credential on
+        # Tautullby and avoid proxying arbitrary paths or URLs.
+        client = pmsconnect.PmsConnect()
+        aliases = {
+            '/identity': '/System/Info/Public', '/servers': '/System/Info',
+            '/library/sections': '/Library/VirtualFolders',
+            '/status/sessions': '/Sessions', '/:/prefs': '/System/Configuration',
+            '/friends': '/Users', '/users/account': '/Users/Me',
+            '/api/users': '/Users', '/api/servers': '/System/Info',
+            '/devices.xml': '/Devices', '/devices': '/Devices',
+            '/emby/System/Info': '/System/Info',
+        }
+        key = re.fullmatch(r'/library/metadata/([0-9]+)', endpoint)
+        sync = re.fullmatch(r'/servers/[A-Za-z0-9_{}-]+/sync_lists', endpoint)
+        if key:
+            result = client._get('/Items', Ids=key[1], Recursive='true')
+        elif endpoint == '/library/recentlyAdded':
+            limit = min(500, max(1, helpers.cast_to_int(kwargs.get('X-Plex-Container-Size', 50))))
+            result = client._get('/Items', Recursive='true', SortBy='DateCreated',
+                                 SortOrder='Descending', Limit=limit)
         else:
-            base_url = plexpy.CONFIG.PMS_URL_OVERRIDE or plexpy.CONFIG.PMS_URL
-
-        if '{machine_id}' in endpoint:
-            endpoint = endpoint.format(machine_id=plexpy.CONFIG.PMS_IDENTIFIER)
-
-        url = base_url + endpoint + ('?' + urlencode(kwargs) if kwargs else '')
-        return serve_template(template_name="xml_shortcut.html", title="Plex XML", url=url)
+            path = '/Sync/Jobs' if sync else aliases.get(endpoint)
+            if not path:
+                raise cherrypy.HTTPError(404)
+            result = client._get(path)
+        if result is None:
+            raise cherrypy.HTTPError(502, 'Unable to read Emby server data')
+        cherrypy.response.headers['Content-Type'] = 'application/json; charset=utf-8'
+        return json.dumps(result, indent=2).encode('utf-8')
 
     @cherrypy.expose
     @requireAuth()
@@ -487,7 +509,7 @@ class WebInterface(object):
     @sanitize_out()
     @addtoapi("get_libraries_table")
     def get_library_list(self, grouping=None, include_archived=None, include_deleted=None, **kwargs):
-        """ Get the data on the Tautulli libraries table.
+        """ Get the data on the Tautullby libraries table.
 
             ```
             Required parameters:
@@ -788,7 +810,7 @@ class WebInterface(object):
     @addtoapi()
     def get_library_media_info(self, section_id=None, section_type=None, rating_key=None, refresh='',
                                include_archived=None, **kwargs):
-        """ Get the data on the Tautulli media info tables.
+        """ Get the data on the Tautullby media info tables.
 
             ```
             Required parameters:
@@ -889,7 +911,7 @@ class WebInterface(object):
     @requireAuth()
     @addtoapi("get_collections_table")
     def get_collections_list(self, section_id=None, **kwargs):
-        """ Get the data on the Tautulli collections tables.
+        """ Get the data on the Tautullby collections tables.
 
             ```
             Required parameters:
@@ -927,7 +949,7 @@ class WebInterface(object):
     @sanitize_out()
     @addtoapi("get_playlists_table")
     def get_playlists_list(self, section_id=None, user_id=None, **kwargs):
-        """ Get the data on the Tautulli playlists tables.
+        """ Get the data on the Tautullby playlists tables.
 
             ```
             Required parameters:
@@ -1152,7 +1174,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_all_library_history(self, server_id=None, section_id=None, row_ids=None, **kwargs):
-        """ Delete all Tautulli history for a specific library.
+        """ Delete all Tautullby history for a specific library.
 
             ```
             Required parameters:
@@ -1289,7 +1311,7 @@ class WebInterface(object):
     @sanitize_out()
     @addtoapi("get_users_table")
     def get_user_list(self, grouping=None, include_archived=None, include_deleted=None, **kwargs):
-        """ Get the data on Tautulli users table.
+        """ Get the data on Tautullby users table.
 
             ```
             Required parameters:
@@ -1537,7 +1559,7 @@ class WebInterface(object):
     @sanitize_out()
     @addtoapi()
     def get_user_ips(self, user_id=None, include_archived=None, **kwargs):
-        """ Get the data on Tautulli users IP table.
+        """ Get the data on Tautullby users IP table.
 
             ```
             Required parameters:
@@ -1615,7 +1637,7 @@ class WebInterface(object):
     @sanitize_out()
     @addtoapi()
     def get_user_logins(self, user_id=None, **kwargs):
-        """ Get the data on Tautulli user login table.
+        """ Get the data on Tautullby user login table.
 
             ```
             Required parameters:
@@ -1684,7 +1706,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def logout_user_session(self, row_ids=None, **kwargs):
-        """ Logout Tautulli user sessions.
+        """ Logout Tautullby user sessions.
 
             ```
             Required parameters:
@@ -1864,7 +1886,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_all_user_history(self, user_id=None, row_ids=None, **kwargs):
-        """ Delete all Tautulli history for a specific user.
+        """ Delete all Tautullby history for a specific user.
 
             ```
             Required parameters:
@@ -1970,7 +1992,7 @@ class WebInterface(object):
     @addtoapi()
     def get_history(self, user=None, user_id=None, grouping=None, include_activity=None,
                     include_archived=None, **kwargs):
-        """ Get the Tautulli history.
+        """ Get the Tautullby history.
 
             ```
             Required parameters:
@@ -3061,7 +3083,7 @@ class WebInterface(object):
             Optional parameters:
                 window (int):           The number of tail lines to return
                 logfile (str):          The name of the Plex log file,
-                                        e.g. "Plex Media Server", "Plex Media Scanner"
+                                        e.g. "Emby Server", "Plex Media Scanner"
 
             Returns:
                 json:
@@ -3076,20 +3098,12 @@ class WebInterface(object):
                     }
             ```
         """
-        if not plexpy.CONFIG.PMS_LOGS_FOLDER:
-            return {'result': 'error', 'message': 'Plex log folder not set in the settings.'}
-
-        if kwargs.get('log_type'):
-            logfile = 'Plex Media ' + kwargs['log_type'].capitalize()
-
-        window = int(kwargs.get('window', plexpy.CONFIG.PMS_LOGS_LINE_CAP))
+        logfile = logfile or kwargs.get('log_type', '')
+        window = helpers.cast_to_int(kwargs.get('window', plexpy.CONFIG.PMS_LOGS_LINE_CAP))
         logs = log_reader.get_log_tail(window=window, parsed=True, log_file=logfile)
-
         if logs:
             return {'data': logs}
-        else:
-            logger.warn("Unable to retrieve Plex log file '%s'." % logfile)
-            return {'result': 'error', 'message': "Plex log file '%s.log' not found." % logfile}
+        return {'result': 'error', 'message': 'Emby log is unavailable.'}
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -3097,7 +3111,7 @@ class WebInterface(object):
     @sanitize_out()
     @addtoapi()
     def get_notification_log(self, **kwargs):
-        """ Get the data on the Tautulli notification logs table.
+        """ Get the data on the Tautullby notification logs table.
 
             ```
             Required parameters:
@@ -3127,7 +3141,7 @@ class WebInterface(object):
                           "notify_action": "on_play",
                           "rating_key": 153037,
                           "session_key": 147,
-                          "subject_text": "Tautulli (Winterfell-Server)",
+                          "subject_text": "Tautullby (Winterfell-Server)",
                           "success": 1,
                           "timestamp": 1462253821,
                           "user": "DanyKhaleesi69",
@@ -3174,7 +3188,7 @@ class WebInterface(object):
     @sanitize_out()
     @addtoapi()
     def get_newsletter_log(self, **kwargs):
-        """ Get the data on the Tautulli newsletter logs table.
+        """ Get the data on the Tautullby newsletter logs table.
 
             ```
             Required parameters:
@@ -3253,7 +3267,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_notification_log(self, **kwargs):
-        """ Delete the Tautulli notification logs.
+        """ Delete the Tautullby notification logs.
 
             ```
             Required parameters:
@@ -3279,7 +3293,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_newsletter_log(self, **kwargs):
-        """ Delete the Tautulli newsletter logs.
+        """ Delete the Tautullby newsletter logs.
 
             ```
             Required parameters:
@@ -3305,7 +3319,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_login_log(self, **kwargs):
-        """ Delete the Tautulli login logs.
+        """ Delete the Tautullby login logs.
 
             ```
             Required parameters:
@@ -3430,6 +3444,36 @@ class WebInterface(object):
         if first_run and not (kwargs.get('http_username', '').strip() and kwargs.get('http_password', '').strip()):
             return {'result': 'error', 'message': 'A username and password are required.'}
 
+        submitted_key = str(kwargs.get('pms_token') or '').strip()
+        if not submitted_key:
+            kwargs.pop('pms_token', None)
+        identity_changed = False
+        candidate = {
+            'pms_ip': plexpy.CONFIG.PMS_IP, 'pms_port': plexpy.CONFIG.PMS_PORT,
+            'pms_ssl': plexpy.CONFIG.PMS_SSL, 'pms_url_override': plexpy.CONFIG.PMS_URL_OVERRIDE,
+        }
+        for field, old in candidate.copy().items():
+            value = kwargs.get(field, old)
+            if field == 'pms_ssl':
+                value = int(helpers.bool_true(value))
+            candidate[field] = value
+            if str(value) != str(old):
+                server_changed = True
+        if submitted_key or (server_changed and (plexpy.CONFIG.PMS_TOKEN or
+                                                  'pms_ip' in kwargs or 'pms_identifier' in kwargs)):
+            url = candidate['pms_url_override'] or server_url(
+                candidate['pms_ip'], candidate['pms_port'], candidate['pms_ssl'])
+            new_key = submitted_key or plexpy.CONFIG.PMS_TOKEN
+            info = EmbyClient(url=url, token=new_key)._get('/System/Info') if new_key else None
+            if not isinstance(info, dict) or not info.get('Id'):
+                return {'result': 'error', 'message': 'Emby rejected the API key or could not be reached.'}
+            kwargs['pms_identifier'] = info['Id']
+            identity_changed = (bool(plexpy.CONFIG.PMS_IDENTIFIER)
+                                and str(plexpy.CONFIG.PMS_IDENTIFIER) != str(info['Id']))
+            if submitted_key:
+                kwargs['pms_token'] = submitted_key
+                server_changed |= submitted_key != plexpy.CONFIG.PMS_TOKEN
+
         if first_run:
             # The wizard shows only this checkbox. Other checked settings keep their values.
             kwargs['system_analytics'] = int('system_analytics' in kwargs)
@@ -3529,7 +3573,9 @@ class WebInterface(object):
 
         plexpy.CONFIG.process_kwargs(kwargs)
 
-        if update_jwt_secret and not first_run:
+        if identity_changed:
+            plexpy.CONFIG.JWT_SECRET = plexpy.generate_uuid()
+        elif update_jwt_secret and not first_run:
             plexpy.CONFIG.JWT_UPDATE_SECRET = True
         elif update_jwt_secret:
             # End the generated-password session now. The new secret survives restarts.
@@ -3552,7 +3598,7 @@ class WebInterface(object):
         # Get new server URLs for SSL communications and get new server friendly name
         if server_changed:
             plextv.get_server_resources()
-            if plexpy.WS_CONNECTED:
+            if not first_run:
                 web_socket.reconnect()
 
         # If first run, start websocket
@@ -3581,7 +3627,7 @@ class WebInterface(object):
         if refresh_users:
             threading.Thread(target=users.refresh_users).start()
 
-        logger.info("Tautulli WebInterface :: Settings saved.")
+        logger.info("Tautullby WebInterface :: Settings saved.")
         return {'result': 'success', 'message': 'Settings saved.'}
 
     @cherrypy.expose
@@ -3986,11 +4032,11 @@ class WebInterface(object):
         access_token = facebook._get_credentials(code)
 
         if access_token:
-            return "Facebook authorization successful. Tautulli can send notification to Facebook. " \
+            return "Facebook authorization successful. Tautullby can send notification to Facebook. " \
                 "Your Facebook access token is:" \
                 "<pre>{0}</pre>You may close this page.".format(access_token)
         else:
-            return "Failed to request authorization from Facebook. Check the Tautulli logs for details.<br />You may close this page."
+            return "Failed to request authorization from Facebook. Check the Tautullby logs for details.<br />You may close this page."
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -4121,7 +4167,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def import_database(self, database_file=None, database_path=None, method=None, backup=False, **kwargs):
-        """ Import a Tautulli database into Tautulli.
+        """ Import a Tautullby database into Tautulli.
 
             ```
             Required parameters:
@@ -4183,7 +4229,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def import_config(self, config_file=None, config_path=None, backup=False, **kwargs):
-        """ Import a Tautulli config file.
+        """ Import a Tautullby config file.
 
             ```
             Required parameters:
@@ -4200,7 +4246,7 @@ class WebInterface(object):
                 json:
                     {"result": "success",
                      "message": "Config import has started. Check the logs to monitor any problems. "
-                                "Tautulli will restart automatically."
+                                "Tautullby will restart automatically."
                      }
             ```
         """
@@ -4230,17 +4276,17 @@ class WebInterface(object):
 
         return {'result': 'success',
                 'message': 'Config import has started. Check the logs to monitor any problems. '
-                           'Tautulli will restart automatically.'}
+                           'Tautullby will restart automatically.'}
 
     @cherrypy.expose
     @requireAuth(member_of("admin"))
     def import_database_tool(self, **kwargs):
-        return serve_template(template_name="app_import.html", title="Import Tautulli Database")
+        return serve_template(template_name="app_import.html", title="Import Tautullby Database")
 
     @cherrypy.expose
     @requireAuth(member_of("admin"))
     def import_config_tool(self, **kwargs):
-        return serve_template(template_name="config_import.html", title="Import Tautulli Configuration")
+        return serve_template(template_name="config_import.html", title="Import Tautullby Configuration")
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -4262,7 +4308,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def get_server_id(self, hostname=None, port=None, identifier=None, ssl=0, manual=0,
-                      get_url=False, test_websocket=False, **kwargs):
+                      get_url=False, test_websocket=False, token=None, **kwargs):
         """ Get the PMS server identifier.
 
             ```
@@ -4278,81 +4324,36 @@ class WebInterface(object):
                     {'identifier': '08u2phnlkdshf890bhdlksghnljsahgleikjfg9t'}
             ```
         """
-        ssl = helpers.bool_true(ssl)
-        manual = helpers.bool_true(manual)
-
-        # Attempt to get the pms_identifier from plex.tv if the server is published
-        # Works for all PMS SSL settings
-        if not identifier and hostname and port:
-            plex_tv = plextv.PlexTV()
-            servers = plex_tv.discover()
-            ip_address = get_ip(hostname)
-
-            for server in servers:
-                if (server['ip'] == hostname or server['ip'] == ip_address) and server['port'] == port:
-                    identifier = server['clientIdentifier']
-                    break
-
-            # Fallback to checking /identity endpoint if the server is unpublished
-            # Cannot set SSL settings on the PMS if unpublished so 'http' is okay
-            if not identifier:
-                scheme = 'https' if ssl else 'http'
-                url = '{scheme}://{hostname}:{port}'.format(scheme=scheme, hostname=hostname, port=port)
-                uri = '/identity'
-
-                request_handler = http_handler.HTTPHandler(urls=url,
-                                                           ssl_verify=False)
-                request = request_handler.make_request(uri=uri,
-                                                       request_type='GET',
-                                                       output_format='xml')
-                if request:
-                    xml_head = request.getElementsByTagName('MediaContainer')[0]
-                    identifier = xml_head.getAttribute('machineIdentifier')
-
-        result = {'identifier': identifier}
-
-        if identifier:
-            if helpers.bool_true(get_url):
-                server = plextv.get_server_resources(return_server=True, pms_ip=hostname,
-                                                     pms_port=port,
-                                                     pms_ssl=ssl,
-                                                     pms_url_manual=manual,
-                                                     pms_identifier=identifier)
-                result['url'] = server['pms_url']
-                result['ws'] = None
-
-                if helpers.bool_true(test_websocket):
-                    # Quick test websocket connection
-                    ws_url = result['url'].replace('http', 'ws', 1) + '/:/websockets/notifications'
-                    header = ['X-Plex-Token: %s' % plexpy.CONFIG.PMS_TOKEN]
-                    # Enforce SSL as needed
-                    if ssl:
-                        secure = 'secure '
-                        if plexpy.CONFIG.VERIFY_SSL_CERT:
-                            # certifi covers a Python with no system CA store, like the macOS app
-                            context = _ssl.create_default_context()
-                            context.load_verify_locations(certifi.where())
-                            sslopt = {'context': context}
-                        else:
-                            sslopt = {'cert_reqs': _ssl.CERT_NONE}
-                    else:
-                        secure = ''
-                        sslopt = None
-
-                    logger.debug("Testing %swebsocket connection..." % secure)
-                    try:
-                        test_ws = websocket.create_connection(ws_url, header=header, sslopt=sslopt)
-                        test_ws.close()
-                        logger.debug("Websocket connection test successful.")
-                        result['ws'] = True
-                    except (websocket.WebSocketException, IOError, Exception) as e:
-                        logger.error("Websocket connection test failed: %s" % e)
-                        result['ws'] = False
-
-            return result
+        if token is not None and cherrypy.request.method != 'POST':
+            raise cherrypy.HTTPError(405, 'Submit the Emby API key by POST.')
+        if hostname is None and port is None:
+            url = configured_url()
         else:
-            logger.warn('Unable to retrieve the PMS identifier.')
-            return result
+            url = server_url(hostname, port, helpers.bool_true(ssl))
+        if token is None and url.rstrip('/') == configured_url().rstrip('/'):
+            key = plexpy.CONFIG.PMS_TOKEN
+        else:
+            key = (token or '').strip()
+        client = EmbyClient(url=url, token=key)
+        if token is not None and not key:
+            return {'identifier': None}
+        info = client._get('/System/Info' if key else '/System/Info/Public')
+        server_id = info.get('Id') if isinstance(info, dict) else None
+        result = {'identifier': server_id}
+        if not server_id or (identifier and str(identifier) != str(server_id)):
+            return {'identifier': None}
+        if helpers.bool_true(get_url):
+            result.update(url=url, ws=None)
+            if helpers.bool_true(test_websocket):
+                ws_url, header, sslopt = web_socket.connection_options(client)
+                try:
+                    ws = websocket.create_connection(ws_url, timeout=plexpy.CONFIG.PMS_TIMEOUT,
+                                                     header=header, sslopt=sslopt, redirect_limit=0)
+                    ws.close()
+                    result['ws'] = True
+                except (websocket.WebSocketException, OSError):
+                    result['ws'] = False
+        return result
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -4435,7 +4436,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def update_check(self, **kwargs):
-        """ Check for Tautulli updates.
+        """ Check for Tautullby updates.
 
             ```
             Required parameters:
@@ -4448,7 +4449,7 @@ class WebInterface(object):
                 json
                     {"result": "success",
                      "update": true,
-                     "message": "An update for Tautulli is available."
+                     "message": "An update for Tautullby is available."
                     }
             ```
         """
@@ -4464,7 +4465,7 @@ class WebInterface(object):
             update = {'result': 'success',
                       'update': True,
                       'release': True,
-                      'message': 'A new release (%s) of Tautulli is available.' % plexpy.LATEST_RELEASE,
+                      'message': 'A new release (%s) of Tautullby is available.' % plexpy.LATEST_RELEASE,
                       'current_release': plexpy.common.RELEASE,
                       'latest_release': plexpy.LATEST_RELEASE,
                       'release_url': helpers.anon_url(
@@ -4478,7 +4479,7 @@ class WebInterface(object):
             update = {'result': 'success',
                       'update': True,
                       'release': False,
-                      'message': 'A newer version of Tautulli is available.',
+                      'message': 'A newer version of Tautullby is available.',
                       'current_version': plexpy.CURRENT_VERSION,
                       'latest_version': plexpy.LATEST_VERSION,
                       'commits_behind': plexpy.COMMITS_BEHIND,
@@ -4493,7 +4494,7 @@ class WebInterface(object):
         else:
             update = {'result': 'success',
                       'update': False,
-                      'message': 'Tautulli is up to date.'
+                      'message': 'Tautullby is up to date.'
                       }
 
         if plexpy.DOCKER or plexpy.SNAP or plexpy.FLATPAK or plexpy.FROZEN:
@@ -5007,7 +5008,13 @@ class WebInterface(object):
                     return serve_file(path=fp, content_type='image/png')
                 return
 
-        if img and not img.lower().startswith('http'):
+        native_image, _ = native_image_parts(img)
+        if native_image:
+            if native_image[3] == 'Thumbnail':
+                refresh = True
+            if native_image[1] == 'Items':
+                rating_key = native_image[2]
+        elif img and not img.lower().startswith('http'):
             if (not img.startswith(('/library/metadata/', '/library/collections/', '/library/parts/',
                                     '/playlists/', '/:/resources/'))
                     or '%' in img or '..' in img.split('/')):
@@ -5024,6 +5031,9 @@ class WebInterface(object):
             img_rating_key = img_split[rating_key_idx]
             if rating_key != img_rating_key:
                 rating_key = img_rating_key
+
+        if get_session_user_id() and rating_key and not allow_session_item(rating_key):
+            return
 
         img_hash = notification_handler.set_hash_image_info(
             img=img, rating_key=rating_key, width=width, height=height,
@@ -5057,7 +5067,6 @@ class WebInterface(object):
             # the image does not exist, download it from pms
             try:
                 pms_connect = pmsconnect.PmsConnect()
-                pms_connect.request_handler._silent = True
                 result = pms_connect.get_image(img=img,
                                                width=width,
                                                height=height,
@@ -5103,7 +5112,7 @@ class WebInterface(object):
 
     @staticmethod
     def _is_stored_image(img, rating_key):
-        """ Check that Tautulli stored this http image URL for this item. """
+        """ Check that Tautullby stored this http image URL for this item. """
         sql = ("SELECT 1 FROM users WHERE thumb = ? OR custom_avatar_url = ? "
                "UNION ALL SELECT 1 FROM library_sections "
                "WHERE thumb = ? OR art = ? OR custom_thumb_url = ? OR custom_art_url = ?")
@@ -5159,7 +5168,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def download_config(self, **kwargs):
-        """ Download the Tautulli configuration file. """
+        """ Download the Tautullby configuration file. """
         config_file = config.FILENAME
 
         plexpy.CONFIG.write()
@@ -5175,7 +5184,7 @@ class WebInterface(object):
                 setattr(cfg, key, '')
             cfg.write()
         except Exception:
-            logger.exception("Tautulli WebInterface :: Failed to export config.")
+            logger.exception("Tautullby WebInterface :: Failed to export config.")
             cherrypy.response.status = 500
             cherrypy.response.headers['Content-Type'] = 'application/json;charset=UTF-8'
             return {'result': 'error', 'message': 'Error downloading config. Check the logs.'}
@@ -5187,7 +5196,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def download_database(self, **kwargs):
-        """ Download the Tautulli database file. """
+        """ Download the Tautullby database file. """
         database_file = database.FILENAME
 
         # Write the copy to the data directory rather than the system temp
@@ -5219,7 +5228,7 @@ class WebInterface(object):
             finally:
                 temp_db.close()
         except Exception as e:
-            logger.exception("Tautulli WebInterface :: Failed to export database: %s", e)
+            logger.exception("Tautullby WebInterface :: Failed to export database: %s", e)
             helpers.delete_file(temp_path)
             cherrypy.response.status = 500
             cherrypy.response.headers['Content-Type'] = 'application/json;charset=UTF-8'
@@ -5235,14 +5244,14 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def download_log(self, logfile='', **kwargs):
-        """ Download the Tautulli log file.
+        """ Download the Tautullby log file.
 
             ```
             Required parameters:
                 None
 
             Optional parameters:
-                logfile (str):          The name of the Tautulli log file,
+                logfile (str):          The name of the Tautullby log file,
                                         "tautulli", "tautulli_api", "plex_websocket"
 
             Returns:
@@ -5284,35 +5293,19 @@ class WebInterface(object):
 
             Optional parameters:
                 logfile (int):          The name of the Plex log file,
-                                        e.g. "Plex Media Server", "Plex Media Scanner"
+                                        e.g. "Emby Server", "Plex Media Scanner"
 
             Returns:
                 download
             ```
         """
-        if not plexpy.CONFIG.PMS_LOGS_FOLDER:
-            cherrypy.response.headers['Content-Type'] = 'application/json;charset=UTF-8'
-            return json.dumps({'result': 'error', 'message': 'Plex log folder not set in the settings.'}).encode('utf-8')
-
-        if kwargs.get('log_type'):
-            logfile = 'Plex Media ' + kwargs['log_type'].capitalize()
-
-        log_file = (logfile or 'Plex Media Server') + '.log'
-        log_file_path = os.path.join(plexpy.CONFIG.PMS_LOGS_FOLDER, log_file)
-
-        if log_file and helpers.is_subdir(log_file_path, plexpy.CONFIG.PMS_LOGS_FOLDER) and os.path.isfile(log_file_path):
-            log_file_name = os.path.basename(log_file_path)
-
-            with tempfile.NamedTemporaryFile(delete=False, mode='w+t', suffix=f".{log_file}") as temp:
-                with open(log_file_path, 'r') as f:
-                    temp.write(f.read())
-                    temp_path = temp.name
-
-            cherrypy.request.hooks.attach('on_end_request', helpers.delete_file, file_path=temp_path)
-            return serve_download(temp_path, name=log_file_name)
-        else:
-            cherrypy.response.headers['Content-Type'] = 'application/json;charset=UTF-8'
-            return json.dumps({'result': 'error', 'message': "Plex log file '%s' not found." % log_file}).encode('utf-8')
+        result = log_reader.get_log_file(logfile or kwargs.get('log_type', ''))
+        if result:
+            name, payload = result
+            return serve_fileobj(BytesIO(payload), content_type='text/plain; charset=utf-8',
+                                 disposition='attachment', name=name)
+        cherrypy.response.headers['Content-Type'] = 'application/json; charset=utf-8'
+        return json.dumps({'result': 'error', 'message': 'Emby log is unavailable.'}).encode('utf-8')
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])
@@ -5526,7 +5519,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def update_metadata_details(self, old_rating_key, new_rating_key, media_type, single_update=False, **kwargs):
-        """ Update the metadata in the Tautulli database by matching rating keys.
+        """ Update the metadata in the Tautullby database by matching rating keys.
             Also updates all parents or children of the media item if it is a show/season/episode
             or artist/album/track.
 
@@ -5598,7 +5591,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def get_old_rating_keys(self, rating_key='', media_type='', **kwargs):
-        """ Get a list of old rating keys from the Tautulli database for all of the item's parent/children.
+        """ Get a list of old rating keys from the Tautullby database for all of the item's parent/children.
 
             ```
             Required parameters:
@@ -6812,7 +6805,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def get_tautulli_info(self, **kwargs):
-        """ Get info about the Tautulli server.
+        """ Get info about the Tautullby server.
 
             ```
             Required parameters:
@@ -6843,7 +6836,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def get_pms_update(self, **kwargs):
-        """ Check for updates to the Plex Media Server.
+        """ Check for updates to the Emby Server.
 
             ```
             Required parameters:
@@ -7166,6 +7159,35 @@ class WebInterface(object):
             return {'result': 'error', 'message': 'No newsletter id received.'}
 
     @cherrypy.expose
+    @cherrypy.tools.allow(methods=['GET', 'POST'])
+    @cherrypy.config(**{'tools.csrf.on': False})
+    def newsletter_preferences(self, token='', newsletter_id=None, operation=None, selected=None, csrf_token=''):
+        """Open one email address's newsletter preferences using its private link."""
+        cherrypy.response.headers.update({
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+            'X-Robots-Tag': 'noindex, nofollow',
+        })
+        subscriber = newsletter_delivery.subscriber_from_token(token)
+        if not subscriber:
+            raise cherrypy.HTTPError(404)
+
+        options = newsletter_delivery.preference_options(subscriber)
+        saved = cherrypy.request.method == 'POST'
+        if saved:
+            if not csrf_token or not csrf_token.isascii() or not compare_digest(csrf_token, get_session_csrf_token()):
+                raise cherrypy.HTTPError(403)
+            if operation not in ('save', 'subscribe_all', 'unsubscribe_all'):
+                raise cherrypy.HTTPError(400)
+            selected = selected if isinstance(selected, list) else [selected]
+            newsletter_delivery.save_preferences(subscriber, options, operation, set(selected))
+            subscriber = newsletter_delivery.subscriber_from_token(token)
+            options = newsletter_delivery.preference_options(subscriber)
+
+        return serve_template(template_name='newsletter_preferences.html', title='Newsletter Preferences',
+                              options=options, newsletter_id=newsletter_id, token=token, saved=saved)
+
+    @cherrypy.expose
     def newsletter(self, *args, **kwargs):
         request_uri = cherrypy.request.wsgi_environ['REQUEST_URI']
         if plexpy.CONFIG.NEWSLETTER_AUTH == 2:
@@ -7226,11 +7248,15 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth(member_of("admin"))
     def real_newsletter(self, newsletter_id=None, start_date=None, end_date=None,
-                        preview=False, raw=False, **kwargs):
+                        preview=False, raw=False, user_id=None, **kwargs):
         if newsletter_id and newsletter_id != 'None':
             newsletter = newsletters.get_newsletter_config(newsletter_id=newsletter_id)
 
             if newsletter:
+                options = {}
+                if newsletter['agent_id'] in newsletters.PERSONAL_AGENT_IDS:
+                    options['recipient'] = next((user for user in newsletter_delivery.user_recipients().values()
+                                                 if str(user['user_id']) == str(user_id)), None)
                 newsletter_agent = newsletters.get_agent_class(agent_id=newsletter['agent_id'],
                                                                config=newsletter['config'],
                                                                email_config=newsletter['email_config'],
@@ -7240,7 +7266,7 @@ class WebInterface(object):
                                                                end_date=end_date,
                                                                subject=newsletter['subject'],
                                                                body=newsletter['body'],
-                                                               message=newsletter['message'])
+                                                               message=newsletter['message'], **options)
                 preview = helpers.bool_true(preview)
                 raw = helpers.bool_true(raw)
 
@@ -7333,7 +7359,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi("get_exports_table")
     def get_export_list(self, section_id=None, user_id=None, rating_key=None, **kwargs):
-        """ Get the data on the Tautulli export tables.
+        """ Get the data on the Tautullby export tables.
 
             ```
             Required parameters:

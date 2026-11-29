@@ -2,12 +2,12 @@
 
 added:
   comment: >
-    This feature has been added and will be available in the next release of Tautulli.
+    This feature has been added and will be available in the next release of Tautullby.
     This issue will be automatically closed once the update is available.
 
 fixed:
   comment: >
-    This bug has been fixed and will be available in the next release of Tautulli.
+    This bug has been fixed and will be available in the next release of Tautullby.
     This issue will be automatically closed once the update is available.
 
 invalid:duplicate:
@@ -25,7 +25,7 @@ invalid:support:
   comment: >
     :wave: @{issue-author}, we use the issue tracker exclusively for bug reports.
     However, this issue appears to be a support request. Please use our
-    [Discord Server](https://tautulli.com/discord) to get help with Tautulli. Thanks.
+    [issue tracker](https://github.com/Flawkee/Tautullby/issues) to get help with Tautullby. Thanks.
   close: true
   lock: true
   lock-reason: 'off-topic'

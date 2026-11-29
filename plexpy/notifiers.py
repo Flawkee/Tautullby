@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.parse import urlparse
 
 import bleach
@@ -537,7 +537,7 @@ def delete_notifier(notifier_id=None):
     db = database.MonitorDatabase()
 
     if str(notifier_id).isdigit():
-        logger.info("Tautulli Notifiers :: Deleting notifier_id %s from the database."
+        logger.info("Tautullby Notifiers :: Deleting notifier_id %s from the database."
                     % notifier_id)
         result = db.action("DELETE FROM notifiers WHERE id = ?", args=[notifier_id])
         return True
@@ -549,7 +549,7 @@ def get_notifier_config(notifier_id=None, mask_passwords=False, load_config_opti
     if str(notifier_id).isdigit():
         notifier_id = int(notifier_id)
     else:
-        logger.error("Tautulli Notifiers :: Unable to retrieve notifier config: invalid notifier_id %s."
+        logger.error("Tautullby Notifiers :: Unable to retrieve notifier config: invalid notifier_id %s."
                      % notifier_id)
         return None
 
@@ -563,7 +563,7 @@ def get_notifier_config(notifier_id=None, mask_passwords=False, load_config_opti
         config = json.loads(result.pop('notifier_config', '{}'))
         notifier_agent = get_agent_class(agent_id=result['agent_id'], config=config)
     except Exception as e:
-        logger.exception("Tautulli Notifiers :: Failed to get notifier config options: %s." % e)
+        logger.exception("Tautullby Notifiers :: Failed to get notifier config options: %s." % e)
         return
 
     if mask_passwords:
@@ -614,14 +614,14 @@ def add_notifier_config(agent_id=None, **kwargs):
     if str(agent_id).isdigit():
         agent_id = int(agent_id)
     else:
-        logger.error("Tautulli Notifiers :: Unable to add new notifier: invalid agent_id %s."
+        logger.error("Tautullby Notifiers :: Unable to add new notifier: invalid agent_id %s."
                      % agent_id)
         return False
 
     agent = get_notify_agents(return_dict=True).get(agent_id, None)
 
     if not agent:
-        logger.error("Tautulli Notifiers :: Unable to retrieve new notification agent: invalid agent_id %s."
+        logger.error("Tautullby Notifiers :: Unable to retrieve new notification agent: invalid agent_id %s."
                      % agent_id)
         return False
 
@@ -650,19 +650,19 @@ def add_notifier_config(agent_id=None, **kwargs):
     try:
         db.upsert(table_name='notifiers', key_dict=keys, value_dict=values)
         notifier_id = db.last_insert_id()
-        logger.info("Tautulli Notifiers :: Added new notification agent: %s (notifier_id %s)."
+        logger.info("Tautullby Notifiers :: Added new notification agent: %s (notifier_id %s)."
                     % (agent['label'], notifier_id))
         blacklist_logger()
         return notifier_id
     except Exception as e:
-        logger.exception("Tautulli Notifiers :: Unable to add notification agent: %s." % e)
+        logger.exception("Tautullby Notifiers :: Unable to add notification agent: %s." % e)
         return False
 
 
 def set_notifier_config(notifier_id=None, **kwargs):
     notifier = get_notifier_config(notifier_id=notifier_id)
     if not notifier:
-        logger.error("Tautulli Notifiers :: Unable to update notification agent: invalid notifier_id %s."
+        logger.error("Tautullby Notifiers :: Unable to update notification agent: invalid notifier_id %s."
                      % notifier_id)
         return False
     
@@ -692,7 +692,7 @@ def set_notifier_config(notifier_id=None, **kwargs):
         if validated_conditions := validate_conditions(custom_conditions):
             notifier['custom_conditions'] = validated_conditions
         else:
-            logger.error("Tautulli Notifiers :: Unable to update notification agent: Invalid custom conditions.")
+            logger.error("Tautullby Notifiers :: Unable to update notification agent: Invalid custom conditions.")
             return False
     if 'custom_conditions_logic' in kwargs:
         notifier['custom_conditions_logic'] = kwargs['custom_conditions_logic']
@@ -711,7 +711,7 @@ def set_notifier_config(notifier_id=None, **kwargs):
     db = database.MonitorDatabase()
     try:
         db.upsert(table_name='notifiers', key_dict=keys, value_dict=values)
-        logger.info("Tautulli Notifiers :: Updated notification agent: %s (notifier_id %s)."
+        logger.info("Tautullby Notifiers :: Updated notification agent: %s (notifier_id %s)."
                     % (notifier['agent_label'], notifier_id))
         blacklist_logger()
 
@@ -720,7 +720,7 @@ def set_notifier_config(notifier_id=None, **kwargs):
 
         return True
     except Exception as e:
-        logger.exception("Tautulli Notifiers :: Unable to update notification agent: %s." % e)
+        logger.exception("Tautullby Notifiers :: Unable to update notification agent: %s." % e)
         return False
 
 
@@ -737,7 +737,7 @@ def send_notification(notifier_id=None, subject='', body='', notify_action='', n
                             notification_id=notification_id,
                             **kwargs)
     else:
-        logger.warn("Tautulli Notifiers :: Notification requested but no notifier_id received.")
+        logger.warn("Tautullby Notifiers :: Notification requested but no notifier_id received.")
 
 
 def validate_conditions(custom_conditions):
@@ -747,11 +747,11 @@ def validate_conditions(custom_conditions):
     try:
         conditions = json.loads(custom_conditions)
     except ValueError:
-        logger.error("Tautulli Notifiers :: Unable to parse custom conditions json: %s" % custom_conditions)
+        logger.error("Tautullby Notifiers :: Unable to parse custom conditions json: %s" % custom_conditions)
         return False
 
     if not isinstance(conditions, list):
-        logger.error("Tautulli Notifiers :: Invalid custom conditions: %s. Conditions must be a list." % conditions)
+        logger.error("Tautullby Notifiers :: Invalid custom conditions: %s. Conditions must be a list." % conditions)
         return False
 
     validated_conditions = []
@@ -760,7 +760,7 @@ def validate_conditions(custom_conditions):
         validated_condition = DEFAULT_CUSTOM_CONDITIONS[0].copy()
 
         if not isinstance(condition, dict):
-            logger.error("Tautulli Notifiers :: Invalid custom condition: %s. Condition must be a dict." % condition)
+            logger.error("Tautullby Notifiers :: Invalid custom condition: %s. Condition must be a dict." % condition)
             return False
 
         parameter = str(condition.get('parameter', '')).lower()
@@ -771,7 +771,7 @@ def validate_conditions(custom_conditions):
             parameter_type = common.NOTIFICATION_PARAMETERS_TYPES.get(parameter)
         
             if not parameter_type:
-                logger.error("Tautulli Notifiers :: Invalid parameter '%s' in custom condition: %s" % (parameter, condition))
+                logger.error("Tautullby Notifiers :: Invalid parameter '%s' in custom condition: %s" % (parameter, condition))
                 return False
 
             validated_condition['parameter'] = parameter.lower()
@@ -779,7 +779,7 @@ def validate_conditions(custom_conditions):
 
             if operator:
                 if operator not in CUSTOM_CONDITION_TYPE_OPERATORS.get(parameter_type, []):
-                    logger.error("Tautulli Notifiers :: Invalid operator '%s' for parameter '%s' in custom condition: %s" % (operator, parameter, condition))
+                    logger.error("Tautullby Notifiers :: Invalid operator '%s' for parameter '%s' in custom condition: %s" % (operator, parameter, condition))
                     return False
 
                 validated_condition['operator'] = operator
@@ -790,7 +790,7 @@ def validate_conditions(custom_conditions):
 
             for value in values:
                 if not isinstance(value, (str, int, float)):
-                    logger.error("Tautulli Notifiers :: Invalid value '%s' for parameter '%s' in custom condition: %s" % (value, parameter, condition))
+                    logger.error("Tautullby Notifiers :: Invalid value '%s' for parameter '%s' in custom condition: %s" % (value, parameter, condition))
                     return False
             
             validated_condition['value'] = values
@@ -956,7 +956,7 @@ class PrettyMetadata(object):
             poster_filename = 'poster_{}.png'.format(self.parameters['rating_key'])
             return (poster_filename, poster_content, 'image/png')
         
-        logger.warn("Tautulli Notifiers :: Unable to retrieve image for notification.")
+        logger.warn("Tautullby Notifiers :: Unable to retrieve image for notification.")
 
 
 class Notifier(object):
@@ -994,10 +994,10 @@ class Notifier(object):
     def notify(self, subject='', body='', action='', **kwargs):
         if self.NAME not in ('Script', 'Webhook'):
             if not subject and self.config.get('incl_subject', True):
-                logger.error("Tautulli Notifiers :: %s notification subject cannot be blank." % self.NAME)
+                logger.error("Tautullby Notifiers :: %s notification subject cannot be blank." % self.NAME)
                 return
             elif not body:
-                logger.error("Tautulli Notifiers :: %s notification body cannot be blank." % self.NAME)
+                logger.error("Tautullby Notifiers :: %s notification body cannot be blank." % self.NAME)
                 return
 
         return self.agent_notify(subject=subject, body=body, action=action, **kwargs)
@@ -1006,11 +1006,11 @@ class Notifier(object):
         pass
 
     def make_request(self, url, method='POST', **kwargs):
-        logger.info("Tautulli Notifiers :: Sending {name} notification...".format(name=self.NAME))
+        logger.info("Tautullby Notifiers :: Sending {name} notification...".format(name=self.NAME))
         response, err_msg, req_msg = request.request_response2(url, method, **kwargs)
 
         if response and not err_msg:
-            logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+            logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
             return True
 
         else:
@@ -1018,13 +1018,13 @@ class Notifier(object):
             if response is not None and 400 <= response.status_code < 500:
                 verify_msg = " Verify your notification agent settings are correct."
 
-            logger.error("Tautulli Notifiers :: {name} notification failed.{msg}".format(msg=verify_msg, name=self.NAME))
+            logger.error("Tautullby Notifiers :: {name} notification failed.{msg}".format(msg=verify_msg, name=self.NAME))
 
             if err_msg:
-                logger.error("Tautulli Notifiers :: {}".format(err_msg))
+                logger.error("Tautullby Notifiers :: {}".format(err_msg))
 
             if req_msg:
-                logger.debug("Tautulli Notifiers :: Request response: {}".format(req_msg))
+                logger.debug("Tautullby Notifiers :: Request response: {}".format(req_msg))
 
             return False
 
@@ -1122,7 +1122,7 @@ class BROWSER(Notifier):
                        }
 
     def agent_notify(self, subject='', body='', action='', **kwargs):
-        logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+        logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
         return True
 
     def _return_config_options(self):
@@ -1237,7 +1237,7 @@ class DISCORD(Notifier):
                                'inline': True})
             if self.config['incl_pmslink']:
                 fields.append({'name': 'View Details',
-                               'value': '[Plex Web](%s)' % plex_url,
+                               'value': '[Emby Web](%s)' % plex_url,
                                'inline': True})
             if fields:
                 attachment['fields'] = fields
@@ -1350,7 +1350,7 @@ class EMAIL(Notifier):
     Email notifications
     """
     NAME = 'Email'
-    _DEFAULT_CONFIG = {'from_name': 'Tautulli',
+    _DEFAULT_CONFIG = {'from_name': common.PRODUCT,
                        'from': '',
                        'to': [],
                        'cc': [],
@@ -1366,7 +1366,7 @@ class EMAIL(Notifier):
 
     def agent_notify(self, subject='', body='', action='', **kwargs):
         if not self.config['smtp_server']:
-            logger.error("Tautulli Notifiers :: %s notification failed: %s",
+            logger.error("Tautullby Notifiers :: %s notification failed: %s",
                          self.NAME, "Missing SMTP server")
             return False
 
@@ -1424,15 +1424,18 @@ class EMAIL(Notifier):
                 mailserver.login(str(self.config['smtp_user']), str(self.config['smtp_password']))
 
             mailserver.sendmail(self.config['from'], recipients, msg.as_string())
-            logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+            logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
             success = True
 
         except Exception as e:
-            logger.exception("Tautulli Notifiers :: %s notification failed: %s", self.NAME, e)
+            logger.exception("Tautullby Notifiers :: %s notification failed: %s", self.NAME, e)
 
         finally:
             if mailserver:
-                mailserver.quit()
+                try:
+                    mailserver.quit()
+                except (OSError, smtplib.SMTPException):
+                    logger.debug("SMTP connection closed before QUIT completed.")
 
         return success
 
@@ -1572,7 +1575,7 @@ class FACEBOOK(Notifier):
                                  perms=['publish_to_groups'])
 
     def _get_credentials(self, code=''):
-        logger.info("Tautulli Notifiers :: Requesting access token from {name}.".format(name=self.NAME))
+        logger.info("Tautullby Notifiers :: Requesting access token from {name}.".format(name=self.NAME))
 
         app_id = plexpy.CONFIG.FACEBOOK_APP_ID
         app_secret = plexpy.CONFIG.FACEBOOK_APP_SECRET
@@ -1594,7 +1597,7 @@ class FACEBOOK(Notifier):
 
             plexpy.CONFIG.FACEBOOK_TOKEN = response['access_token']
         except Exception as e:
-            logger.error("Tautulli Notifiers :: Error requesting {name} access token: {e}".format(name=self.NAME, e=e))
+            logger.error("Tautullby Notifiers :: Error requesting {name} access token: {e}".format(name=self.NAME, e=e))
             plexpy.CONFIG.FACEBOOK_TOKEN = ''
 
         # Clear out temporary config values
@@ -1610,14 +1613,14 @@ class FACEBOOK(Notifier):
 
             try:
                 api.put_object(parent_object=self.config['group_id'], connection_name='feed', **data)
-                logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+                logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
                 return True
             except Exception as e:
-                logger.exception("Tautulli Notifiers :: Error sending {name} post: {e}".format(name=self.NAME, e=e))
+                logger.exception("Tautullby Notifiers :: Error sending {name} post: {e}".format(name=self.NAME, e=e))
                 return False
 
         else:
-            logger.error("Tautulli Notifiers :: Error sending {name} post: No {name} Group ID provided.".format(name=self.NAME))
+            logger.error("Tautullby Notifiers :: Error sending {name} post: No {name} Group ID provided.".format(name=self.NAME))
             return False
 
     def agent_notify(self, subject='', body='', action='', **kwargs):
@@ -1886,14 +1889,14 @@ class GROUPME(Notifier):
                 r = requests.post('https://image.groupme.com/pictures', headers=headers, data=image[1])
 
                 if r.status_code == 200:
-                    logger.info("Tautulli Notifiers :: {name} poster sent.".format(name=self.NAME))
+                    logger.info("Tautullby Notifiers :: {name} poster sent.".format(name=self.NAME))
                     r_content = r.json()
                     data['attachments'] = [{'type': 'image',
                                             'url': r_content['payload']['picture_url']}]
                 else:
-                    logger.warn("Tautulli Notifiers :: {name} poster failed: "
+                    logger.warn("Tautullby Notifiers :: {name} poster failed: "
                                 "[{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
-                    logger.debug("Tautulli Notifiers :: Request response: {}".format(request.server_message(r, True)))
+                    logger.debug("Tautullby Notifiers :: Request response: {}".format(request.server_message(r, True)))
 
         return self.make_request('https://api.groupme.com/v3/bots/post', json=data)
 
@@ -1965,10 +1968,10 @@ class GROWL(Notifier):
         try:
             growl.register()
         except gntp.notifier.errors.NetworkError:
-            logger.error("Tautulli Notifiers :: {name} notification failed: network error".format(name=self.NAME))
+            logger.error("Tautullby Notifiers :: {name} notification failed: network error".format(name=self.NAME))
             return False
         except gntp.notifier.errors.AuthError:
-            logger.error("Tautulli Notifiers :: {name} notification failed: authentication error".format(name=self.NAME))
+            logger.error("Tautullby Notifiers :: {name} notification failed: authentication error".format(name=self.NAME))
             return False
 
         # Send it, including an image
@@ -1985,10 +1988,10 @@ class GROWL(Notifier):
                 description=body,
                 icon=image
             )
-            logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+            logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
             return True
         except gntp.notifier.errors.NetworkError:
-            logger.error("Tautulli Notifiers :: {name} notification failed: network error".format(name=self.NAME))
+            logger.error("Tautullby Notifiers :: {name} notification failed: network error".format(name=self.NAME))
             return False
 
     def _return_config_options(self):
@@ -2115,15 +2118,15 @@ class JOIN(Notifier):
         if r.status_code == 200:
             response_data = r.json()
             if response_data.get('success'):
-                logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+                logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
                 return True
             else:
                 error_msg = response_data.get('errorMessage')
-                logger.error("Tautulli Notifiers :: {name} notification failed: {msg}".format(name=self.NAME, msg=error_msg))
+                logger.error("Tautullby Notifiers :: {name} notification failed: {msg}".format(name=self.NAME, msg=error_msg))
                 return False
         else:
-            logger.error("Tautulli Notifiers :: {name} notification failed: [{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
-            logger.debug("Tautulli Notifiers :: Request response: {}".format(request.server_message(r, True)))
+            logger.error("Tautullby Notifiers :: {name} notification failed: [{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
+            logger.debug("Tautullby Notifiers :: Request response: {}".format(request.server_message(r, True)))
             return False
 
     def get_devices(self):
@@ -2143,14 +2146,14 @@ class JOIN(Notifier):
                         devices.update({d['deviceName']: d['deviceName'] for d in response_devices})
                     else:
                         error_msg = response_data.get('errorMessage')
-                        logger.error("Tautulli Notifiers :: Unable to retrieve {name} devices list: {msg}".format(name=self.NAME, msg=error_msg))
+                        logger.error("Tautullby Notifiers :: Unable to retrieve {name} devices list: {msg}".format(name=self.NAME, msg=error_msg))
 
                 else:
-                    logger.error("Tautulli Notifiers :: Unable to retrieve {name} devices list: [{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
-                    logger.debug("Tautulli Notifiers :: Request response: {}".format(request.server_message(r, True)))
+                    logger.error("Tautullby Notifiers :: Unable to retrieve {name} devices list: [{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
+                    logger.debug("Tautullby Notifiers :: Request response: {}".format(request.server_message(r, True)))
 
             except Exception as e:
-                logger.error("Tautulli Notifiers :: Unable to retrieve {name} devices list: {msg}".format(name=self.NAME, msg=e))
+                logger.error("Tautullby Notifiers :: Unable to retrieve {name} devices list: {msg}".format(name=self.NAME, msg=e))
 
         return devices
 
@@ -2525,7 +2528,7 @@ class MQTT(Notifier):
     def agent_notify(self, subject='', body='', action='', **kwargs):
         topic = self.config['topic']
         if not topic:
-            logger.error("Tautulli Notifiers :: MQTT topic not specified.")
+            logger.error("Tautullby Notifiers :: MQTT topic not specified.")
             return
 
         topic = topic.format(**kwargs.get('parameters', {}))
@@ -2546,7 +2549,7 @@ class MQTT(Notifier):
 
         protocol = getattr(paho.mqtt.client, self.config['protocol'])
 
-        logger.info("Tautulli Notifiers :: Sending {name} notification...".format(name=self.NAME))
+        logger.info("Tautullby Notifiers :: Sending {name} notification...".format(name=self.NAME))
 
         try:
             paho.mqtt.publish.single(
@@ -2555,10 +2558,10 @@ class MQTT(Notifier):
                 keepalive=self.config['keep_alive'], auth=auth or None, protocol=protocol
             )
         except Exception as e:
-            logger.exception("Tautulli Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
+            logger.exception("Tautullby Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
             return False
 
-        logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+        logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
 
         return True
 
@@ -2725,7 +2728,7 @@ class NTFY(Notifier):
 
             if self.config['incl_pmslink']:
                 plex_url = pretty_metadata.get_plex_url()
-                actions.append(f"view, View on Plex, {plex_url}, clear=true")
+                actions.append(f"view, View on Emby, {plex_url}, clear=true")
 
             if actions:
                 headers['Actions'] = ';'.join(actions)
@@ -2841,7 +2844,7 @@ class OSX(Notifier):
             self.objc = __import__("objc")
             self.AppKit = __import__("AppKit")
         except:
-            # logger.error("Tautulli Notifiers :: Cannot load OSX Notifications agent.")
+            # logger.error("Tautullby Notifiers :: Cannot load OSX Notifications agent.")
             pass
 
     def validate(self):
@@ -2880,7 +2883,7 @@ class OSX(Notifier):
             NSAutoreleasePool = self.objc.lookUpClass('NSAutoreleasePool')
 
             if not NSUserNotification or not NSUserNotificationCenter:
-                logger.error("Tautulli Notifiers :: {name} notification failed: notification classes not available".format(name=self.NAME))
+                logger.error("Tautullby Notifiers :: {name} notification failed: notification classes not available".format(name=self.NAME))
                 return False
 
             pool = NSAutoreleasePool.alloc().init()
@@ -2901,13 +2904,13 @@ class OSX(Notifier):
 
             notification_center = NSUserNotificationCenter.defaultUserNotificationCenter()
             notification_center.deliverNotification_(notification)
-            logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+            logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
 
             del pool
             return True
 
         except Exception as e:
-            logger.exception("Tautulli Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
+            logger.exception("Tautullby Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
             return False
 
     def _return_config_options(self):
@@ -2979,7 +2982,7 @@ class PLEX(Notifier):
             image = os.path.join(plexpy.DATA_DIR, os.path.abspath("data/interfaces/default/images/logo-circle.png"))
 
         for host in hosts:
-            logger.info("Tautulli Notifiers :: Sending notification command to {name} @ {host}".format(name=self.NAME, host=host))
+            logger.info("Tautullby Notifiers :: Sending notification command to {name} @ {host}".format(name=self.NAME, host=host))
             try:
                 version = self._sendjson(host, 'Application.GetProperties', {'properties': ['version']})['version']['major']
 
@@ -2995,10 +2998,10 @@ class PLEX(Notifier):
                 if not request:
                     raise Exception("no valid response from host")
                 else:
-                    logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+                    logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
 
             except Exception as e:
-                logger.exception("Tautulli Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
+                logger.exception("Tautullby Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
                 return False
 
         return True
@@ -3040,171 +3043,45 @@ class PLEX(Notifier):
 
 
 class PLEXMOBILEAPP(Notifier):
-    """
-    Plex Mobile App Notifications
-    """
-    NAME = 'Plex Android / iOS App'
-    NOTIFICATION_URL = 'https://notifications.plex.tv/api/v1/notifications'
-    _DEFAULT_CONFIG = {'user_ids': [],
-                       'tap_action': 'preplay',
-                       }
+    """Send a message to connected Emby clients under the legacy notifier ID."""
 
-    def __init__(self, config=None):
-        super(PLEXMOBILEAPP, self).__init__(config=config)
-
-        self.configurations = {
-            'created': {'group': 'media', 'identifier': 'tv.plex.notification.library.new'},
-            'play': {'group': 'media', 'identifier': 'tv.plex.notification.playback.started'},
-            'newdevice': {'group': 'admin', 'identifier': 'tv.plex.notification.device.new'}
-        }
+    NAME = 'Emby Android / iOS App'
+    _DEFAULT_CONFIG = {'user_ids': [], 'tap_action': 'preplay'}
 
     def agent_notify(self, subject='', body='', action='', **kwargs):
-        if action not in self.configurations and not action.startswith('test'):
-            logger.error(u"Tautulli Notifiers :: Notification action %s not allowed for %s." % (action, self.NAME))
-            return
+        from plexpy.emby import EmbyClient
+        from plexpy.emby_users import emby_user_id
 
-        if action == 'test':
-            tests = []
-            for configuration in self.configurations:
-                tests.append(self.agent_notify(subject=subject, body=body, action='test_'+configuration))
-            return all(tests)
+        if action not in ('created', 'play', 'newdevice', 'test') and not action.startswith('test_'):
+            return False
+        client = EmbyClient()
+        current = client._get('/Sessions')
+        if not isinstance(current, list):
+            return False
 
-        configuration_action = action.split('test_')[-1]
-
-        # No subject to always show up regardless of client selected filters
-        # icon can be info, warning, or error
-        # play = true to start playing when tapping the notification
-        # Send the minimal amount of data necessary through Plex servers
-        data = {
-            'group': self.configurations[configuration_action]['group'],
-            'identifier': self.configurations[configuration_action]['identifier'],
-            'to': self.config['user_ids'],
-            'data': {
-                'provider': {
-                    'identifier': plexpy.CONFIG.PMS_IDENTIFIER,
-                    'title': helpers.pms_name()
-                }
-            }
-        }
-
-        pretty_metadata = PrettyMetadata(kwargs.get('parameters'))
-
-        if action.startswith('test'):
-            data['data']['player'] = {
-                'title': 'Device',
-                'platform': 'Platform',
-                'machineIdentifier': 'Tautulli'
-            }
-            data['data']['user'] = {
-                'title': 'User',
-                'id': 0
-            }
-            data['metadata'] = {
-                'type': 'movie',
-                'title': subject,
-                'year': body
-            }
-
-        elif action in ('play', 'newdevice'):
-            data['data']['player'] = {
-                'title': pretty_metadata.parameters['player'],
-                'platform': pretty_metadata.parameters['platform'],
-                'machineIdentifier': pretty_metadata.parameters['machine_id']
-            }
-            data['data']['user'] = {
-                'title': pretty_metadata.parameters['user'],
-                'id': pretty_metadata.parameters['user_id'],
-                'thumb': pretty_metadata.parameters['user_thumb'],
-            }
-
-        elif action == 'created':
-            # No addition data required for recently added
-            pass
-
-        else:
-            logger.error(u"Tautulli Notifiers :: Notification action %s not supported for %s." % (action, self.NAME))
-            return
-
-        if data['group'] == 'media' and not action.startswith('test'):
-            media_type = pretty_metadata.media_type
-            uri_rating_key = None
-
-            if media_type == 'movie':
-                metadata = {
-                    'type': media_type,
-                    'title': pretty_metadata.parameters['title'],
-                    'year': pretty_metadata.parameters['year'],
-                    'thumb': pretty_metadata.parameters['thumb']
-                }
-            elif media_type == 'show':
-                metadata = {
-                    'type': media_type,
-                    'title': pretty_metadata.parameters['show_name'],
-                    'thumb': pretty_metadata.parameters['thumb']
-                }
-            elif media_type == 'season':
-                metadata = {
-                    'type': 'show',
-                    'title': pretty_metadata.parameters['show_name'],
-                    'thumb': pretty_metadata.parameters['thumb'],
-                }
-                data['data']['count'] = pretty_metadata.parameters['episode_count']
-            elif media_type == 'episode':
-                metadata = {
-                    'type': media_type,
-                    'title': pretty_metadata.parameters['episode_name'],
-                    'grandparentTitle': pretty_metadata.parameters['show_name'],
-                    'index': pretty_metadata.parameters['episode_num'],
-                    'parentIndex': pretty_metadata.parameters['season_num'],
-                    'grandparentThumb': pretty_metadata.parameters['grandparent_thumb']
-                }
-            elif media_type == 'artist':
-                metadata = {
-                    'type': media_type,
-                    'title': pretty_metadata.parameters['artist_name'],
-                    'thumb': pretty_metadata.parameters['thumb']
-                }
-            elif media_type == 'album':
-                metadata = {
-                    'type': media_type,
-                    'title': pretty_metadata.parameters['album_name'],
-                    'year': pretty_metadata.parameters['year'],
-                    'parentTitle': pretty_metadata.parameters['artist_name'],
-                    'thumb': pretty_metadata.parameters['thumb'],
-                }
-            elif media_type == 'track':
-                metadata = {
-                    'type': 'album',
-                    'title': pretty_metadata.parameters['album_name'],
-                    'year': pretty_metadata.parameters['year'],
-                    'parentTitle': pretty_metadata.parameters['artist_name'],
-                    'thumb': pretty_metadata.parameters['parent_thumb']
-                }
-                uri_rating_key = pretty_metadata.parameters['parent_rating_key']
-            else:
-                logger.error(u"Tautulli Notifiers :: Media type %s not supported for %s." % (media_type, self.NAME))
-                return
-
-            data['metadata'] = metadata
-            data['uri'] = 'plex://libraries/{}/metadata/{}?autoplay={}'.format(
-                plexpy.CONFIG.PMS_IDENTIFIER, uri_rating_key or pretty_metadata.parameters['rating_key'], int(self.config['tap_action'] == 'play')
-            )
-
-        headers = {'X-Plex-Token': plexpy.CONFIG.PMS_TOKEN}
-
-        return self.make_request(self.NOTIFICATION_URL, headers=headers, json=data)
+        recipients = {str(key) for key in self.config['user_ids']}
+        sent = False
+        for row in current:
+            if (not row.get('Id') or not row.get('UserId')
+                    or str(emby_user_id(row['UserId'])) not in recipients
+                    or 'DisplayMessage' not in (row.get('SupportedCommands') or [])):
+                continue
+            path = '/Sessions/{}/Message'.format(quote(str(row['Id']), safe=''))
+            response = client.request(path, method='POST', data={
+                'Header': subject or common.PRODUCT, 'Text': body or subject,
+            })
+            sent |= response is not None and response.ok
+        return sent
 
     def get_users(self):
         user_ids = {u['user_id']: u['friendly_name'] for u in users.Users().get_users() if u['user_id']}
         return user_ids
 
     def _return_config_options(self):
-        config_option = [{'label': 'Plex User(s)',
+        config_option = [{'label': 'Emby User(s)',
                           'value': self.config['user_ids'],
                           'name': 'plexmobileapp_user_ids',
-                          'description': 'Select which Plex User(s) to receive notifications.<br>'
-                                         'Note: The user(s) must have notifications enabled '
-                                         'for the matching Tautulli triggers in their Plex mobile app.',
+                          'description': 'Select who receives messages on connected Emby clients that support messages.',
                           'input_type': 'select',
                           'select_options': self.get_users()
                           },
@@ -3310,9 +3187,9 @@ class PUSHBULLET(Notifier):
                     file_response.pop('data', None)
                     data.update(file_response)
                 else:
-                    logger.warn("Tautulli Notifiers :: Unable to upload image to {name}: "
+                    logger.warn("Tautullby Notifiers :: Unable to upload image to {name}: "
                                 "[{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
-                    logger.debug("Tautulli Notifiers :: Request response: {}".format(request.server_message(r, True)))
+                    logger.debug("Tautullby Notifiers :: Request response: {}".format(request.server_message(r, True)))
 
         return self.make_request('https://api.pushbullet.com/v2/pushes', headers=headers, json=data)
 
@@ -3331,12 +3208,12 @@ class PUSHBULLET(Notifier):
                     pushbullet_devices = response_data.get('devices', [])
                     devices.update({d['iden']: d['nickname'] for d in pushbullet_devices if d['active']})
                 else:
-                    logger.error("Tautulli Notifiers :: Unable to retrieve {name} devices list: "
+                    logger.error("Tautullby Notifiers :: Unable to retrieve {name} devices list: "
                                  "[{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
-                    logger.debug("Tautulli Notifiers :: Request response: {}".format(request.server_message(r, True)))
+                    logger.debug("Tautullby Notifiers :: Request response: {}".format(request.server_message(r, True)))
 
             except Exception as e:
-                logger.error("Tautulli Notifiers :: Unable to retrieve {name} devices list: {msg}".format(name=self.NAME, msg=e))
+                logger.error("Tautullby Notifiers :: Unable to retrieve {name} devices list: {msg}".format(name=self.NAME, msg=e))
 
         return devices
 
@@ -3448,7 +3325,7 @@ class PUSHOVER(Notifier):
                     files = {'attachment': image}
                     headers = {}
                 else:
-                    logger.warn("Tautulli Notifiers :: Image size exceeds 5MB limit for {name}.".format(name=self.NAME))
+                    logger.warn("Tautullby Notifiers :: Image size exceeds 5MB limit for {name}.".format(name=self.NAME))
 
         return self.make_request('https://api.pushover.net/1/messages.json', headers=headers, data=data, files=files)
 
@@ -3496,9 +3373,9 @@ class PUSHOVER(Notifier):
         #         print sounds
         #         return sounds
         #     else:
-        #         logger.error("Tautulli Notifiers :: Unable to retrieve {name} sounds list: "
+        #         logger.error("Tautullby Notifiers :: Unable to retrieve {name} sounds list: "
         #                      "[{r.status_code}] {r.reason}".format(name=self.NAME, r=r))
-        #         logger.debug("Tautulli Notifiers :: Request response: {}".format(request.server_message(r, True)))
+        #         logger.debug("Tautullby Notifiers :: Request response: {}".format(request.server_message(r, True)))
         #         return {'': ''}
         #
         # else:
@@ -3696,37 +3573,37 @@ class SCRIPTS(Notifier):
                     timer.start()
                 output, error = process.communicate()
                 status = process.returncode
-                logger.debug("Tautulli Notifiers :: Subprocess returned with status code %s." % status)
+                logger.debug("Tautullby Notifiers :: Subprocess returned with status code %s." % status)
             finally:
                 if timer:
                     timer.cancel()
 
         except OSError as e:
-            logger.error("Tautulli Notifiers :: Failed to run script: %s" % e)
+            logger.error("Tautullby Notifiers :: Failed to run script: %s" % e)
             return False
 
         if error:
             err = '\n  '.join(error.decode('utf-8').splitlines())
-            logger.error("Tautulli Notifiers :: Script error: \n  %s" % err)
+            logger.error("Tautullby Notifiers :: Script error: \n  %s" % err)
 
         if output:
             out = '\n  '.join(output.decode('utf-8').splitlines())
-            logger.debug("Tautulli Notifiers :: Script returned: \n  %s" % out)
+            logger.debug("Tautullby Notifiers :: Script returned: \n  %s" % out)
 
         if self.script_killed:
             return
 
         if status != 0:
-            logger.error("Tautulli Notifiers :: Script notification failed: script exited with status code %s." % status)
+            logger.error("Tautullby Notifiers :: Script notification failed: script exited with status code %s." % status)
             return
 
-        logger.info("Tautulli Notifiers :: Script notification sent.")
+        logger.info("Tautullby Notifiers :: Script notification sent.")
         return True
 
     def kill_script(self, process):
         process.kill()
         self.script_killed = True
-        logger.error("Tautulli Notifiers :: Script notification failed: script exceeded timeout limit of %d seconds. "
+        logger.error("Tautullby Notifiers :: Script notification failed: script exceeded timeout limit of %d seconds. "
                      "Script killed." % self.config['timeout'])
 
     def agent_notify(self, subject='', body='', action='', **kwargs):
@@ -3737,30 +3614,30 @@ class SCRIPTS(Notifier):
                   action(string): 'play'
         """
         if not self.config['script_folder']:
-            logger.error("Tautulli Notifiers :: No script folder specified.")
+            logger.error("Tautullby Notifiers :: No script folder specified.")
             return
         
         if not helpers.allow_mount(self.config['script_folder']):
-            logger.error("Tautulli Notifiers :: Script folder is on a mounted path which is not allowed.")
+            logger.error("Tautullby Notifiers :: Script folder is on a mounted path which is not allowed.")
             return
 
         script = kwargs.get('script', self.config.get('script', ''))
         script_args = helpers.split_args(kwargs.get('script_args', subject))
         user_id = kwargs.get('parameters', {}).get('user_id')
 
-        logger.debug("Tautulli Notifiers :: Trying to run notify script: %s, arguments: %s, action: %s"
+        logger.debug("Tautullby Notifiers :: Trying to run notify script: %s, arguments: %s, action: %s"
                      % (script, script_args, action))
 
         # Don't try to run the script if the action does not have one
         if action and not script:
-            logger.info("Tautulli Notifiers :: No script selected for action '%s', exiting..." % action)
+            logger.info("Tautullby Notifiers :: No script selected for action '%s', exiting..." % action)
             return
         elif not script:
-            logger.warn("Tautulli Notifiers :: No script selected, exiting...")
+            logger.warn("Tautullby Notifiers :: No script selected, exiting...")
             return
         # Check for a valid script file
         elif not os.path.isfile(script) or not script.endswith(tuple(self.script_exts)):
-            logger.error("Tautulli Notifiers :: Invalid script file '%s' specified, exiting..." % script)
+            logger.error("Tautullby Notifiers :: Invalid script file '%s' specified, exiting..." % script)
             return
 
         name, ext = os.path.splitext(script)
@@ -3783,14 +3660,14 @@ class SCRIPTS(Notifier):
                 script[0] = script_args[0]
                 del script_args[0]
             else:
-                logger.error("Tautulli Notifiers :: Invalid prefix override '%s' for '%s' script, exiting..."
+                logger.error("Tautullby Notifiers :: Invalid prefix override '%s' for '%s' script, exiting..."
                              % (script_args[0], ext))
                 return
 
         script.extend(script_args)
 
-        logger.debug("Tautulli Notifiers :: Full script is: %s" % script)
-        logger.debug("Tautulli Notifiers :: Executing script in a new thread.")
+        logger.debug("Tautullby Notifiers :: Full script is: %s" % script)
+        logger.debug("Tautullby Notifiers :: Executing script in a new thread.")
         thread = threading.Thread(target=self.run_script, args=(script, user_id)).start()
 
         return True
@@ -3926,7 +3803,7 @@ class SLACK(Notifier):
                 fields.append(field_title)
                 fields.append({
                     'type': 'mrkdwn',
-                    'text': f'<{plex_url}|Plex Web>',
+                    'text': f'<{plex_url}|Emby Web>',
                 })
             if fields:
                 if len(fields) <= 2:
@@ -4125,12 +4002,12 @@ class TAUTULLIREMOTEAPP(Notifier):
                 break
 
         if encoded_length() > budget:
-            logger.error("Tautulli Notifiers :: %s notification is too large to send: %s bytes over the limit "
+            logger.error("Tautullby Notifiers :: %s notification is too large to send: %s bytes over the limit "
                          "with no text left to remove. Shorten the notification text.",
                          self.NAME, encoded_length() - budget)
             return False
 
-        logger.warn("Tautulli Notifiers :: %s notification %s to fit the notification size limit."
+        logger.warn("Tautullby Notifiers :: %s notification %s to fit the notification size limit."
                     % (self.NAME, ' and '.join(trimmed)))
         return True
 
@@ -4142,7 +4019,7 @@ class TAUTULLIREMOTEAPP(Notifier):
                    'platform': device['platform'],
                    'data': data}
 
-        logger.info("Tautulli Notifiers :: Sending %s notification...", self.NAME)
+        logger.info("Tautullby Notifiers :: Sending %s notification...", self.NAME)
         # A 307 or 308 would re-post the push token to wherever Location points. The relay
         # is verified regardless of VERIFY_SSL_CERT, which is for the user's own server.
         response, err_msg, _ = request.request_response2(url, 'POST', auto_raise=False, json=payload,
@@ -4150,13 +4027,13 @@ class TAUTULLIREMOTEAPP(Notifier):
                                                         allow_redirects=False, verify=True)
 
         if response is None:
-            logger.error("Tautulli Notifiers :: %s notification to device %s failed.", self.NAME, device_label)
+            logger.error("Tautullby Notifiers :: %s notification to device %s failed.", self.NAME, device_label)
             if err_msg:
-                logger.error("Tautulli Notifiers :: %s", err_msg)
+                logger.error("Tautullby Notifiers :: %s", err_msg)
             return False
 
         if response.status_code == 200:
-            logger.info("Tautulli Notifiers :: %s notification sent to device %s.", self.NAME, device_label)
+            logger.info("Tautullby Notifiers :: %s notification sent to device %s.", self.NAME, device_label)
             # Delivery proves the token is live, so a device whose validation was
             # refused or interrupted heals itself here.
             mobile_app.set_official_from_delivery(device, 1)
@@ -4168,7 +4045,7 @@ class TAUTULLIREMOTEAPP(Notifier):
             was_official = device['official'] == 1
             mobile_app.set_official_from_delivery(device, 0)
             log_dead_token = logger.error if was_official else logger.debug
-            log_dead_token("Tautulli Notifiers :: %s notification to device %s failed: the push token is "
+            log_dead_token("Tautullby Notifiers :: %s notification to device %s failed: the push token is "
                            "no longer valid. Open Tautulli Remote on the device to register it again.", self.NAME, device_label)
 
         elif response.status_code == 429:
@@ -4180,20 +4057,20 @@ class TAUTULLIREMOTEAPP(Notifier):
                 rate_limits = {}
 
             if rate_limits:
-                logger.error("Tautulli Notifiers :: %s notification to device %s failed: the daily "
+                logger.error("Tautullby Notifiers :: %s notification to device %s failed: the daily "
                              "notification limit has been reached. Further notifications to this device will "
                              "fail until the limit resets at %s.", self.NAME, device_label, rate_limits.get('resetsAt', 'the next reset'))
             else:
-                logger.error("Tautulli Notifiers :: %s notification to device %s failed: notifications "
+                logger.error("Tautullby Notifiers :: %s notification to device %s failed: notifications "
                              "are being rate limited, so this one was dropped. Retry-After: %s.", self.NAME, device_label,
                              response.headers.get('Retry-After', 'unknown'))
 
         elif response.status_code == 413:
-            logger.error("Tautulli Notifiers :: %s notification to device %s failed: the notification is "
+            logger.error("Tautullby Notifiers :: %s notification to device %s failed: the notification is "
                          "too large to deliver. Shorten the notification text.", self.NAME, device_label)
 
         else:
-            logger.error("Tautulli Notifiers :: %s notification to device %s failed: the push relay "
+            logger.error("Tautullby Notifiers :: %s notification to device %s failed: the push relay "
                          "returned status code %s.", self.NAME, device_label, response.status_code)
 
         return False
@@ -4202,7 +4079,7 @@ class TAUTULLIREMOTEAPP(Notifier):
         # Check mobile device is still registered
         device = mobile_app.get_mobile_devices(device_id=self.config['device_id'])
         if not device:
-            logger.error("Tautulli Notifiers :: Unable to send Tautulli Remote app notification: device not registered.")
+            logger.error("Tautullby Notifiers :: Unable to send Tautulli Remote app notification: device not registered.")
             return
         else:
             device = device[0]
@@ -4210,12 +4087,12 @@ class TAUTULLIREMOTEAPP(Notifier):
         device_label = self._device_label(device)
 
         if device['push_token'] == mobile_app._PUSH_DISABLED:
-            logger.info("Tautulli Notifiers :: %s notifications are disabled for this device %s.",
+            logger.info("Tautullby Notifiers :: %s notifications are disabled for this device %s.",
                         self.NAME, device_label)
             return False
 
         if not device['push_token']:
-            logger.error("Tautulli Notifiers :: %s notification to device %s failed: the device is not registered "
+            logger.error("Tautullby Notifiers :: %s notification to device %s failed: the device is not registered "
                          "for notifications. Update Tautulli Remote and open it on the device to register it again.",
                          self.NAME, device_label)
             return False
@@ -4224,7 +4101,7 @@ class TAUTULLIREMOTEAPP(Notifier):
         # as android gets one its notification extension never runs, so it is never
         # decrypted and nothing is shown. Refusing says so; guessing does not.
         if device['platform'] not in ('android', 'ios'):
-            logger.error("Tautulli Notifiers :: %s notification to device %s failed: unknown platform. "
+            logger.error("Tautullby Notifiers :: %s notification to device %s failed: unknown platform. "
                          "Re-register the device in Tautulli Remote.", self.NAME, device_label)
             return False
 
@@ -4275,7 +4152,7 @@ class TAUTULLIREMOTEAPP(Notifier):
                     'salt': helpers.base64str(salt),
                     'server_id': plexpy.CONFIG.PMS_UUID}
         else:
-            logger.warn("Tautulli Notifiers :: Cryptography library is missing. "
+            logger.warn("Tautullby Notifiers :: Cryptography library is missing. "
                         "Tautulli Remote app notifications will be sent unencrypted. "
                         "Install the library to encrypt the notifications.")
 
@@ -4295,7 +4172,7 @@ class TAUTULLIREMOTEAPP(Notifier):
                     "AND push_token IS NOT NULL AND push_token != '' AND push_token != ?"
             return db.select(query=query, args=[mobile_app._PUSH_DISABLED])
         except Exception as e:
-            logger.warn("Tautulli Notifiers :: Unable to retrieve Tautulli Remote app devices list: %s." % e, exc_info=True)
+            logger.warn("Tautullby Notifiers :: Unable to retrieve Tautulli Remote app devices list: %s." % e, exc_info=True)
             return []
 
     def _return_config_options(self):
@@ -4546,16 +4423,16 @@ class TWITTER(Notifier):
         access_token = self.config['access_token']
         access_token_secret = self.config['access_token_secret']
 
-        # logger.info("Tautulli Notifiers :: Sending tweet: " + message)
+        # logger.info("Tautullby Notifiers :: Sending tweet: " + message)
 
         api = twitter.Api(consumer_key, consumer_secret, access_token, access_token_secret)
 
         try:
             api.PostUpdate(message, media=attachment)
-            logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+            logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
             return True
         except Exception as e:
-            logger.exception("Tautulli Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
+            logger.exception("Tautullby Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
             return False
 
     def agent_notify(self, subject='', body='', action='', **kwargs):
@@ -4633,7 +4510,7 @@ class WEBHOOK(Notifier):
             try:
                 webhook_headers = json.loads(subject)
             except ValueError as e:
-                logger.error("Tautulli Notifiers :: Invalid {name} json header data: {e}".format(name=self.NAME, e=e))
+                logger.error("Tautullby Notifiers :: Invalid {name} json header data: {e}".format(name=self.NAME, e=e))
                 return False
         else:
             webhook_headers = None
@@ -4642,7 +4519,7 @@ class WEBHOOK(Notifier):
             try:
                 webhook_body = json.loads(body)
             except ValueError as e:
-                logger.error("Tautulli Notifiers :: Invalid {name} json body data: {e}".format(name=self.NAME, e=e))
+                logger.error("Tautullby Notifiers :: Invalid {name} json body data: {e}".format(name=self.NAME, e=e))
                 return False
         else:
             webhook_body = None
@@ -4731,7 +4608,7 @@ class XBMC(Notifier):
             image = os.path.join(plexpy.DATA_DIR, os.path.abspath("data/interfaces/default/images/logo-circle.png"))
 
         for host in hosts:
-            logger.info("Tautulli Notifiers :: Sending notification command to XMBC @ " + host)
+            logger.info("Tautullby Notifiers :: Sending notification command to XMBC @ " + host)
             try:
                 version = self._sendjson(host, 'Application.GetProperties', {'properties': ['version']})['version']['major']
 
@@ -4747,10 +4624,10 @@ class XBMC(Notifier):
                 if not request:
                     raise Exception("no valid response from host")
                 else:
-                    logger.info("Tautulli Notifiers :: {name} notification sent.".format(name=self.NAME))
+                    logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
 
             except Exception as e:
-                logger.exception("Tautulli Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
+                logger.exception("Tautullby Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
                 return False
 
         return True
@@ -4809,7 +4686,7 @@ class ZAPIER(Notifier):
                       'poster_url': 'https://i.imgur.com',
                       'provider_name': 'Provider Name',
                       'provider_link': 'http://www.imdb.com',
-                      'plex_url': 'https://app.plex.tv/desktop'}
+                      'plex_url': helpers.media_item_url('')}
 
         return self.agent_notify(_test_data=_test_data)
 

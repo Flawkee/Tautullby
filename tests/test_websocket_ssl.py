@@ -7,9 +7,10 @@ import pytest
 import websocket
 
 import plexpy
-from plexpy import helpers, plextv, web_socket, webserve
+from plexpy import helpers, web_socket, webserve
+from plexpy.emby import EmbyClient
 
-PMS_URL = "https://1-2-3-4.0123456789abcdef0123456789abcdef.plex.direct:32400"
+PMS_URL = "https://emby.example.test:8920"
 
 
 @pytest.fixture
@@ -58,11 +59,9 @@ def test_websocket_trusts_system_and_certifi(app_config, system_cert, sslopts, m
 
 def test_websocket_connection_test_trusts_system_and_certifi(app_config, system_cert, sslopts, monkeypatch):
     app_config.VERIFY_SSL_CERT = 1
-    servers = [{"ip": "1.2.3.4", "port": "32400", "clientIdentifier": "abc"}]
-    monkeypatch.setattr(plextv.PlexTV, "discover", lambda self: servers)
-    monkeypatch.setattr(plextv, "get_server_resources", lambda **kwargs: {"pms_url": PMS_URL})
+    monkeypatch.setattr(EmbyClient, "_get", lambda self, path: {"Id": "abc"})
 
-    result = webserve.WebInterface().get_server_id(hostname="1.2.3.4", port="32400", ssl=1,
+    result = webserve.WebInterface().get_server_id(hostname="emby.example.test", port="8920", ssl=1,
                                                    get_url=1, test_websocket=1)
 
     assert result["ws"] is False

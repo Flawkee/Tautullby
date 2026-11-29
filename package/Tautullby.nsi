@@ -4,14 +4,14 @@
 #              by Vlasis K. Barkas aka Red Wine red_wine@freemail.gr Sep 2006               
 ############################################################################################
 
-!define APP_NAME "Tautulli"
-!define COMP_NAME "Tautulli"
-!define WEB_SITE "https://tautulli.com"
-!define COPYRIGHT "Tautulli © 2025"
-!define DESCRIPTION "Monitor your Plex Media Server"
-!define APP_ICON "..\dist\Tautulli\data\interfaces\default\images\logo-circle.ico"
-!define LICENSE_TXT "..\dist\Tautulli\LICENSE"
-!define MAIN_APP_EXE "Tautulli.exe"
+!define APP_NAME "Tautullby"
+!define COMP_NAME "Tautullby"
+!define WEB_SITE "https://github.com/Flawkee/Tautullby"
+!define COPYRIGHT "Tautulli contributors and Tautullby contributors"
+!define DESCRIPTION "Monitor your Emby Server"
+!define APP_ICON "..\dist\Tautullby\data\interfaces\default\images\logo-circle.ico"
+!define LICENSE_TXT "..\dist\Tautullby\LICENSE"
+!define MAIN_APP_EXE "Tautullby.exe"
 !define INSTALL_TYPE "SetShellVarContext current"
 !define REG_ROOT "HKCU"
 !define REG_APP_PATH "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAIN_APP_EXE}"

@@ -1,4 +1,4 @@
-"""check_token returns False when plex.tv answers the ping with a 401."""
+"""check_token returns False when Emby answers the system info request with a 401."""
 
 import pytest
 import requests
@@ -11,8 +11,11 @@ from plexpy import plextv
 class Reply:
     def __init__(self, status_code):
         self.status_code = status_code
-        self.content = b""
+        self.content = b'{"Id": "server"}'
         self.headers = {}
+
+    def json(self):
+        return {'Id': 'server'}
 
     def raise_for_status(self):
         if self.status_code >= 400:

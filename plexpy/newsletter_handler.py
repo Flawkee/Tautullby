@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 #  This file is part of Tautulli.
 #
@@ -22,13 +22,13 @@ import shlex
 import threading
 
 from apscheduler.triggers.cron import CronTrigger
-import email.utils
+from email.utils import make_msgid
 
 import plexpy
 from plexpy import database
 from plexpy import helpers
 from plexpy import logger
-from plexpy import newsletters
+from plexpy import newsletters, newsletter_delivery, newsletter_reporting
 
 
 NEWSLETTER_SCHED = None
@@ -45,17 +45,17 @@ def process_queue():
             try:
                 notify(**params)
             except Exception as e:
-                logger.exception("Tautulli NewsletterHandler :: Newsletter thread exception: %s" % e)
+                logger.exception("Tautullby NewsletterHandler :: Newsletter thread exception: %s" % e)
 
         NEWSLETTER_QUEUE.task_done()
 
-    logger.info("Tautulli NewsletterHandler :: Newsletter thread exiting...")
+    logger.info("Tautullby NewsletterHandler :: Newsletter thread exiting...")
 
 
 def start_thread():
     # Newsletters build on their own worker so a long newsletter render
     # cannot stall playback notifications behind it
-    logger.info("Tautulli NewsletterHandler :: Starting background newsletter handler thread.")
+    logger.info("Tautullby NewsletterHandler :: Starting background newsletter handler thread.")
     thread = threading.Thread(target=process_queue)
     thread.daemon = True
     thread.start()
@@ -63,7 +63,7 @@ def start_thread():
 
 def add_newsletter_each(newsletter_id=None, notify_action=None, **kwargs):
     if not notify_action:
-        logger.warn("Tautulli NewsletterHandler :: Notify called but no action received.")
+        logger.warn("Tautullby NewsletterHandler :: Notify called but no action received.")
         return
 
     data = {'newsletter': True,
@@ -80,14 +80,26 @@ def schedule_newsletters(newsletter_id=None):
         newsletter_job_name = '{} (newsletter_id {})'.format(newsletter['agent_label'], newsletter['id'])
 
         if newsletter['active']:
+            schedule_options = {}
+            if newsletter.get('agent_id') in newsletters.CALENDAR_AGENT_IDS:
+                details = newsletters.get_newsletter_config(newsletter['id'], load_config_options=False)
+                agent = newsletters.get_agent_class(newsletter['agent_id'], config=details['config'])
+                if not agent.valid_schedule():
+                    logger.error("Invalid calendar schedule for newsletter %s.", newsletter['id'])
+                    schedule_newsletter_job(f"newsletter-{newsletter['id']}", remove_job=True)
+                    continue
+                newsletter['cron'] = newsletter_reporting.calendar_cron(agent.config)
+                schedule_options['timezone'] = newsletter_reporting.timezone_for(agent.config['send_timezone'])
             schedule_newsletter_job('newsletter-{}'.format(newsletter['id']), name=newsletter_job_name,
-                                    func=add_newsletter_each, args=[newsletter['id'], 'on_cron'], cron=newsletter['cron'])
+                                    func=add_newsletter_each, args=[newsletter['id'], 'on_cron'],
+                                    cron=newsletter['cron'], **schedule_options)
         else:
             schedule_newsletter_job('newsletter-{}'.format(newsletter['id']), name=newsletter_job_name,
                                     remove_job=True)
 
 
-def schedule_newsletter_job(newsletter_job_id, name='', func=None, remove_job=False, args=None, cron=None):
+def schedule_newsletter_job(newsletter_job_id, name='', func=None, remove_job=False,
+                            args=None, cron=None, timezone=None):
     if cron:
         values = shlex.split(cron)
         # apscheduler day_of_week uses 0-6 = mon-sun
@@ -96,40 +108,43 @@ def schedule_newsletter_job(newsletter_job_id, name='', func=None, remove_job=Fa
     if NEWSLETTER_SCHED.get_job(newsletter_job_id):
         if remove_job:
             NEWSLETTER_SCHED.remove_job(newsletter_job_id)
-            logger.info("Tautulli NewsletterHandler :: Removed scheduled newsletter: %s" % name)
+            logger.info("Tautullby NewsletterHandler :: Removed scheduled newsletter: %s" % name)
         else:
             try:
                 NEWSLETTER_SCHED.reschedule_job(
                     newsletter_job_id, args=args, trigger=CronTrigger(
                         minute=values[0], hour=values[1], day=values[2], month=values[3], day_of_week=values[4],
-                        timezone=plexpy.SYS_TIMEZONE
+                        timezone=timezone or plexpy.SYS_TIMEZONE
                     )
                 )
-                logger.info("Tautulli NewsletterHandler :: Re-scheduled newsletter: %s" % name)
+                logger.info("Tautullby NewsletterHandler :: Re-scheduled newsletter: %s" % name)
             except ValueError as e:
-                logger.error("Tautulli NewsletterHandler :: Failed to re-schedule newsletter: %s" % e)
+                logger.error("Tautullby NewsletterHandler :: Failed to re-schedule newsletter: %s" % e)
     elif not remove_job:
         try:
             NEWSLETTER_SCHED.add_job(
                 func, args=args, id=newsletter_job_id, trigger=CronTrigger(
                     minute=values[0], hour=values[1], day=values[2], month=values[3], day_of_week=values[4],
-                    timezone=plexpy.SYS_TIMEZONE
+                    timezone=timezone or plexpy.SYS_TIMEZONE
                 ),
                 misfire_grace_time=None
             )
-            logger.info("Tautulli NewsletterHandler :: Scheduled newsletter: %s" % name)
+            logger.info("Tautullby NewsletterHandler :: Scheduled newsletter: %s" % name)
         except ValueError as e:
-            logger.error("Tautulli NewsletterHandler :: Failed to schedule newsletter: %s" % e)
+            logger.error("Tautullby NewsletterHandler :: Failed to schedule newsletter: %s" % e)
 
 
 def notify(newsletter_id=None, notify_action=None, **kwargs):
-    logger.info("Tautulli NewsletterHandler :: Preparing newsletter for newsletter_id %s." % newsletter_id)
+    logger.info("Tautullby NewsletterHandler :: Preparing newsletter for newsletter_id %s." % newsletter_id)
 
     newsletter_config = newsletters.get_newsletter_config(newsletter_id=newsletter_id)
 
     if not newsletter_config:
-        logger.error("Tautulli NewsletterHandler :: Unable to prepare newsletter: no config found for newsletter_id %s." % newsletter_id)
+        logger.error("Tautullby NewsletterHandler :: Unable to prepare newsletter: no config found for newsletter_id %s." % newsletter_id)
         return
+
+    if notify_action == 'on_cron' and not newsletter_config.get('active', True):
+        return False
 
     if notify_action in ('test', 'api'):
         subject = kwargs.pop('subject', None) or newsletter_config['subject']
@@ -140,7 +155,7 @@ def notify(newsletter_id=None, notify_action=None, **kwargs):
         body = newsletter_config['body']
         message = newsletter_config['message']
 
-    email_msg_id = email.utils.make_msgid()
+    email_msg_id = make_msgid()
     email_reply_msg_id = get_last_newsletter_email_msg_id(newsletter_id=newsletter_id, notify_action=notify_action)
 
     newsletter_agent = newsletters.get_agent_class(agent_id=newsletter_config['agent_id'],
@@ -153,6 +168,9 @@ def notify(newsletter_id=None, notify_action=None, **kwargs):
                                                    message=message,
                                                    email_msg_id=email_msg_id,
                                                    email_reply_msg_id=email_reply_msg_id)
+    if isinstance(newsletter_agent, newsletters.CalendarNewsletter):
+        return send_calendar_newsletter(newsletter_agent, newsletter_config, notify_action)
+
     newsletter_agent.retrieve_data_and_build_text()
 
     # Set the newsletter state in the db
@@ -174,8 +192,76 @@ def notify(newsletter_id=None, notify_action=None, **kwargs):
 
     if success:
         set_notify_success(newsletter_log_id)
-        logger.info("Tautulli NewsletterHandler :: Newsletter sent for newsletter_id %s." % newsletter_id)
+        logger.info("Tautullby NewsletterHandler :: Newsletter sent for newsletter_id %s." % newsletter_id)
         return True
+
+
+def send_calendar_newsletter(agent, config, notify_action):
+    settings = newsletter_delivery.email_settings(agent.email_config)
+    if not settings or not settings.get('smtp_server'):
+        logger.error("Set up SMTP delivery for newsletter %s.", agent.newsletter_id)
+        return False
+
+    addresses = newsletter_delivery.configured_addresses(settings)
+    personal = config['agent_id'] in newsletters.PERSONAL_AGENT_IDS
+    recipients = newsletter_delivery.user_recipients() if personal else dict.fromkeys(addresses)
+    test = notify_action == 'test'
+    if test:
+        destination = newsletter_delivery.address(agent.config.get('test_recipient'))
+        destination = destination or next(iter(addresses), None)
+        if not destination or (personal and destination not in recipients):
+            logger.error("Set an eligible test recipient for newsletter %s.", agent.newsletter_id)
+            return False
+        recipients = {destination: recipients.get(destination)}
+    if not recipients:
+        return False
+
+    agent.prepare_source()
+    sent = False
+    attempted = False
+    for email, recipient in recipients.items():
+        subscriber = newsletter_delivery.subscriber_for(email)
+        if not test and not newsletter_delivery.subscribed(subscriber, agent.newsletter_id):
+            continue
+        agent.recipient = recipient
+        agent.retrieve_data_and_build_text()
+        if not agent._has_data():
+            continue
+        html = agent._generate_newsletter()
+        if agent.template_error:
+            continue
+        message_id = make_msgid()
+        if not test and not newsletter_delivery.claim(agent.newsletter_id, email, agent.start_time, message_id):
+            continue
+        attempted = True
+        success = False
+        try:
+            reply_id = (newsletter_delivery.previous_message_id(agent.newsletter_id, email)
+                        if agent.config['threaded'] and not test else None)
+            success = bool(newsletter_delivery.send_recipient(
+                settings, subscriber, agent.newsletter_id, agent.subject_formatted,
+                html, agent.body_formatted, message_id, reply_id, test=test,
+            ))
+        except Exception:
+            logger.exception("Unable to deliver newsletter %s.", agent.newsletter_id)
+        if not test:
+            newsletter_delivery.finish(
+                agent.newsletter_id, email, agent.start_time, success,
+                user_id=recipient['user_id'] if personal else None,
+                episode_ids=[item['id'] for item in agent.data.get('new_episodes', [])],
+            )
+        sent |= success
+
+    if attempted:
+        log_id = set_notify_state(
+            newsletter=config, notify_action=notify_action, subject=agent.NAME,
+            body='', message='', filename='', start_date=agent.start_date.format('YYYY-MM-DD'),
+            end_date=agent.end_date.format('YYYY-MM-DD'), start_time=agent.start_time,
+            end_time=agent.end_time, newsletter_uuid=agent.uuid, email_msg_id=None,
+        )
+        if sent:
+            set_notify_success(log_id)
+    return sent
 
 
 def set_notify_state(newsletter, notify_action, subject, body, message, filename,
@@ -202,7 +288,7 @@ def set_notify_state(newsletter, notify_action, subject, body, message, filename
 
         return db.insert(table_name='newsletter_log', value_dict=values)
     else:
-        logger.error("Tautulli NewsletterHandler :: Unable to set notify state.")
+        logger.error("Tautullby NewsletterHandler :: Unable to set notify state.")
 
 
 def set_notify_success(newsletter_log_id):
@@ -252,6 +338,6 @@ def get_newsletter(newsletter_uuid=None, newsletter_id_name=None):
                     newsletter = n_file.read()
                 return newsletter
             except OSError as e:
-                logger.error("Tautulli NewsletterHandler :: Failed to retrieve newsletter '%s': %s" % (newsletter_uuid, e))
+                logger.error("Tautullby NewsletterHandler :: Failed to retrieve newsletter '%s': %s" % (newsletter_uuid, e))
         else:
-            logger.warn("Tautulli NewsletterHandler :: Newsletter file '%s' is missing." % newsletter_file)
+            logger.warn("Tautullby NewsletterHandler :: Newsletter file '%s' is missing." % newsletter_file)

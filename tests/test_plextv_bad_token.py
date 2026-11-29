@@ -1,4 +1,4 @@
-"""The token check flags a Plex.tv token that plex.tv rejects."""
+"""The token check flags a server key that Emby rejects."""
 
 import queue
 
@@ -16,8 +16,11 @@ BAD = "bad-token"
 class Reply:
     def __init__(self, status_code=200):
         self.status_code = status_code
-        self.content = b""
+        self.content = b'{"Id": "server"}'
         self.headers = {}
+
+    def json(self):
+        return {'Id': 'server'}
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -34,7 +37,7 @@ def env(app_config, monkeypatch):
     sent = []
 
     def fake_request(method, url, **kwargs):
-        sent.append((url, kwargs["headers"].get("X-Plex-Token")))
+        sent.append((url, kwargs["headers"].get("X-Emby-Token")))
         return Reply(env.status)
 
     env.status = 200

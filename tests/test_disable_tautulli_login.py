@@ -14,8 +14,8 @@ def cfg(app_config, monkeypatch):
     app_config.HTTP_PLEX_ADMIN = 1
     app_config.FIRST_RUN_COMPLETE = 1
     app_config.ALLOW_GUEST_ACCESS = 0
-    monkeypatch.setattr(webauth, "plex_user_login", lambda **kwargs: ({"user_id": 1, "username": "plex"}, "admin")
-                        if kwargs.get("token") == "good" else None)
+    monkeypatch.setattr(webauth, "emby_user_login", lambda username, password:
+                        ({"user_id": 1, "username": username}, "admin") if password == "good" else None)
     return app_config
 
 
@@ -31,10 +31,10 @@ def test_password_accepted_when_a_part_of_the_condition_fails(cfg, key, value):
     assert valid and group == "admin"
 
 
-def test_plex_token_still_works(cfg):
-    valid, details, group = webauth.check_credentials(token="good")
-    assert valid and details["username"] == "plex" and group == "admin"
-    assert webauth.check_credentials(token="bad") == (False, None, None)
+def test_emby_server_password_still_works(cfg):
+    valid, details, group = webauth.check_credentials(username="emby", password="good", emby_login="1")
+    assert valid and details["username"] == "emby" and group == "admin"
+    assert webauth.check_credentials(username="emby", password="bad", emby_login="1") == (False, None, None)
 
 
 def test_setting_is_on_by_default_and_a_checked_setting(tmp_path):

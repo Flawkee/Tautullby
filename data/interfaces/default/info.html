@@ -43,7 +43,7 @@ DOCUMENTATION :: END
 
     from plexpy import notifiers
     from plexpy.common import MEDIA_TYPE_HEADERS, MEDIA_FLAGS_AUDIO, MEDIA_FLAGS_VIDEO
-    from plexpy.helpers import page, get_percent, cast_to_int, short_season
+    from plexpy.helpers import page, get_percent, cast_to_int, short_season, media_item_url
 
     # Get audio codec file
     def af(codec):
@@ -190,15 +190,9 @@ DOCUMENTATION :: END
             <div class="summary-content-title-wrapper">
                 <div class="col-md-9">
                     <div class="summary-content-poster hidden-xs hidden-sm">
-                        <% legacy = '&legacy=1' if data['media_type'] in ('photo_album', 'photo', 'clip') else '' %>
-                        % if data['media_type'] in ('track', 'photo'):
-                        <a href="${config['pms_web_url']}#!/server/${config['pms_identifier']}/details?key=%2Flibrary%2Fmetadata%2F${data['parent_rating_key']}${legacy}" target="_blank" rel="noreferrer" title="View on Plex Web">
-                        % elif data['media_type'] == 'collection':
-                        <a href="${config['pms_web_url']}#!/server/${config['pms_identifier']}/details?key=%2Flibrary%2Fcollections%2F${data['rating_key']}" target="_blank" rel="noreferrer" title="View on Plex Web">
-                        % elif data['media_type'] == 'playlist':
-                        <a href="${config['pms_web_url']}#!/server/${config['pms_identifier']}/playlist?key=%2Fplaylists%2F${data['rating_key']}" target="_blank" rel="noreferrer" title="View on Plex Web">
-                        % elif not data['live']:
-                        <a href="${config['pms_web_url']}#!/server/${config['pms_identifier']}/details?key=%2Flibrary%2Fmetadata%2F${data['rating_key']}${legacy}" target="_blank" rel="noreferrer" title="View on Plex Web">
+                        <% item_url = media_item_url(data['rating_key']) if not data['live'] else '' %>
+                        % if item_url:
+                        <a href="${item_url | h}" target="_blank" rel="noreferrer" title="View on Emby Web">
                         % endif
                         % if data['live']:
                             <div class="summary-poster-face" style="background-image: url(${page('pms_image_proxy', data['grandparent_thumb'] or data['thumb'], data['rating_key'], 300, 450, fallback='poster-live')});">
@@ -242,7 +236,7 @@ DOCUMENTATION :: END
                             % endif
                             % endif
                         % endif
-                        % if not data['live']:
+                        % if item_url:
                         </a>
                         % endif
                     </div>
@@ -1220,7 +1214,7 @@ DOCUMENTATION :: END
 <script>
     $('#delete-lookup-info').on('click', function () {
         var msg = 'Are you sure you want to delete all the metadata lookup info for <strong>' + $(this).data('title') + '</strong>?' +
-                  '<br /><br />Tautulli will lookup the metadata info again the next time a notification is sent.';
+                  '<br /><br />Tautullby will lookup the metadata info again the next time a notification is sent.';
         var url = 'delete_lookup_info';
         var data = { rating_key: $(this).data('id') };
         var callback = function () {

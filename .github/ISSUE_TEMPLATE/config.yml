@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Tautulli Docs
-    url: https://docs.tautulli.com
+  - name: Tautullby Docs
+    url: https://github.com/Flawkee/Tautullby/tree/nightly/website/docs
     about: Please check the docs to see if your question has already been answered.
-  - name: Discord
-    url: https://tautulli.com/discord
-    about: Please use Discord to ask for support.
+  - name: Project Issues
+    url: https://github.com/Flawkee/Tautullby/issues
+    about: Search the issue tracker for existing reports or questions.

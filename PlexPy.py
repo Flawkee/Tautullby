@@ -17,8 +17,8 @@
 #  You should have received a copy of the GNU General Public License
 #  along with Tautulli.  If not, see <http://www.gnu.org/licenses/>.
 
-from Tautulli import main
+from Tautullby import main
 
-# Call main() from Tautulli.py
+# Call main() from Tautullby.py
 if __name__ == "__main__":
     main()

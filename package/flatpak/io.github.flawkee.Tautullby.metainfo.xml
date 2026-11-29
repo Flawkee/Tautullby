@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.flawkee.Tautullby</id>
+  <name>Tautullby</name>
+  <summary>Monitor and track your Emby Server</summary>
+  <developer id="io.github.flawkee">
+    <name>Tautullby</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <url type="homepage">https://github.com/Flawkee/Tautullby</url>
+  <url type="bugtracker">https://github.com/Flawkee/Tautullby/issues</url>
+  <url type="help">https://github.com/Flawkee/Tautullby/tree/nightly/website/docs</url>
+  <url type="vcs-browser">https://github.com/Flawkee/Tautullby</url>
+  <description>
+    <p>
+      Tautullby runs next to your Emby Server.
+      It shows what was watched, who watched it, when, where, and how.
+      The web interface presents these statistics in tables and graphs.
+    </p>
+    <p>
+      Tautullby starts a local web server on port 8181 and opens it in your browser.
+      Run it with --nolaunch to start the server without opening a browser.
+    </p>
+    <ul>
+      <li>Current activity on your Emby Server</li>
+      <li>Watch history and statistics for users, libraries, and media</li>
+      <li>Notifications for playback and server events</li>
+      <li>Newsletters with recently added media</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.flawkee.Tautullby.desktop</launchable>
+  <branding>
+    <color type="primary" scheme_preference="light">#52b54b</color>
+    <color type="primary" scheme_preference="dark">#2c6d30</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Network</category>
+  </categories>
+  <releases>
+  </releases>
+</component>

@@ -1,3 +1,4 @@
+<%page args="session=None"/>
 <%doc>
 USAGE DOCUMENTATION :: PLEASE LEAVE THIS AT THE TOP OF THIS FILE
 
@@ -20,7 +21,7 @@ bif_thumb                   Returns the location of the item's bif thumbnail. Us
 art                         Returns the location of the item's artwork
 progress_percent            Returns the current progress of the item. 0 to 100.
 user                        Returns the name of the user owning the session.
-user_id                     Returns the Plex user id if available.
+user_id                     Returns the Emby user ID if available.
 machine_id                  Returns the machine id of the players being used.
 friendly_name               Returns the friendlly name of the user owning the session.
 user_thumb                  Returns the profile picture of the user owning the session.
@@ -143,7 +144,7 @@ DOCUMENTATION :: END
                         no_terminate = ''
                 %>
                 <div id="platform-${sk}" class="dashboard-activity-info-platform${no_terminate} svg-icon platform-${data['platform_name']}" title="${data['platform']}"></div>
-                % if _session['user_group'] == 'admin' and plexpy.CONFIG.PMS_PLEXPASS and data['session_id']:
+                % if _session['user_group'] == 'admin' and session.get('can_terminate', False) and data['session_id']:
                 <div class="dashboard-activity-terminate-session" id="terminate-button-${sk}" data-key="${sk}" data-id="${data['session_id']}" data-toggle="tooltip" title="Terminate Stream">
                     <i class="fa fa-times" style="padding-top: 10px;"></i>
                 </div>
@@ -323,7 +324,7 @@ DOCUMENTATION :: END
                                     % if data['ip_address'] != 'N/A':
                                         <span class="ip-container"><span class="ip-address" data-toggle="tooltip" title="${data['ip_address']}">${data['ip_address']}</span></span>
                                         % if data['relayed']:
-                                        <span data-toggle="tooltip" title="Plex Relay"><i class="fa fa-exclamation-circle"></i></span>
+                                        <span data-toggle="tooltip" title="Relay"><i class="fa fa-exclamation-circle"></i></span>
                                         % else:
                                         <a href="#" class="external_ip-modal" data-toggle="modal" data-target="#ip-info-modal"
                                             data-ip="${data['ip_address']}" data-location="${data['location']}" data-secure="${data['secure']}" data-relayed="${data['relayed']}">

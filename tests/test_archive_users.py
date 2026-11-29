@@ -352,25 +352,23 @@ class FakeGuestPlexTV:
     def __init__(self, token=None, headers=None):
         pass
 
-    def get_plex_account_details(self):
-        return {"user_id": "2"}
-
-    def get_server_token(self):
-        return "server-token"
+    def authenticate_user(self, username, password):
+        return {"user_id": "2", "username": "bob", "native_id": "native-bob",
+                "is_admin": False, "server_token": "server-token"}
 
 
 def test_archived_guest_cannot_log_in_until_unarchived(seeded, monkeypatch):
     plexpy.CONFIG.ALLOW_GUEST_ACCESS = 1
     seeded.action("UPDATE users SET allow_guest = 1 WHERE user_id = 2")
     monkeypatch.setattr(webauth, "PlexTV", FakeGuestPlexTV)
-    monkeypatch.setattr(webauth, "refresh_users", lambda: None)
+    monkeypatch.setattr(webauth, "refresh_users", lambda: True)
 
     archive_bob()
-    assert webauth.plex_user_login(token="user-token") is None
+    assert webauth.emby_user_login(username="bob", password="password") is None
 
     # Archiving leaves allow_guest alone, so unarchiving restores the login.
     users.Users().set_config(user_id=2, is_archived=0)
-    assert webauth.plex_user_login(token="user-token")[1] == "guest"
+    assert webauth.emby_user_login(username="bob", password="password")[1] == "guest"
 
 
 def test_most_concurrent_skips_archived(late_bob):
@@ -873,7 +871,7 @@ def page_badges(page, tooltip_class):
     ("deleted_user = 1", [("Deleted user", "fa-trash-o")]),
     ("is_archived = 1, is_active = 0", [("Archived user", "fa-archive")]),
     ("is_archived = 1", [("Archived user", "fa-archive")]),
-    ("is_active = 0", [("User not on Plex server", "fa-exclamation-triangle")]),
+    ("is_active = 0", [("User not on Emby server", "fa-exclamation-triangle")]),
     ("is_active = 1", []),
 ])
 def test_user_page_badges_the_deleted_archived_and_inactive_user(seeded, web_pages, flags, badges):

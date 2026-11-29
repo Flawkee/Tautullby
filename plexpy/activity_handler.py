@@ -741,7 +741,7 @@ def on_created(rating_key, **kwargs):
     metadata = pms_connect.get_metadata_details(rating_key)
 
     if metadata:
-        logger.info("Tautulli TimelineHandler :: Library item '%s' (%s) added to Plex.",
+        logger.info("Tautullby TimelineHandler :: Library item '%s' (%s) added to Emby.",
                     metadata['full_title'], str(rating_key))
 
         notify = True

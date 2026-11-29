@@ -1,10 +1,10 @@
-# Contributing to Tautulli
+# Contributing to Tautullby
 
 All help is welcome and greatly appreciated! If you would like to contribute to the project, the following instructions should get you started...
 
 ## Pull Requests
 
-If you think you can contribute code to the Tautulli repository, do not hesitate to submit a pull request.
+If you think you can contribute code to the Tautullby repository, do not hesitate to submit a pull request.
 
 #### Branches
 
@@ -28,11 +28,11 @@ Automated AI-generated contributions without human review are not allowed and wi
 **Read and follow the [Contributing Guide](CONTRIBUTING.md) before submitting.**
 If your AI tool generates its own PR description format, it is your responsibility to rewrite it to follow our template before submitting, and rewrite means write the content yourself, not relabel the AI's output under our section headers. An incomplete PR template tells maintainers that insufficient review has been performed on the submission, regardless of the actual code quality. We may close such PRs without review.
 
-If you are using **any kind of AI assistance** to contribute to Tautulli, it must be disclosed in the pull request.
+If you are using **any kind of AI assistance** to contribute to Tautullby, it must be disclosed in the pull request.
 
 ### Disclosure Requirements
 
-If you are using any kind of AI assistance while contributing to Tautulli, **this must be disclosed in the pull request description**, along with the extent to which AI assistance was used (e.g., docs only vs. code generation).
+If you are using any kind of AI assistance while contributing to Tautullby, **this must be disclosed in the pull request description**, along with the extent to which AI assistance was used (e.g., docs only vs. code generation).
 
 PR responses (comments, review replies) must be written in your own words, per the Expectations below. The one exception is AI-assisted translation, if you use AI to translate a response into English, disclose that here too.
 
@@ -85,13 +85,13 @@ Please be respectful to maintainers and disclose AI assistance.
 
 #### Compatibility
 
-The code should work with the minimum Python version specified in the [README](README.md). Note that Tautulli runs on many different platforms.
+The code should work with the minimum Python version specified in the [README](README.md). Note that Tautullby runs on many different platforms.
 
 Re-use existing code. Do not hesitate to add logging in your code. You can the logger module `plexpy.logger.*` for this. Web requests are invoked via `plexpy.request.*` and derived ones. Use these methods to automatically add proper and meaningful error handling.
 
 #### Code conventions
 
-Although Tautulli did not adopt a code convention in the past, we try to follow [PEP8](http://legacy.python.org/dev/peps/pep-0008/) conventions for future code. A short summary to remind you (copied from http://wiki.ros.org/PyStyleGuide):
+Although Tautullby did not adopt a code convention in the past, we try to follow [PEP8](http://legacy.python.org/dev/peps/pep-0008/) conventions for future code. A short summary to remind you (copied from http://wiki.ros.org/PyStyleGuide):
 
  * 4 space indentation
  * 80 characters per line

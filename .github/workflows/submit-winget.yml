@@ -9,7 +9,7 @@ jobs:
   winget:
     name: Submit Winget Package
     runs-on: windows-latest
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ !github.event.release.prerelease && vars.WINGET_PACKAGE_ID }}
     steps:
       - name: Sync Winget Fork
         run: gh repo sync ${{ secrets.WINGET_USERNAME }}/winget-pkgs -b master
@@ -17,12 +17,14 @@ jobs:
           GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
 
       - name: Submit package to Windows Package Manager Community Repository
+        env:
+          WINGET_PACKAGE_ID: ${{ vars.WINGET_PACKAGE_ID }}
         run: |
-          $wingetPackage = "Tautulli.Tautulli"
+          $wingetPackage = $env:WINGET_PACKAGE_ID
           $gitToken = "${{ secrets.WINGET_TOKEN }}"
 
-          $github = Invoke-RestMethod -uri "https://api.github.com/repos/Tautulli/Tautulli/releases/latest"
-          $installerUrl = $github | Select -ExpandProperty assets -First 1 | Where-Object -Property name -match "Tautulli-windows-.*-x64.exe" | Select -ExpandProperty browser_download_url
+          $github = Invoke-RestMethod -uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/latest"
+          $installerUrl = $github | Select -ExpandProperty assets -First 1 | Where-Object -Property name -match "Tautullby-windows-.*-x64.exe" | Select -ExpandProperty browser_download_url
           $version = "$($github.tag_name.Trim('v')).1"
           
           # getting latest wingetcreate file

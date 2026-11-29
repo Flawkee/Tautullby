@@ -15,7 +15,7 @@ username            Returns the user's username.
 friendly_name       Returns the friendly name of the user.
 email               Returns the user's email address.
 user_thumb          Returns the thumbnail for the user.
-is_home_user        Returns bool value for whether the user is part of a Plex Home.
+is_home_user        Returns bool value for whether the user has a linked Emby Connect account.
 is_allow_sync       Returns bool value for whether the user has sync rights.
 is_restricted       Returns bool value for whether the user account is restricted.
 keep_history        Returns bool value for whether to keep history for the user.
@@ -55,7 +55,7 @@ DOCUMENTATION :: END
                             <input type="text" class="form-control" id="custom_avatar_url" name="custom_avatar_url" value="${data['user_thumb']}">
                         </div>
                     </div>
-                    <p class="help-block">Change the users profile picture in Tautulli. To reset to default, leave this field empty and save.</p>
+                    <p class="help-block">Change the users profile picture in Tautullby. To reset to default, leave this field empty and save.</p>
                 </div>
                 <div class="checkbox">
                     <label>
@@ -67,7 +67,7 @@ DOCUMENTATION :: END
                     <label>
                         <input type="checkbox" id="allow_guest" name="allow_guest" value="1" ${helpers.checked(data['allow_guest'])} ${'disabled' if data['deleted_user'] else ''}> Allow Guest Access
                     </label>
-                    <p class="help-block">Allow this user to login to Tautulli as a guest. The user must have shared access to the Plex server.</p>
+                    <p class="help-block">Allow this user to login to Tautullby as a guest. The user must have access to the Emby server.</p>
                 </div>
                 <div class="checkbox">
                     <label>
@@ -84,12 +84,12 @@ DOCUMENTATION :: END
                 % if data['deleted_user']:
                 <div class="form-group">
                     <button class="btn btn-bright" id="undelete-user">Restore</button>
-                    <p class="help-block">Click to restore the user to the Tautulli users list.</p>
+                    <p class="help-block">Click to restore the user to the Tautullby users list.</p>
                 </div>
                 % else:
                 <div class="form-group">
                     <button class="btn btn-danger" id="delete-user">Delete</button>
-                    <p class="help-block">Click to remove the user from the Tautulli users list. This will also purge all history logged for this user.</p>
+                    <p class="help-block">Click to remove the user from the Tautullby users list. This will also purge all history logged for this user.</p>
                 </div>
                 % endif
             </fieldset>

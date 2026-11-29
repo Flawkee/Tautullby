@@ -1,0 +1,187 @@
+"""Recipient-scoped newsletter delivery and durable subscription preferences."""
+
+from html import escape
+import re
+import secrets
+from urllib.parse import urlencode
+
+import plexpy
+from plexpy import database, helpers, logger, notifiers, users
+
+
+_ADDRESS = re.compile(r'[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+')
+_TOKEN = re.compile(r'[A-Za-z0-9_-]{43}')
+
+
+def create_tables(cursor):
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS newsletter_recipients ("
+        "email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, all_disabled INTEGER NOT NULL DEFAULT 0)"
+    )
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS newsletter_preferences ("
+        "email TEXT NOT NULL, newsletter_id INTEGER NOT NULL, subscribed INTEGER NOT NULL, "
+        "PRIMARY KEY (email, newsletter_id))"
+    )
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS newsletter_deliveries ("
+        "newsletter_id INTEGER NOT NULL, email TEXT NOT NULL, period_start INTEGER NOT NULL, "
+        "message_id TEXT NOT NULL, success INTEGER NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (newsletter_id, email, period_start))"
+    )
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS newsletter_seen_episodes ("
+        "user_id INTEGER NOT NULL, episode_id TEXT NOT NULL, PRIMARY KEY (user_id, episode_id))"
+    )
+
+
+def address(value):
+    value = str(value or '').strip().casefold()
+    return value if _ADDRESS.fullmatch(value) else None
+
+
+def email_settings(config):
+    if config.get('notifier_id'):
+        notifier = notifiers.get_notifier_config(config['notifier_id'], load_config_options=False)
+        return notifier['config'].copy() if notifier and notifier['agent_name'] == 'email' else None
+    return config.copy()
+
+
+def configured_addresses(settings):
+    if not settings:
+        return []
+    return list(dict.fromkeys(mail for field in ('to', 'cc', 'bcc')
+                              for value in settings.get(field, [])
+                              if (mail := address(value))))
+
+
+def user_recipients():
+    active = {}
+    shared_emails = set()
+    for user in users.Users().get_users():
+        mail = address(user['email'])
+        if not mail or not user['user_id'] or not user['is_active'] or user['is_archived']:
+            continue
+        if mail in active:
+            shared_emails.add(mail)
+        active[mail] = user
+    return {mail: user for mail, user in active.items() if mail not in shared_emails}
+
+
+def subscriber_for(email):
+    db = database.MonitorDatabase()
+    row = db.select_single('SELECT * FROM newsletter_recipients WHERE email = ?', [email])
+    if not row:
+        db.action('INSERT OR IGNORE INTO newsletter_recipients (email, token) VALUES (?, ?)',
+                  [email, secrets.token_urlsafe(32)])
+        row = db.select_single('SELECT * FROM newsletter_recipients WHERE email = ?', [email])
+    return row
+
+
+def subscriber_from_token(token):
+    if not isinstance(token, str) or not _TOKEN.fullmatch(token):
+        return None
+    return database.MonitorDatabase().select_single(
+        'SELECT * FROM newsletter_recipients WHERE token = ?', [token])
+
+
+def subscribed(subscriber, newsletter_id):
+    row = database.MonitorDatabase().select_single(
+        'SELECT COALESCE(p.subscribed, 1 - r.all_disabled) AS subscribed '
+        'FROM newsletter_recipients r LEFT JOIN newsletter_preferences p '
+        'ON p.email = r.email AND p.newsletter_id = ? WHERE r.email = ?',
+        [newsletter_id, subscriber['email']],
+    )
+    return bool(row and row['subscribed'])
+
+
+def preference_options(subscriber):
+    from plexpy import newsletters
+
+    mail = subscriber['email']
+    registered = mail in user_recipients()
+    options = []
+    for row in newsletters.get_newsletters():
+        if not row['active']:
+            continue
+        config = newsletters.get_newsletter_config(row['id'], load_config_options=False)
+        if not config:
+            continue
+        if config['agent_id'] in newsletters.PERSONAL_AGENT_IDS:
+            eligible = registered
+        elif config['config']['formatted'] and not config['config']['save_only']:
+            eligible = mail in configured_addresses(email_settings(config['email_config']))
+        else:
+            eligible = False
+        if eligible:
+            options.append({'id': row['id'], 'name': row['friendly_name'] or row['agent_label'],
+                            'subscribed': subscribed(subscriber, row['id'])})
+    return options
+
+
+def save_preferences(subscriber, options, operation, selected):
+    db = database.MonitorDatabase()
+    email = subscriber['email']
+    with db.transaction():
+        if operation in ('unsubscribe_all', 'subscribe_all'):
+            db.action('UPDATE newsletter_recipients SET all_disabled = ? WHERE email = ?',
+                      [int(operation == 'unsubscribe_all'), email])
+            db.action('DELETE FROM newsletter_preferences WHERE email = ?', [email])
+        else:
+            for option in options:
+                db.upsert('newsletter_preferences', {'email': email, 'newsletter_id': option['id']},
+                          {'subscribed': int(str(option['id']) in selected)})
+
+
+def preferences_url(subscriber, newsletter_id):
+    base = (plexpy.CONFIG.HTTP_BASE_URL.rstrip('/') + plexpy.HTTP_ROOT
+            if plexpy.CONFIG.HTTP_BASE_URL else helpers.get_plexpy_url().rstrip('/') + '/')
+    return base + 'newsletter_preferences?' + urlencode({
+        'token': subscriber['token'], 'newsletter_id': newsletter_id,
+    })
+
+
+def send_recipient(settings, subscriber, newsletter_id, subject, html, plaintext, message_id, reply_id=None,
+                   test=False):
+    if not test and not subscribed(subscriber, newsletter_id):
+        return False
+    url = preferences_url(subscriber, newsletter_id)
+    footer = f'<p style="text-align:center"><a href="{escape(url, quote=True)}">Manage newsletter preferences</a></p>'
+    if '</body>' in html:
+        html = html.replace('</body>', footer + '</body>', 1)
+    else:
+        html += footer
+    if isinstance(plaintext, str):
+        plaintext += '\n\nManage newsletter preferences\n' + url
+    config = dict(settings, to=[subscriber['email']], cc=[], bcc=[], html_support=1)
+    return notifiers.EMAIL(config).notify(subject=subject, body=html, plaintext=plaintext,
+                                         msg_id=message_id, reply_msg_id=reply_id)
+
+
+def claim(newsletter_id, email, start, message_id):
+    result = database.MonitorDatabase().action(
+        'INSERT OR IGNORE INTO newsletter_deliveries (newsletter_id, email, period_start, message_id) '
+        'VALUES (?, ?, ?, ?)', [newsletter_id, email, start, message_id])
+    return result.rowcount == 1
+
+
+def finish(newsletter_id, email, start, success, user_id=None, episode_ids=()):
+    db = database.MonitorDatabase()
+    with db.transaction():
+        if success:
+            db.action('UPDATE newsletter_deliveries SET success = 1 '
+                      'WHERE newsletter_id = ? AND email = ? AND period_start = ?', [newsletter_id, email, start])
+            for episode_id in episode_ids:
+                db.action('INSERT OR IGNORE INTO newsletter_seen_episodes (user_id, episode_id) VALUES (?, ?)',
+                          [user_id, episode_id])
+        else:
+            db.action('DELETE FROM newsletter_deliveries '
+                      'WHERE newsletter_id = ? AND email = ? AND period_start = ? AND success = 0',
+                      [newsletter_id, email, start])
+
+
+def previous_message_id(newsletter_id, email):
+    row = database.MonitorDatabase().select_single(
+        'SELECT message_id FROM newsletter_deliveries WHERE newsletter_id = ? AND email = ? AND success = 1 '
+        'ORDER BY period_start DESC LIMIT 1', [newsletter_id, email])
+    return row['message_id'] if row else None

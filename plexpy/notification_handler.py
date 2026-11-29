@@ -59,15 +59,15 @@ def process_queue():
                 else:
                     add_notifier_each(**params)
             except Exception as e:
-                logger.exception("Tautulli NotificationHandler :: Notification thread exception: %s" % e)
+                logger.exception("Tautullby NotificationHandler :: Notification thread exception: %s" % e)
 
         queue.task_done()
 
-    logger.info("Tautulli NotificationHandler :: Notification thread exiting...")
+    logger.info("Tautullby NotificationHandler :: Notification thread exiting...")
 
 
 def start_threads(num_threads=1):
-    logger.info("Tautulli NotificationHandler :: Starting background notification handler ({} threads).".format(num_threads))
+    logger.info("Tautullby NotificationHandler :: Starting background notification handler ({} threads).".format(num_threads))
     for x in range(num_threads):
         thread = threading.Thread(target=process_queue)
         thread.daemon = True
@@ -76,7 +76,7 @@ def start_threads(num_threads=1):
 
 def add_notifier_each(notifier_id=None, notify_action=None, stream_data=None, timeline_data=None, manual_trigger=False, **kwargs):
     if not notify_action:
-        logger.warn("Tautulli NotificationHandler :: Notify called but no action received.")
+        logger.warn("Tautullby NotificationHandler :: Notify called but no action received.")
         return
 
     if notifier_id:
@@ -87,7 +87,7 @@ def add_notifier_each(notifier_id=None, notify_action=None, stream_data=None, ti
         notifiers_enabled = notifiers.get_notifiers(notify_action=notify_action)
 
     if notifiers_enabled and not manual_trigger:
-        logger.info("Tautulli NotificationHandler :: Notifiers enabled for notify_action '%s': notifier_id %s."
+        logger.info("Tautullby NotificationHandler :: Notifiers enabled for notify_action '%s': notifier_id %s."
                     % (notify_action, ', '.join(str(n['id']) for n in notifiers_enabled)))
 
         # Check if notification conditions are satisfied
@@ -98,11 +98,11 @@ def add_notifier_each(notifier_id=None, notify_action=None, stream_data=None, ti
     else:
         conditions = True
         if not notifiers_enabled:
-            logger.debug("Tautulli NotificationHandler :: No notifiers enabled for notify_action '%s'." % notify_action)
+            logger.debug("Tautullby NotificationHandler :: No notifiers enabled for notify_action '%s'." % notify_action)
 
     if notifiers_enabled and (manual_trigger or conditions):
         if manual_trigger:
-            logger.info("Tautulli NotificationHandler :: Notifiers enabled for notify_action '%s' (manual trigger)." % notify_action)
+            logger.info("Tautullby NotificationHandler :: Notifiers enabled for notify_action '%s' (manual trigger)." % notify_action)
 
         if stream_data or timeline_data:
             build_poster = any(poster_required(notifiers.get_notifier_config(notifier_id=n['id'], load_config_options=False),
@@ -122,7 +122,7 @@ def add_notifier_each(notifier_id=None, notify_action=None, stream_data=None, ti
                                                     **kwargs)
 
         if not parameters:
-            logger.error("Tautulli NotificationHandler :: Failed to build notification parameters.")
+            logger.error("Tautullby NotificationHandler :: Failed to build notification parameters.")
             return
 
         for notifier in notifiers_enabled:
@@ -138,11 +138,11 @@ def add_notifier_each(notifier_id=None, notify_action=None, stream_data=None, ti
                 data.update(kwargs)
                 plexpy.NOTIFY_QUEUE.put(data)
             else:
-                logger.info("Tautulli NotificationHandler :: Custom notification conditions not satisfied, skipping notifier_id %s." % notifier['id'])
+                logger.info("Tautullby NotificationHandler :: Custom notification conditions not satisfied, skipping notifier_id %s." % notifier['id'])
 
     elif notifiers_enabled:
         for notifier in notifiers_enabled:
-            logger.info("Tautulli NotificationHandler :: Global notification conditions not satisfied, skipping notifier_id %s." % notifier['id'])
+            logger.info("Tautullby NotificationHandler :: Global notification conditions not satisfied, skipping notifier_id %s." % notifier['id'])
 
     # Add on_concurrent and on_newdevice to queue if action is on_play
     if notify_action == 'on_play':
@@ -151,7 +151,7 @@ def add_notifier_each(notifier_id=None, notify_action=None, stream_data=None, ti
 
 
 def notify_conditions(notify_action=None, stream_data=None, timeline_data=None, **kwargs):
-    logger.debug("Tautulli NotificationHandler :: Checking global notification conditions.")
+    logger.debug("Tautullby NotificationHandler :: Checking global notification conditions.")
     evaluated = False
 
     # Activity notifications
@@ -227,7 +227,7 @@ def notify_conditions(notify_action=None, stream_data=None, timeline_data=None, 
     else:
         evaluated = True
 
-    logger.debug("Tautulli NotificationHandler :: Global notification conditions evaluated to '{}' for notify_action '{}'.".format(evaluated, notify_action))
+    logger.debug("Tautullby NotificationHandler :: Global notification conditions evaluated to '{}' for notify_action '{}'.".format(evaluated, notify_action))
     return evaluated
 
 
@@ -238,7 +238,7 @@ def notify_custom_conditions(notifier_id=None, parameters=None):
     custom_conditions = notifier_config['custom_conditions']
 
     if custom_conditions_logic or any(c for c in custom_conditions if c['value']):
-        logger.debug("Tautulli NotificationHandler :: Checking custom notification conditions for notifier_id %s."
+        logger.debug("Tautullby NotificationHandler :: Checking custom notification conditions for notifier_id %s."
                      % notifier_id)
 
         logic_groups = None
@@ -247,7 +247,7 @@ def notify_custom_conditions(notifier_id=None, parameters=None):
                 # Parse and validate the custom conditions logic
                 logic_groups = helpers.parse_condition_logic_string(custom_conditions_logic, len(custom_conditions))
             except ValueError as e:
-                logger.error("Tautulli NotificationHandler :: Unable to parse custom condition logic '%s': %s."
+                logger.error("Tautullby NotificationHandler :: Unable to parse custom condition logic '%s': %s."
                              % (custom_conditions_logic, e))
                 return False
 
@@ -264,7 +264,7 @@ def notify_custom_conditions(notifier_id=None, parameters=None):
             if not parameter or not operator or not values:
                 evaluated = True
                 evaluated_conditions.append(evaluated)
-                logger.debug("Tautulli NotificationHandler :: {%s} Blank condition > %s" % (i+1, evaluated))
+                logger.debug("Tautullby NotificationHandler :: {%s} Blank condition > %s" % (i+1, evaluated))
                 continue
 
             # Make sure the condition values is in a list
@@ -286,7 +286,7 @@ def notify_custom_conditions(notifier_id=None, parameters=None):
                     raise ValueError
 
             except ValueError as e:
-                logger.error("Tautulli NotificationHandler :: {%s} Unable to cast condition '%s', values '%s', to type '%s'."
+                logger.error("Tautullby NotificationHandler :: {%s} Unable to cast condition '%s', values '%s', to type '%s'."
                              % (i+1, parameter, values, parameter_type))
                 return False
 
@@ -305,7 +305,7 @@ def notify_custom_conditions(notifier_id=None, parameters=None):
                     raise ValueError
 
             except ValueError as e:
-                logger.error("Tautulli NotificationHandler :: {%s} Unable to cast parameter '%s', value '%s', to type '%s'."
+                logger.error("Tautullby NotificationHandler :: {%s} Unable to cast parameter '%s', value '%s', to type '%s'."
                              % (i+1, parameter, parameter_value, parameter_type))
                 return False
 
@@ -342,28 +342,28 @@ def notify_custom_conditions(notifier_id=None, parameters=None):
 
             else:
                 evaluated = None
-                logger.warn("Tautulli NotificationHandler :: {%s} Invalid condition operator '%s' > %s."
+                logger.warn("Tautullby NotificationHandler :: {%s} Invalid condition operator '%s' > %s."
                             % (i+1, operator, evaluated))
 
             evaluated_conditions.append(evaluated)
-            logger.debug("Tautulli NotificationHandler :: {%s} %s | %s | %s > '%s' > %s"
+            logger.debug("Tautullby NotificationHandler :: {%s} %s | %s | %s > '%s' > %s"
                          % (i+1, parameter, operator, ' or '.join(["'%s'" % v for v in values]), parameter_value, evaluated))
 
         if logic_groups:
             # Format and evaluate the logic string
             try:
                 evaluated_logic = helpers.eval_logic_groups_to_bool(logic_groups, evaluated_conditions)
-                logger.debug("Tautulli NotificationHandler :: Condition logic: %s > %s"
+                logger.debug("Tautullby NotificationHandler :: Condition logic: %s > %s"
                              % (custom_conditions_logic, evaluated_logic))
             except Exception as e:
-                logger.exception("Tautulli NotificationHandler :: Unable to evaluate custom condition logic: %s." % e)
+                logger.exception("Tautullby NotificationHandler :: Unable to evaluate custom condition logic: %s." % e)
                 return False
         else:
             evaluated_logic = all(evaluated_conditions[1:])
-            logger.debug("Tautulli NotificationHandler :: Condition logic [blank]: %s > %s"
+            logger.debug("Tautullby NotificationHandler :: Condition logic [blank]: %s > %s"
                          % (' and '.join(['{%s}' % (i+1) for i in range(len(custom_conditions))]), evaluated_logic))
 
-        logger.debug("Tautulli NotificationHandler :: Custom conditions evaluated to '{}'. Conditions: {}.".format(
+        logger.debug("Tautullby NotificationHandler :: Custom conditions evaluated to '{}'. Conditions: {}.".format(
             evaluated_logic, evaluated_conditions[1:]))
 
         return evaluated_logic
@@ -399,12 +399,12 @@ def poster_required(notifier_config, notify_action):
 
 
 def notify(notifier_id=None, notify_action=None, stream_data=None, timeline_data=None, parameters=None, **kwargs):
-    logger.info("Tautulli NotificationHandler :: Preparing notification for notifier_id %s." % notifier_id)
+    logger.info("Tautullby NotificationHandler :: Preparing notification for notifier_id %s." % notifier_id)
 
     notifier_config = notifiers.get_notifier_config(notifier_id=notifier_id, load_config_options=False)
 
     if not notifier_config:
-        logger.error("Tautulli NotificationHandler :: Unable to send notification: no config found for notifier_id %s." % notifier_id)
+        logger.error("Tautullby NotificationHandler :: Unable to send notification: no config found for notifier_id %s." % notifier_id)
         return
 
     if notify_action in ('test', 'api'):
@@ -524,7 +524,7 @@ def set_notify_state(notifier, notify_action, subject='', body='', script_args='
 
         return monitor_db.insert(table_name='notify_log', value_dict=values)
     else:
-        logger.error("Tautulli NotificationHandler :: Unable to set notify state.")
+        logger.error("Tautullby NotificationHandler :: Unable to set notify state.")
 
 
 def set_notify_success(notification_id):
@@ -668,16 +668,13 @@ def build_media_notify_params(notify_action=None, session=None, timeline=None, m
     duration = helpers.seconds_to_minutes(duration_sec)
     remaining_duration = duration - progress_duration
 
-    # Build Plex URL
+    # Build the Emby item link using the existing notification parameter names.
     if notify_params['media_type'] == 'track':
         plex_web_rating_key = notify_params['parent_rating_key']
     else:
         plex_web_rating_key = notify_params['rating_key']
 
-    notify_params['plex_url'] = '{web_url}#!/server/{pms_identifier}/details?key=%2Flibrary%2Fmetadata%2F{rating_key}'.format(
-        web_url=plexpy.CONFIG.PMS_WEB_URL,
-        pms_identifier=plexpy.CONFIG.PMS_IDENTIFIER,
-        rating_key=plex_web_rating_key)
+    notify_params['plex_url'] = helpers.media_item_url(plex_web_rating_key)
 
     # Check external guids
     if notify_params['media_type'] == 'episode':
@@ -889,12 +886,7 @@ def build_media_notify_params(notify_action=None, session=None, timeline=None, m
         poster_title = ''
         plex_slug = ''
 
-    if notify_params['media_type'] == 'movie':
-        plex_watch_url = f'https://watch.plex.tv/movie/{plex_slug}'
-    elif notify_params['media_type'] in ('show', 'season', 'episode'):
-        plex_watch_url = f'https://watch.plex.tv/show/{plex_slug}'
-    else:
-        plex_watch_url = ''
+    plex_watch_url = notify_params['plex_url'] if notify_params['rating_key'] else ''
 
     img_service = helpers.get_img_service(include_self=True) if build_poster else ''
     fallback = 'poster-live' if notify_params['live'] else 'poster'
@@ -1413,10 +1405,10 @@ def build_notify_text(subject='', body='', notify_action=None, parameters=None, 
 
     # Make sure subject and body text are strings
     if not isinstance(subject, str):
-        logger.warn("Tautulli NotificationHandler :: Invalid subject text. Using fallback.")
+        logger.warn("Tautullby NotificationHandler :: Invalid subject text. Using fallback.")
         subject = default_subject
     if not isinstance(body, str):
-        logger.warn("Tautulli NotificationHandler :: Invalid body text. Using fallback.")
+        logger.warn("Tautullby NotificationHandler :: Invalid body text. Using fallback.")
         body = default_body
 
     media_type = parameters.get('media_type')
@@ -1437,10 +1429,10 @@ def build_notify_text(subject='', body='', notify_action=None, parameters=None, 
         try:
             script_args = [str_formatter(arg) for arg in helpers.split_args(subject)]
         except LookupError as e:
-            logger.warn("Tautulli NotificationHandler :: Unable to parse parameter %s in script argument. Using fallback." % e)
+            logger.warn("Tautullby NotificationHandler :: Unable to parse parameter %s in script argument. Using fallback." % e)
             script_args = []
         except Exception as e:
-            logger.warn("Tautulli NotificationHandler :: Unable to parse custom script arguments: %s. Using fallback." % e, exc_info=True)
+            logger.warn("Tautullby NotificationHandler :: Unable to parse custom script arguments: %s. Using fallback." % e, exc_info=True)
             script_args = []
 
     elif agent_id == 25 or as_json:
@@ -1449,51 +1441,51 @@ def build_notify_text(subject='', body='', notify_action=None, parameters=None, 
             try:
                 subject = json.loads(subject)
             except ValueError as e:
-                logger.warn("Tautulli NotificationHandler :: Unable to parse custom %s json header data: %s. Using fallback." % (agent, e))
+                logger.warn("Tautullby NotificationHandler :: Unable to parse custom %s json header data: %s. Using fallback." % (agent, e))
                 subject = ''
         if subject:
             try:
                 subject = json.dumps(helpers.traverse_map(subject, str_formatter))
             except LookupError as e:
-                logger.warn("Tautulli NotificationHandler :: Unable to parse parameter %s in %s header data. Using fallback." % (e, agent))
+                logger.warn("Tautullby NotificationHandler :: Unable to parse parameter %s in %s header data. Using fallback." % (e, agent))
                 subject = ''
             except Exception as e:
-                logger.warn("Tautulli NotificationHandler :: Unable to parse custom %s header data: %s. Using fallback." % (agent, e), exc_info=True)
+                logger.warn("Tautullby NotificationHandler :: Unable to parse custom %s header data: %s. Using fallback." % (agent, e), exc_info=True)
                 subject = ''
 
         if body:
             try:
                 body = json.loads(body)
             except ValueError as e:
-                logger.warn("Tautulli NotificationHandler :: Unable to parse custom webhook json body data: %s. Using fallback." % e)
+                logger.warn("Tautullby NotificationHandler :: Unable to parse custom webhook json body data: %s. Using fallback." % e)
                 body = ''
         if body:
             try:
                 body = json.dumps(helpers.traverse_map(body, str_formatter))
             except LookupError as e:
-                logger.warn("Tautulli NotificationHandler :: Unable to parse parameter %s in webhook body data. Using fallback." % e)
+                logger.warn("Tautullby NotificationHandler :: Unable to parse parameter %s in webhook body data. Using fallback." % e)
                 body = ''
             except Exception as e:
-                logger.warn("Tautulli NotificationHandler :: Unable to parse custom webhook body data: %s. Using fallback." % e, exc_info=True)
+                logger.warn("Tautullby NotificationHandler :: Unable to parse custom webhook body data: %s. Using fallback." % e, exc_info=True)
                 body = ''
 
     else:
         try:
             subject = str_formatter(subject)
         except LookupError as e:
-            logger.warn("Tautulli NotificationHandler :: Unable to parse parameter %s in notification subject. Using fallback." % e)
+            logger.warn("Tautullby NotificationHandler :: Unable to parse parameter %s in notification subject. Using fallback." % e)
             subject = str(default_subject).format(**parameters)
         except Exception as e:
-            logger.warn("Tautulli NotificationHandler :: Unable to parse custom notification subject: %s. Using fallback." % e, exc_info=True)
+            logger.warn("Tautullby NotificationHandler :: Unable to parse custom notification subject: %s. Using fallback." % e, exc_info=True)
             subject = str(default_subject).format(**parameters)
 
         try:
             body = str_formatter(body)
         except LookupError as e:
-            logger.warn("Tautulli NotificationHandler :: Unable to parse parameter %s in notification body. Using fallback." % e)
+            logger.warn("Tautullby NotificationHandler :: Unable to parse parameter %s in notification body. Using fallback." % e)
             body = str(default_body).format(**parameters)
         except Exception as e:
-            logger.warn("Tautulli NotificationHandler :: Unable to parse custom notification body: %s. Using fallback." % e, exc_info=True)
+            logger.warn("Tautullby NotificationHandler :: Unable to parse custom notification body: %s. Using fallback." % e, exc_info=True)
             body = str(default_body).format(**parameters)
 
     return subject, body, script_args
@@ -1739,7 +1731,7 @@ def lookup_tvmaze_by_id(rating_key=None, thetvdb_id=None, imdb_id=None, title=No
                 "WHERE rating_key = ?"
         tvmaze_info = db.select_single(query, args=[rating_key])
     except Exception as e:
-        logger.warn("Tautulli NotificationHandler :: Unable to execute database query for lookup_tvmaze_by_tvdb_id: %s." % e, exc_info=True)
+        logger.warn("Tautullby NotificationHandler :: Unable to execute database query for lookup_tvmaze_by_tvdb_id: %s." % e, exc_info=True)
         return {}
 
     if not tvmaze_info:
@@ -1749,11 +1741,11 @@ def lookup_tvmaze_by_id(rating_key=None, thetvdb_id=None, imdb_id=None, title=No
             return tvmaze_info
 
         if thetvdb_id:
-            logger.debug("Tautulli NotificationHandler :: Looking up TVmaze info for thetvdb_id '{}'.".format(thetvdb_id))
+            logger.debug("Tautullby NotificationHandler :: Looking up TVmaze info for thetvdb_id '{}'.".format(thetvdb_id))
         elif imdb_id:
-            logger.debug("Tautulli NotificationHandler :: Looking up TVmaze info for imdb_id '{}'.".format(imdb_id))
+            logger.debug("Tautullby NotificationHandler :: Looking up TVmaze info for imdb_id '{}'.".format(imdb_id))
         else:
-            logger.debug("Tautulli NotificationHandler :: Looking up TVmaze info for '{}'.".format(title))
+            logger.debug("Tautullby NotificationHandler :: Looking up TVmaze info for '{}'.".format(title))
 
         if thetvdb_id or imdb_id:
             params = {'thetvdb': thetvdb_id} if thetvdb_id else {'imdb': imdb_id}
@@ -1786,10 +1778,10 @@ def lookup_tvmaze_by_id(rating_key=None, thetvdb_id=None, imdb_id=None, title=No
 
         else:
             if err_msg:
-                logger.warn("Tautulli NotificationHandler :: TVmaze lookup failed: {}".format(err_msg))
+                logger.warn("Tautullby NotificationHandler :: TVmaze lookup failed: {}".format(err_msg))
 
             if req_msg:
-                logger.debug("Tautulli NotificationHandler :: Request response: {}".format(req_msg))
+                logger.debug("Tautullby NotificationHandler :: Request response: {}".format(req_msg))
 
     if not tvmaze_info:
         _set_lookup_failed('tvmaze', rating_key)
@@ -1805,7 +1797,7 @@ def lookup_themoviedb_by_id(rating_key=None, thetvdb_id=None, imdb_id=None, titl
                 "WHERE rating_key = ?"
         themoviedb_info = db.select_single(query, args=[rating_key])
     except Exception as e:
-        logger.warn("Tautulli NotificationHandler :: Unable to execute database query for lookup_themoviedb_by_imdb_id: %s." % e, exc_info=True)
+        logger.warn("Tautullby NotificationHandler :: Unable to execute database query for lookup_themoviedb_by_imdb_id: %s." % e, exc_info=True)
         return {}
 
     if not themoviedb_info:
@@ -1815,11 +1807,11 @@ def lookup_themoviedb_by_id(rating_key=None, thetvdb_id=None, imdb_id=None, titl
             return themoviedb_info
 
         if thetvdb_id:
-            logger.debug("Tautulli NotificationHandler :: Looking up The Movie Database info for thetvdb_id '{}'.".format(thetvdb_id))
+            logger.debug("Tautullby NotificationHandler :: Looking up The Movie Database info for thetvdb_id '{}'.".format(thetvdb_id))
         elif imdb_id:
-            logger.debug("Tautulli NotificationHandler :: Looking up The Movie Database info for imdb_id '{}'.".format(imdb_id))
+            logger.debug("Tautullby NotificationHandler :: Looking up The Movie Database info for imdb_id '{}'.".format(imdb_id))
         else:
-            logger.debug("Tautulli NotificationHandler :: Looking up The Movie Database info for '{} ({})'.".format(title, year))
+            logger.debug("Tautullby NotificationHandler :: Looking up The Movie Database info for '{} ({})'.".format(title, year))
 
         params = {'api_key': plexpy.CONFIG.THEMOVIEDB_APIKEY}
 
@@ -1867,10 +1859,10 @@ def lookup_themoviedb_by_id(rating_key=None, thetvdb_id=None, imdb_id=None, titl
 
         else:
             if err_msg:
-                logger.warn("Tautulli NotificationHandler :: The Movie Database lookup failed: {}".format(err_msg))
+                logger.warn("Tautullby NotificationHandler :: The Movie Database lookup failed: {}".format(err_msg))
 
             if req_msg:
-                logger.debug("Tautulli NotificationHandler :: Request response: {}".format(req_msg))
+                logger.debug("Tautullby NotificationHandler :: Request response: {}".format(req_msg))
 
     if not themoviedb_info:
         _set_lookup_failed('themoviedb', rating_key)
@@ -1889,18 +1881,18 @@ def get_themoviedb_info(rating_key=None, media_type=None, themoviedb_id=None):
                 "WHERE rating_key = ?"
         result = db.select_single(query, args=[rating_key])
     except Exception as e:
-        logger.warn("Tautulli NotificationHandler :: Unable to execute database query for get_themoviedb_info: %s." % e, exc_info=True)
+        logger.warn("Tautullby NotificationHandler :: Unable to execute database query for get_themoviedb_info: %s." % e, exc_info=True)
         return {}
 
     if result:
         try:
             return json.loads(result['themoviedb_json'])
         except:
-            logger.debug("Tautulli NotificationHandler :: Unable to parse cached The Movie Database info for rating_key %s." % rating_key, exc_info=True)
+            logger.debug("Tautullby NotificationHandler :: Unable to parse cached The Movie Database info for rating_key %s." % rating_key, exc_info=True)
 
     themoviedb_json = {}
 
-    logger.debug("Tautulli NotificationHandler :: Looking up The Movie Database info for themoviedb_id '{}'.".format(themoviedb_id))
+    logger.debug("Tautullby NotificationHandler :: Looking up The Movie Database info for themoviedb_id '{}'.".format(themoviedb_id))
 
     params = {'api_key': plexpy.CONFIG.THEMOVIEDB_APIKEY}
     response, err_msg, req_msg = request.request_response2('https://api.themoviedb.org/3/{}/{}'.format(media_type, themoviedb_id), params=params)
@@ -1923,10 +1915,10 @@ def get_themoviedb_info(rating_key=None, media_type=None, themoviedb_id=None):
 
     else:
         if err_msg:
-            logger.warn("Tautulli NotificationHandler :: The Movie Database lookup failed: {}".format(err_msg))
+            logger.warn("Tautullby NotificationHandler :: The Movie Database lookup failed: {}".format(err_msg))
 
         if req_msg:
-            logger.debug("Tautulli NotificationHandler :: Request response: {}".format(req_msg))
+            logger.debug("Tautullby NotificationHandler :: Request response: {}".format(req_msg))
 
     return themoviedb_json
 
@@ -1940,7 +1932,7 @@ def lookup_musicbrainz_info(musicbrainz_type=None, rating_key=None, artist=None,
                 "WHERE rating_key = ?"
         musicbrainz_info = db.select_single(query, args=[rating_key])
     except Exception as e:
-        logger.warn("Tautulli NotificationHandler :: Unable to execute database query for lookup_musicbrainz: %s." % e, exc_info=True)
+        logger.warn("Tautullby NotificationHandler :: Unable to execute database query for lookup_musicbrainz: %s." % e, exc_info=True)
         return {}
 
     if not musicbrainz_info and _lookup_recently_failed('musicbrainz', rating_key):
@@ -1950,18 +1942,18 @@ def lookup_musicbrainz_info(musicbrainz_type=None, rating_key=None, artist=None,
         musicbrainzngs.set_useragent(
             common.PRODUCT,
             common.RELEASE,
-            "https://tautulli.com",
+            "https://github.com/Flawkee/Tautullby",
         )
 
         if musicbrainz_type == 'artist':
-            logger.debug("Tautulli NotificationHandler :: Looking up MusicBrainz info for "
+            logger.debug("Tautullby NotificationHandler :: Looking up MusicBrainz info for "
                          "{} '{}'.".format(musicbrainz_type, artist))
             result = musicbrainzngs.search_artists(artist=artist, strict=True, limit=1)
             if result['artist-list']:
                 musicbrainz_info = result['artist-list'][0]
 
         elif musicbrainz_type == 'release':
-            logger.debug("Tautulli NotificationHandler :: Looking up MusicBrainz info for "
+            logger.debug("Tautullby NotificationHandler :: Looking up MusicBrainz info for "
                          "{} '{} - {}'.".format(musicbrainz_type, artist, release))
             result = musicbrainzngs.search_releases(artist=artist, release=release, tracks=tracks,
                                                     strict=True, limit=1)
@@ -1969,7 +1961,7 @@ def lookup_musicbrainz_info(musicbrainz_type=None, rating_key=None, artist=None,
                 musicbrainz_info = result['release-list'][0]
 
         elif musicbrainz_type == 'recording':
-            logger.debug("Tautulli NotificationHandler :: Looking up MusicBrainz info for "
+            logger.debug("Tautullby NotificationHandler :: Looking up MusicBrainz info for "
                          "{} '{} - {} - {}'.".format(musicbrainz_type, artist, release, recording))
             result = musicbrainzngs.search_recordings(artist=artist, release=release, recording=recording,
                                                       tracks=tracks, tnum=tnum,
@@ -1992,7 +1984,7 @@ def lookup_musicbrainz_info(musicbrainz_type=None, rating_key=None, artist=None,
             musicbrainz_info.pop('musicbrainz_json')
 
         else:
-            logger.warn("Tautulli NotificationHandler :: No match found on MusicBrainz.")
+            logger.warn("Tautullby NotificationHandler :: No match found on MusicBrainz.")
 
     if not musicbrainz_info:
         _set_lookup_failed('musicbrainz', rating_key)
@@ -2176,7 +2168,7 @@ class CustomFormatter(Formatter):
                         obj = str_eval(field_name, kwargs)
                         used_args.add(field_name)
                     except (SyntaxError, NameError, ValueError, TypeError) as e:
-                        logger.error("Tautulli NotificationHandler :: Failed to evaluate notification text %s: %s.",
+                        logger.error("Tautullby NotificationHandler :: Failed to evaluate notification text %s: %s.",
                                      field_name, e)
                         obj = field_name
                 else:

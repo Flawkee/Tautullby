@@ -1,18 +1,18 @@
 FROM ghcr.io/tautulli/tautulli-baseimage:python3
 
-LABEL maintainer="Tautulli"
+LABEL org.opencontainers.image.source="https://github.com/Flawkee/Tautullby"
 
 ARG BRANCH
 ARG COMMIT
 
-ENV TAUTULLI_DOCKER=True
+ENV TAUTULLBY_DOCKER=True
 ENV TZ=UTC
 
 WORKDIR /app
 COPY . /app
 RUN \
-  groupadd -g 1000 tautulli && \
-  useradd -u 1000 -g 1000 tautulli && \
+  groupadd -g 1000 tautullby && \
+  useradd -u 1000 -g 1000 tautullby && \
   echo ${BRANCH} > /app/branch.txt && \
   echo ${COMMIT} > /app/version.txt
 
@@ -21,7 +21,7 @@ RUN \
   touch /config/DOCKER
 VOLUME /config
 
-CMD [ "python", "Tautulli.py", "--datadir", "/config" ]
+CMD [ "python", "Tautullby.py", "--datadir", "/config" ]
 ENTRYPOINT [ "./start.sh" ]
 
 EXPOSE 8181

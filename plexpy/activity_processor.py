@@ -18,12 +18,16 @@ import json
 import sqlite3
 
 import plexpy
+from plexpy import common
 from plexpy import database
 from plexpy import helpers
 from plexpy import libraries
 from plexpy import logger
 from plexpy import pmsconnect
 from plexpy import users
+
+
+ACTIVE_SESSION_WHERE = "(state IS NOT 'paused' OR COALESCE(last_paused, 0) = 0 OR last_paused > ?)"
 
 
 class ActivityProcessor(object):
@@ -570,15 +574,22 @@ class ActivityProcessor(object):
 
         db.action(query=query, args=args)
 
-    def get_sessions(self, user_id=None, ip_address=None):
+    def get_sessions(self, user_id=None, ip_address=None, include_stale_paused=False):
         db = database.MonitorDatabase()
         query = "SELECT * FROM sessions"
+        where = []
         args = []
 
+        if not include_stale_paused:
+            where.append(ACTIVE_SESSION_WHERE)
+            args.append(helpers.timestamp() - common.STALE_PAUSE_SECONDS)
         if str(user_id).isdigit():
-            ip = " GROUP BY ip_address" if ip_address else ""
-            query += " WHERE user_id = ?" + ip
+            where.append("user_id = ?")
             args.append(user_id)
+        if where:
+            query += " WHERE " + " AND ".join(where)
+        if str(user_id).isdigit() and ip_address:
+            query += " GROUP BY ip_address"
 
         sessions = db.select(query, args)
         return sessions
@@ -642,7 +653,7 @@ class ActivityProcessor(object):
             # of a read-modify-write
             db.action("UPDATE sessions SET "
                       "paused_counter = CASE WHEN last_paused IS NOT NULL "
-                      "THEN COALESCE(paused_counter, 0) + (? - last_paused) "
+                      "THEN COALESCE(paused_counter, 0) + MAX(0, ? - MAX(COALESCE(started, 0), last_paused)) "
                       "ELSE paused_counter END, "
                       "last_paused = ? "
                       "WHERE session_key = ?",

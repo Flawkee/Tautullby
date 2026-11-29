@@ -14,7 +14,7 @@ username            Returns the user's username.
 friendly_name       Returns the friendly name of the user.
 email               Returns the user's email address.
 user_thumb          Returns the thumbnail for the user.
-is_home_user        Returns bool value for whether the user is part of a Plex Home.
+is_home_user        Returns bool value for whether the user has a linked Emby Connect account.
 is_allow_sync       Returns bool value for whether the user has sync rights.
 is_restricted       Returns bool value for whether the user account is restricted.
 keep_history        Returns bool value for whether to keep history for the user.
@@ -62,7 +62,7 @@ DOCUMENTATION :: END
                                     <i class="fa fa-2x fa-archive"></i>
                                 </span>
                                 % elif not data['is_active']:
-                                <span class="inactive-user-tooltip" data-toggle="tooltip" title="User not on Plex server">
+                                <span class="inactive-user-tooltip" data-toggle="tooltip" title="User not on Emby server">
                                     <i class="fa fa-2x fa-exclamation-triangle"></i>
                                 </span>
                                 % endif
@@ -92,7 +92,7 @@ DOCUMENTATION :: END
                                     <li><a id="nav-tabs-export" href="#tabs-export" role="tab" data-toggle="tab">Export</a></li>
                                     % endif
                                     <li><a id="nav-tabs-ipaddresses" href="#tabs-ipaddresses" role="tab" data-toggle="tab">IP Addresses</a></li>
-                                    <li><a id="nav-tabs-tautullilogins" href="#tabs-tautullilogins" role="tab" data-toggle="tab">Tautulli Logins</a></li>
+                                    <li><a id="nav-tabs-tautullilogins" href="#tabs-tautullilogins" role="tab" data-toggle="tab">Tautullby Logins</a></li>
                                 </ul>
                             </div>
                         </div>
@@ -375,7 +375,7 @@ DOCUMENTATION :: END
                                     <div class='table-card-header'>
                                         <div class="header-bar">
                                             <span>
-                                                <i class="fa fa-sign-in"></i> Tautulli Login for <strong>
+                                                <i class="fa fa-sign-in"></i> Tautullby Login for <strong>
                                                     <span class="set-username">${data['friendly_name']}</span>
                                                 </strong>
                                             </span>

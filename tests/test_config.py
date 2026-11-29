@@ -17,7 +17,7 @@ from plexpy import logger
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("name, expected, expected_type", [
-    ("PMS_PORT", 32400, int),
+    ("PMS_PORT", 8096, int),
     ("CACHE_SIZEMB", 32, int),
     ("DATE_FORMAT", "YYYY-MM-DD", str),
     ("PMS_IP", "127.0.0.1", str),
@@ -88,7 +88,7 @@ def test_unparseable_int_falls_back_to_default(tmp_path):
     ini_path.write_text("[PMS]\npms_port = 12345, 6\n")
 
     config = plexpy.config.Config(str(ini_path))
-    assert config.PMS_PORT == 32400
+    assert config.PMS_PORT == 8096
     assert type(config.PMS_PORT) is int
 
 
@@ -106,8 +106,8 @@ def test_upgrade_migrates_fresh_config_to_latest_version(tmp_path):
     config = plexpy.config.Config(str(ini_path))
 
     assert config.CONFIG_VERSION == 23
-    assert config.GIT_USER == "Tautulli"
-    assert config.GIT_REPO == "Tautulli"
+    assert config.GIT_USER == "Flawkee"
+    assert config.GIT_REPO == "Tautullby"
     assert config.HTTP_ROOT == ""
     assert config.HTTP_HASH_PASSWORD == 1
     assert config.ANON_REDIRECT == ""
@@ -204,7 +204,7 @@ def test_upgrade_migrates_more_old_style_values(tmp_path, monkeypatch):
 def test_upgrade_renames_git_user_from_drzoidberg33(tmp_path, monkeypatch):
     # config_version 6 renames the old GitHub user 'drzoidberg33' to
     # 'JonnyWong16', but config_version 10 unconditionally resets GIT_USER
-    # to 'Tautulli' later in the same upgrade walk. The rename is only
+    # to the fork repository owner later in the same upgrade walk. The rename is only
     # observable as a value GIT_USER passes through, not in the end state,
     # so record every value it's set to instead of only checking the end.
     seen_git_users = []
@@ -225,7 +225,7 @@ def test_upgrade_renames_git_user_from_drzoidberg33(tmp_path, monkeypatch):
     config = plexpy.config.Config(str(ini_path))
 
     assert "JonnyWong16" in seen_git_users
-    assert config.GIT_USER == "Tautulli"
+    assert config.GIT_USER == "Flawkee"
 
 
 # ---------------------------------------------------------------------------

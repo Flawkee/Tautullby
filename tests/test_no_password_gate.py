@@ -100,8 +100,8 @@ def refusal(conf, warnings, peer, **headers):
 def test_the_body_points_a_client_to_the_settings(conf):
     status, body = get(conf, "/", "8.8.8.8")
 
-    assert body == (b"Tautulli refused this connection because no password is set and you are not on the "
-                    b"local network.\n\nConnect to Tautulli from the local network to set a password in the Settings.\n")
+    assert body == (b"Tautullby refused this connection because no password is set and you are not on the "
+                    b"local network.\n\nConnect to Tautullby from the local network to set a password in the Settings.\n")
 
 
 def test_a_remote_peer_is_logged_without_the_proxy_setting(conf, warnings):
@@ -145,7 +145,7 @@ def test_a_proxy_without_x_forwarded_for_is_logged(conf, app_config, warnings):
 def test_an_unreadable_address_is_logged(conf, warnings):
     line = refusal(conf, warnings, "not an address")
 
-    assert "Tautulli could not read the client address." in line
+    assert "Tautullby could not read the client address." in line
 
 
 @pytest.mark.parametrize("peer", [

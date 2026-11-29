@@ -178,6 +178,7 @@ def check_update(scheduler=False, notify=False, use_cache=False):
     if not plexpy.CURRENT_VERSION:
         plexpy.UPDATE_AVAILABLE = None
     elif plexpy.COMMITS_BEHIND > 0 and \
+            plexpy.LATEST_RELEASE and \
             (plexpy.common.BRANCH in ('master', 'beta') or plexpy.SNAP or plexpy.FLATPAK or plexpy.FROZEN) and \
             plexpy.common.RELEASE != plexpy.LATEST_RELEASE:
         plexpy.UPDATE_AVAILABLE = 'release'
@@ -222,11 +223,11 @@ def check_github(scheduler=False, notify=False, use_cache=False):
 
     # See how many commits behind we are
     if not plexpy.CURRENT_VERSION:
-        logger.info('You are running an unknown version of Tautulli. Run the updater to identify your version')
+        logger.info('You are running an unknown version of Tautullby. Run the updater to identify your version')
         return plexpy.LATEST_VERSION
 
     if plexpy.LATEST_VERSION == plexpy.CURRENT_VERSION:
-        logger.info('Tautulli is up to date')
+        logger.info('Tautullby is up to date')
         return plexpy.LATEST_VERSION
 
     commits = github_cache('commits', use_cache=use_cache)
@@ -275,7 +276,7 @@ def check_github(scheduler=False, notify=False, use_cache=False):
                                             validator=lambda x: type(x) == list)
             github_cache('releases', github_data=releases)
 
-        if releases is None:
+        if not releases:
             logger.warn('Could not get releases from GitHub.')
             return plexpy.LATEST_VERSION
 
@@ -291,7 +292,7 @@ def check_github(scheduler=False, notify=False, use_cache=False):
         plexpy.LATEST_RELEASE = release['tag_name']
 
         if plexpy.CONFIG.GIT_BRANCH in ('master', 'beta') and release['target_commitish'] == plexpy.CURRENT_VERSION:
-            logger.info('Tautulli is up to date')
+            logger.info('Tautullby is up to date')
             return plexpy.CURRENT_VERSION
 
         if notify:
@@ -306,14 +307,14 @@ def check_github(scheduler=False, notify=False, use_cache=False):
             plexpy.shutdown(restart=True, update=True)
 
     elif plexpy.COMMITS_BEHIND == 0:
-        logger.info('Tautulli is up to date')
+        logger.info('Tautullby is up to date')
 
     return plexpy.LATEST_VERSION
 
 
 def update():
     if plexpy.INSTALL_TYPE in ('docker', 'snap', 'flatpak', 'windows', 'macos'):
-        logger.info('Tautulli cannot update itself for install type %s', plexpy.INSTALL_TYPE)
+        logger.info('Tautullby cannot update itself for install type %s', plexpy.INSTALL_TYPE)
         return
 
     elif plexpy.INSTALL_TYPE == 'git':
@@ -437,18 +438,18 @@ def reset_git_install():
         _, _ = runGit('clean -fd')
 
         if not output:
-            logger.error('Unable to reset Tautulli installation.')
+            logger.error('Unable to reset Tautullby installation.')
             return False
 
         for line in output.split('\n'):
             if 'Already up-to-date.' in line or 'Already up to date.' in line:
-                logger.info('Tautulli installation reset successfully.')
+                logger.info('Tautullby installation reset successfully.')
                 return True
             elif line.endswith(('Aborting', 'Aborting.')):
-                logger.error('Unable to reset Tautulli installation: ' + line)
+                logger.error('Unable to reset Tautullby installation: ' + line)
                 return False
 
-        logger.info('Tautulli installation reset.')
+        logger.info('Tautullby installation reset.')
 
 
 def checkout_git_branch():
@@ -579,7 +580,7 @@ def read_changelog(latest_only=False, since_prev_release=False):
         return ''.join(output)
 
     except IOError as e:
-        logger.error('Tautulli Version Checker :: Unable to open changelog file. %s' % e)
+        logger.error('Tautullby Version Checker :: Unable to open changelog file. %s' % e)
         return '<h4>Unable to open changelog file</h4>'
 
 

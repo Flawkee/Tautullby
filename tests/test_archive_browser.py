@@ -1,6 +1,6 @@
 """Archive controls in a real browser.
 
-The tests start Tautulli in a subprocess with an empty data directory and
+The tests start Tautullby in a subprocess with an empty data directory and
 drive it with Playwright. They skip when Playwright is not installed. To
 run them, install it with `pip install playwright` and
 `playwright install chromium`. CI sets BROWSER_CHANNEL=chrome to use the
@@ -38,10 +38,10 @@ check_github_on_startup = 0
 home_library_cards = 1,
 update_show_changelog = 0
 [PMS]
-# Nothing listens on port 1, so a Plex server on this machine stays out of the test
+# Nothing listens on port 1, so a Emby server on this machine stays out of the test
 pms_port = 1
 [Advanced]
-# The tests run without a password, so Tautulli must not generate one
+# The tests run without a password, so Tautullby must not generate one
 allow_public_no_password = 1
 system_analytics = 0
 """
@@ -58,12 +58,12 @@ def server(tmp_path_factory):
         port = s.getsockname()[1]
 
     with open(log, "w") as out:
-        process = subprocess.Popen([sys.executable, "Tautulli.py", "--datadir", str(data_dir),
+        process = subprocess.Popen([sys.executable, "Tautullby.py", "--datadir", str(data_dir),
                                     "--config", str(config), "--nolaunch", "--port", str(port)],
                                    cwd=REPO, stdout=out, stderr=subprocess.STDOUT)
     try:
         deadline = time.time() + 60
-        while "Tautulli is ready!" not in log.read_text():
+        while "Tautullby is ready!" not in log.read_text():
             assert process.poll() is None and time.time() < deadline, log.read_text()
             time.sleep(0.2)
         yield {"url": "http://127.0.0.1:%d" % port, "db": str(data_dir / "tautulli.db")}
@@ -96,7 +96,7 @@ def db(server):
     db.action("DELETE FROM library_sections")
     seed_history(db)
     # The info page reads an item's metadata from history when there is no
-    # Plex server. It needs the library and a summary. Recently Played needs
+    # Emby server. It needs the library and a summary. Recently Played needs
     # a parent title.
     db.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type) "
               "VALUES ('', 1, 'Movies', 'movie')")
@@ -311,7 +311,7 @@ def test_libraries_table_follows_show_archived(server, db, page):
 
 
 def test_media_info_table_follows_show_archived(server, db, page):
-    # With no Plex server, the media info tab reads the library items from its
+    # With no Emby server, the media info tab reads the library items from its
     # cache file. alice and bob both played rating_key 202.
     cache = os.path.join(os.path.dirname(server["db"]), "cache", "media_info_1.json")
     row = {"section_id": 1, "section_type": "movie", "added_at": "0", "media_type": "movie",

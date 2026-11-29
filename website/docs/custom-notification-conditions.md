@@ -5,7 +5,7 @@ sidebar_position: 8
 
 ## Overview
 
-Tautulli allows you to define conditions that determine whether or not your Notifications will actually be sent.
+Tautullby allows you to define conditions that determine whether or not your Notifications will actually be sent.
 
 The conditions are used to _**allow**_ notifications through. For example:
   * Allow notifications through if the `Username` `is` `alice`.
@@ -24,7 +24,7 @@ The simplest use case is a single condition, allowing you to do things like not 
 
 ### Custom Condition Logic
 
-By default Tautulli uses `AND` to combine multiple conditions together, meaning that all conditions must evaluate to true in order for the notification to send. If you need more complex logic than that you can customize this in the _Condition Logic_ setting.
+By default Tautullby uses `AND` to combine multiple conditions together, meaning that all conditions must evaluate to true in order for the notification to send. If you need more complex logic than that you can customize this in the _Condition Logic_ setting.
 
 ### Warning on `is not`
 
@@ -46,12 +46,12 @@ For example let's say you have this setup:
     Condition Logic = {True} or {False} = True = Notification is sent
     ```
 
-If you want to use `is not` for multiple values simply put both values in the same value list within Tautulli:
+If you want to use `is not` for multiple values simply put both values in the same value list within Tautullby:
 ![image](https://user-images.githubusercontent.com/427137/41247785-fa722e4a-6d63-11e8-9eae-cc0d07e6b2ad.png)
 
 ## Conditions and Triggers
 
-Conditions apply to the entire notification agent, this means that if you want to have some Triggers have one condition (Recently Added limited by library) and other Triggers limited by a different condition (Watched wasn't a specific user) you need to add different Notification Agents for the different triggers. Tautulli makes this simple to setup by providing a <kbd>Duplicate</kbd> button on each Notification Agent's dialog.
+Conditions apply to the entire notification agent, this means that if you want to have some Triggers have one condition (Recently Added limited by library) and other Triggers limited by a different condition (Watched wasn't a specific user) you need to add different Notification Agents for the different triggers. Tautullby makes this simple to setup by providing a <kbd>Duplicate</kbd> button on each Notification Agent's dialog.
 
 ### ⚠️ Available properties
 

@@ -1,0 +1,181 @@
+from datetime import timezone
+from pathlib import Path
+
+import arrow
+import pytest
+
+import plexpy
+from plexpy import newsletter_delivery as delivery
+from plexpy import newsletter_handler as handler
+from plexpy import newsletter_reporting as reporting
+from plexpy import newsletters, webserve
+from plexpy.emby_users import emby_user_id
+
+
+ANCHOR = arrow.get('2026-11-30T10:00:00+02:00')
+NATIVE = 'e9874f4d-75bc-4501-b959-1a4ee0d874ac'
+VIEWER = emby_user_id(NATIVE)
+
+
+@pytest.fixture
+def setup(app_config, app_db, tmp_path, monkeypatch):
+    monkeypatch.setattr(plexpy, 'PROG_DIR', str(Path(__file__).resolve().parents[1]))
+    monkeypatch.setattr(plexpy, 'HTTP_ROOT', '/')
+    monkeypatch.setattr(plexpy, 'SYS_TIMEZONE', timezone.utc)
+    app_config.HTTP_BASE_URL = 'https://reports.example.test'
+    app_config.HTTP_HOST = '127.0.0.1'
+    app_config.NEWSLETTER_DIR = str(tmp_path)
+    app_config.PMS_IDENTIFIER = 'demo-server'
+    for user_id, name, email in [(VIEWER, 'Avery', 'avery@example.test'),
+                                 (2, 'Private name A', 'two@example.test'),
+                                 (3, 'Private name B', 'three@example.test')]:
+        app_db.action("INSERT INTO users (user_id, username, email, is_active, shared_libraries) "
+                      "VALUES (?, ?, ?, 1, '14')", [user_id, name, email])
+    return app_db
+
+
+def add_play(db, id, user, key, media_type, start, length, paused=0, series=0, completed=100, reference=None):
+    db.action("INSERT INTO session_history (id, reference_id, user_id, rating_key, media_type, "
+              "started, stopped, paused_counter, grandparent_rating_key, view_offset, section_id) "
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 14)",
+              [id, reference or id, user, key, media_type, start, start + length, paused, series, completed * 1000])
+    db.action("INSERT INTO session_history_metadata "
+              "(id, title, grandparent_title, duration, rating_key) VALUES (?, ?, ?, 100000, ?)",
+              [id, f'Title {key}', f'Series {series}', key])
+
+
+@pytest.mark.parametrize('frequency,start,end,cron', [
+    ('weekly', '2026-11-23', '2026-11-30', '0 9 * * 1'),
+    ('monthly', '2026-10-01', '2026-11-01', '0 9 1 * *'),
+    ('yearly', '2025-01-01', '2026-01-01', '0 9 1 1 *'),
+])
+def test_completed_calendar_windows_and_first_day_cron(frequency, start, end, cron):
+    config = {'frequency': frequency, 'send_time': '09:00', 'send_timezone': 'Asia/Jerusalem', 'week_start': 0}
+    left, right = reporting.calendar_window(config, ANCHOR)
+    assert (left.format('YYYY-MM-DD'), right.format('YYYY-MM-DD')) == (start, end)
+    assert reporting.calendar_cron(config) == cron
+
+
+def test_most_watched_and_recap_show_series_episodes_and_time(setup):
+    agent = newsletters.MostWatched(as_of=ANCHOR)
+    start = agent.start_time + 500
+    add_play(setup, 1, VIEWER, 91, 'movie', start, 3600, paused=600)
+    add_play(setup, 2, VIEWER, 11, 'episode', start, 1500, series=9)
+    add_play(setup, 3, VIEWER, 11, 'episode', start + 3000, 300, series=9, reference=2)
+    add_play(setup, 4, 2, 91, 'movie', start, 1800)
+    add_play(setup, 5, 3, 12, 'episode', start, 1800, series=9)
+    html = agent.generate_newsletter(preview=True)
+    assert not agent.template_error
+    stats = agent.data['stats']
+    assert (stats['movies'], stats['movie_minutes'], stats['series'], stats['episodes'],
+            stats['episode_minutes']) == (1, 80, 1, 2, 60)
+    assert stats['top_series'][0]['plays'] == 2
+    assert stats['top_movies'][0]['viewers'] == 2
+    assert html.index('Series watched') < html.index('Episodes watched') < html.index('Episode watch time')
+    assert '>1 hour 20 min</td>' in html and '>1 hour</td>' in html
+
+    viewer = delivery.user_recipients()['avery@example.test']
+    recap = newsletters.ViewingRecap(as_of=ANCHOR, recipient=viewer)
+    recap.source = agent.source
+    recap.coverage_start = agent.coverage_start
+    recap.client, recap.native_users = None, {}
+    html = recap.generate_newsletter(preview=True)
+    assert not recap.template_error
+    assert recap.data['stats']['movie_minutes'] == 50
+    assert recap.data['stats']['episode_minutes'] == 30
+    assert recap.data['comparison']['viewers'] == 2
+    assert recap.data['comparison']['movie_minutes'] == 15
+    assert recap.data['comparison']['series'] == 0.5
+    assert 'Popular on the server' in html and 'Active-viewer average' in html
+    assert 'Private name A' not in html and 'Private name B' not in html
+
+
+def test_catch_up_uses_emby_watched_status_and_sends_each_episode_once(setup, monkeypatch):
+    monkeypatch.setattr(plexpy.CONFIG, 'NEWSLETTER_SELF_HOSTED', True)
+    newsletter_id = newsletters.add_newsletter_config(newsletters.AGENT_IDS['catch_up'])
+    other_id = newsletters.add_newsletter_config(newsletters.AGENT_IDS['catch_up'])
+    add_play(setup, 10, VIEWER, 19, 'episode', 1000, 600, series=9)
+    add_play(setup, 11, VIEWER, 22, 'episode', 1000, 600, series=9)
+    agent = newsletters.CatchUp(as_of=ANCHOR, newsletter_id=newsletter_id,
+                                email_config={'smtp_server': 'mail.example.test'})
+    candidates = [
+        {'Id': str(key), 'SeriesId': '9', 'SeriesName': 'Bright Harbor', 'SeriesPrimaryImageTag': 'series-tag',
+         'Name': f'Episode {key}', 'IndexNumber': key, 'ParentIndexNumber': 2}
+        for key in (20, 21, 22)
+    ]
+
+    class Client:
+        def _get(self, path, **params):
+            assert path == f'/Users/{NATIVE}/Items'
+            assert params['EnableUserData'] == 'true'
+            return {'Items': [{'Id': key, 'UserData': {'Played': key == '21'}}
+                              for key in params['Ids'].split(',')]}
+
+    def source():
+        agent.client, agent.native_users, agent.source = Client(), {VIEWER: NATIVE}, candidates
+
+    monkeypatch.setattr(agent, 'prepare_source', source)
+    sent = []
+
+    def send(emailer, subject, body, **kwargs):
+        sent.append((emailer.config['to'], body))
+        assert not emailer.config['cc'] and not emailer.config['bcc']
+        return True
+
+    monkeypatch.setattr(delivery.notifiers.EMAIL, 'notify', send)
+    cfg = newsletters.get_newsletter_config(newsletter_id, load_config_options=False)
+    assert handler.send_calendar_newsletter(agent, cfg, 'on_cron')
+    assert len(sent) == 1
+    assert sent[0][0] == ['avery@example.test']
+    assert 'Episode 20' in sent[0][1] and 'Episode 21' not in sent[0][1] and 'Episode 22' not in sent[0][1]
+    poster_info = setup.select_single('SELECT img_hash, img, rating_key FROM image_hash_lookup')
+    assert poster_info['img'] == '/Items/9/Images/Primary?tag=series-tag'
+    assert str(poster_info['rating_key']) == '9'
+    assert f'src="https://reports.example.test/image/{poster_info["img_hash"]}"' in sent[0][1]
+    assert 'Manage newsletter preferences' in sent[0][1]
+    assert not handler.send_calendar_newsletter(agent, cfg, 'on_cron')
+    agent.newsletter_id = other_id
+    assert not handler.send_calendar_newsletter(
+        agent, newsletters.get_newsletter_config(other_id, load_config_options=False), 'on_cron')
+
+
+def test_preferences_are_scoped_to_address_and_allow_resubscribe(setup, monkeypatch):
+    first = newsletters.add_newsletter_config(newsletters.AGENT_IDS['most_watched'])
+    second = newsletters.add_newsletter_config(newsletters.AGENT_IDS['viewing_recap'])
+    setup.action("UPDATE newsletters SET active = 1, email_config = ? WHERE id = ?",
+                 ['{"to":["outside@example.test"]}', first])
+    setup.action('UPDATE newsletters SET active = 1 WHERE id = ?', [second])
+    outside = delivery.subscriber_for('outside@example.test')
+    viewer = delivery.subscriber_for('avery@example.test')
+    assert delivery.subscriber_from_token(outside['token'])['email'] == 'outside@example.test'
+    assert {row['id'] for row in delivery.preference_options(outside)} == {first}
+    assert {row['id'] for row in delivery.preference_options(viewer)} == {second}
+    delivery.save_preferences(outside, delivery.preference_options(outside), 'save', {str(second)})
+    assert not delivery.subscribed(outside, first)
+    assert delivery.subscribed(viewer, second)
+    delivery.save_preferences(outside, [], 'subscribe_all', set())
+    assert delivery.subscribed(outside, first)
+    delivery.save_preferences(viewer, [], 'unsubscribe_all', set())
+    assert not delivery.subscribed(viewer, second)
+
+    monkeypatch.setattr(webserve, 'get_session_csrf_token', lambda: 'csrf-key')
+    monkeypatch.setattr(webserve, 'serve_template', lambda **kwargs: kwargs)
+    monkeypatch.setattr(webserve.cherrypy.request, 'method', 'GET')
+    route = webserve.WebInterface()
+    assert not route.newsletter_preferences(token=viewer['token'], operation='subscribe_all')['options'][0]['subscribed']
+    monkeypatch.setattr(webserve.cherrypy.request, 'method', 'POST')
+    with pytest.raises(webserve.cherrypy.HTTPError) as error:
+        route.newsletter_preferences(token=viewer['token'], operation='subscribe_all')
+    assert error.value.code == 403
+    result = route.newsletter_preferences(token=viewer['token'], operation='subscribe_all', csrf_token='csrf-key')
+    assert result['saved'] and result['options'][0]['subscribed']
+
+
+def test_failed_delivery_can_retry_and_successful_period_is_claimed_once(setup):
+    assert delivery.claim(42, 'viewer@example.test', 100, '<first>')
+    assert not delivery.claim(42, 'viewer@example.test', 100, '<duplicate>')
+    delivery.finish(42, 'viewer@example.test', 100, False)
+    assert delivery.claim(42, 'viewer@example.test', 100, '<retry>')
+    delivery.finish(42, 'viewer@example.test', 100, True)
+    assert not delivery.claim(42, 'viewer@example.test', 100, '<duplicate>')
+    assert delivery.previous_message_id(42, 'viewer@example.test') == '<retry>'

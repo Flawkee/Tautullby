@@ -34,7 +34,7 @@ jobs:
           fi
           echo "commit=${GITHUB_SHA}" >> $GITHUB_OUTPUT
           echo "docker_platforms=linux/amd64,linux/arm64,linux/arm/v7" >> $GITHUB_OUTPUT
-          echo "docker_image=${{ secrets.DOCKER_REPO }}/tautulli" >> $GITHUB_OUTPUT
+          echo "docker_image=${{ secrets.DOCKER_REPO }}/tautullby" >> $GITHUB_OUTPUT
 
       - name: Set Up QEMU
         uses: docker/setup-qemu-action@v4

@@ -1,7 +1,7 @@
 % if newsletter:
 <%!
     import json
-    from plexpy import notifiers
+    from plexpy import notifiers, newsletters, newsletter_delivery
     from plexpy.helpers import anon_url, checked, json_dumps_for_html
 
     all_notifiers = sorted(notifiers.get_notifiers(), key=lambda k: (k['agent_label'].lower(), k['friendly_name'], k['id']))
@@ -10,6 +10,10 @@
     other_notifiers = [{'id': 0, 'agent_label': 'Select a Notification Agent', 'friendly_name': ''}] + all_notifiers
 %>
 
+<%
+    calendar = newsletter['agent_id'] in newsletters.CALENDAR_AGENT_IDS
+    personal = newsletter['agent_id'] in newsletters.PERSONAL_AGENT_IDS
+%>
 <div class="modal-dialog" role="document">
     <div class="modal-content">
         <div class="modal-header">
@@ -37,6 +41,7 @@
                                         </label>
                                         <input type="hidden" id="active_value" name="active" value="${newsletter['active']}">
                                     </div>
+                                    <div style="${'display:none' if calendar else ''}">
                                     <div class="form-group">
                                         <label for="custom_cron">Schedule</label>
                                         <div class="row">
@@ -75,6 +80,7 @@
                                             </div>
                                         </div>
                                         <p class="help-block">Set the time frame to include in the newsletter.</p>
+                                    </div>
                                     </div>
                                 </div>
                                 <div class="col-md-12 modal-config-section">
@@ -177,7 +183,7 @@
                                     % endfor
                                 </div>
                                 <div class="col-md-12 modal-config-section">
-                                    <div class="form-group">
+                                    <div class="form-group" style="${'display:none' if calendar else ''}">
                                         <label for="id_name">Unique ID Name</label>
                                         <div class="row">
                                             <div class="col-md-12">
@@ -204,7 +210,7 @@
                         </div>
                         <div role="tabpanel" class="tab-pane" id="tabs-newsletter_saving_sending">
                             <div class="row">
-                                <div class="col-md-12">
+                                <div class="col-md-12" style="${'display:none' if calendar else ''}">
                                     <label>Saving</label>
                                     <div class="checkbox">
                                         <label>
@@ -225,7 +231,10 @@
                                 </div>
                                 <div class="col-md-12 modal-config-section" id="newsletter_agent_options">
                                     <label>Sending</label>
-                                    <div class="checkbox">
+                                    % if personal:
+                                    <p class="help-block">Each eligible viewer receives a separate message at their registered Emby email address.</p>
+                                    % endif
+                                    <div class="checkbox" style="${'display:none' if calendar else ''}">
                                         <label>
                                             <input type="checkbox" id="newsletter_config_formatted_checkbox" data-id="newsletter_config_formatted" class="checkboxes" value="1" autocomplete="off" ${checked(newsletter['config']['formatted'])}> Send Newsletter as an HTML Formatted Email
                                         </label>
@@ -453,6 +462,17 @@
                             <p class="help-block">
                                 Preview the ${newsletter['agent_label']} newsletter.
                             </p>
+                            % if personal:
+                            <div class="form-group">
+                                <label for="newsletter_preview_user">Preview As</label>
+                                <select id="newsletter_preview_user" class="form-control">
+                                    <option value="">Choose an Emby viewer</option>
+                                    % for viewer in sorted(newsletter_delivery.user_recipients().values(), key=lambda user: user['friendly_name'].casefold()):
+                                    <option value="${viewer['user_id']}">${viewer['friendly_name']}</option>
+                                    % endfor
+                                </select>
+                            </div>
+                            % endif
                             <div class="form-group">
                                 <div class="row">
                                     <div class="col-md-12">
@@ -465,7 +485,11 @@
                                 Test if the ${newsletter['agent_label']} newsletter is working. Check the <a href="logs">logs</a> for troubleshooting.
                             </p>
                             <p class="help-block">
-                                Warning: This will send an actual newsletter to your notification agent!
+                                % if calendar:
+                                This sends one email to the Test Recipient or the first configured email address.
+                                % else:
+                                This sends a newsletter to your configured notification agent.
+                                % endif
                             </p>
                             <div class="form-group">
                                 <div class="row">
@@ -817,7 +841,10 @@
 
     function previewNewsletter() {
         showMsg('<i class="fa fa-check"></i>&nbsp; Check pop-up blocker if no response.', false, true, 2000);
-        window.open('newsletter_preview?newsletter_id=' + $('#newsletter_id').val());
+        window.open('newsletter_preview?' + $.param({
+            newsletter_id: $('#newsletter_id').val(),
+            user_id: $('#newsletter_preview_user').val() || ''
+        }));
     }
 
     function sendTestNewsletter() {

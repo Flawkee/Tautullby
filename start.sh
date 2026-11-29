@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 
-if [[ "$TAUTULLI_DOCKER" == "True" ]]; then
+if [[ "${TAUTULLBY_DOCKER:-$TAUTULLI_DOCKER}" == "True" ]]; then
     PUID=${PUID:-1000}
     PGID=${PGID:-1000}
 
-    groupmod -o -g "$PGID" tautulli
-    usermod -o -u "$PUID" tautulli
+    groupmod -o -g "$PGID" tautullby
+    usermod -o -u "$PUID" tautullby
 
-    find /config \! \( -uid $(id -u tautulli) -gid $(id -g tautulli) \) -print0 | xargs -0r chown tautulli:tautulli
+    find /config \! \( -uid $(id -u tautullby) -gid $(id -g tautullby) \) -print0 | xargs -0r chown tautullby:tautullby
 
-    echo "Running Tautulli using user tautulli (uid=$(id -u tautulli)) and group tautulli (gid=$(id -g tautulli))"
-    exec gosu tautulli "$@"
+    echo "Running Tautullby using user tautullby (uid=$(id -u tautullby)) and group tautullby (gid=$(id -g tautullby))"
+    exec gosu tautullby "$@"
 else
     python_versions=("python3.11" "python3" "python")
     for cmd in "${python_versions[@]}"; do
         if command -v "$cmd" >/dev/null; then
-            echo "Starting Tautulli with $cmd."
+            echo "Starting Tautullby with $cmd."
             if [[ "$(uname -s)" == "Darwin" ]]; then
-                $cmd Tautulli.py &> /dev/null &
+                $cmd Tautullby.py &> /dev/null &
             else
-                $cmd Tautulli.py --quiet --daemon
+                $cmd Tautullby.py --quiet --daemon
             fi
             exit
         fi
     done
-    echo "Unable to start Tautulli. No Python interpreter was found in the following options:" "${python_versions[@]}"
+    echo "Unable to start Tautullby. No Python interpreter was found in the following options:" "${python_versions[@]}"
 fi

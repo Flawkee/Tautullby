@@ -12,10 +12,10 @@ To report a security issue, please use the GitHub Security Advisory ["Report a V
 
 We score a report on what it demonstrates, not on what might be possible.
 
-* **Show it on real software.** If the issue depends on Plex Media Server or another upstream service behaving a certain way, show it happening on the real service. A mock server proves the Tautulli code path, not the full attack. Reports that rely on unverified upstream behavior are scored low until that behavior is shown.
+* **Show it on real software.** If the issue depends on Emby Server or another upstream service behaving a certain way, show it happening on the real service. A mock server proves the Tautullby code path, not the full attack. Reports that rely on unverified upstream behavior are scored low until that behavior is shown.
 * **Code reading is not proof.** A finding based only on reading the source, by a person or an AI tool, counts as unverified until it is reproduced.
-* **Use the attacker's real access.** Say who the attacker is (unauthenticated, Plex friend, guest, or admin). Show the attack using only that access.
-* **Admins are trusted.** A Tautulli admin can already run scripts, change settings, and read the Plex token. A report that needs admin access, or root or file access on the host, is out of scope unless a non-admin can reach it. CSRF and guest access are both ways a non-admin can reach it. Running Tautulli without a password is tracked as its own issue. If a report only works because no password is set, we treat it as a duplicate of that one. We may still patch the code behind an out-of-scope report. The patch does not bring the report into scope or raise its score.
+* **Use the attacker's real access.** Say who the attacker is (unauthenticated, Emby user, guest, or admin). Show the attack using only that access.
+* **Admins are trusted.** A Tautullby admin can already run scripts, change settings, and read the Emby API key. A report that needs admin access, or root or file access on the host, is out of scope unless a non-admin can reach it. CSRF and guest access are both ways a non-admin can reach it. Running Tautullby without a password is tracked as its own issue. If a report only works because no password is set, we treat it as a duplicate of that one. We may still patch the code behind an out-of-scope report. The patch does not bring the report into scope or raise its score.
 
 ## AI Assistance Notice
 
@@ -72,7 +72,7 @@ We will send a response indicating the next steps in handling your report. After
 
 ## Third-Party Dependencies
 
-If you discover a security vulnerability in a third-party dependency used by Tautulli, please report it directly to the maintainers of that module. You can also notify us through our security advisory process so we can:
+If you discover a security vulnerability in a third-party dependency used by Tautullby, please report it directly to the maintainers of that module. You can also notify us through our security advisory process so we can:
 
 - Track the issue and monitor for updates
 - Apply patches or workarounds if available

@@ -1,0 +1,193 @@
+<%!
+    import plexpy
+    from plexpy.helpers import get_img_service
+
+    STATIC_ASSETS = 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/'
+
+    def watch_time(total_minutes):
+        days, remainder = divmod(total_minutes, 24 * 60)
+        hours, minutes = divmod(remainder, 60)
+        parts = []
+        if days:
+            parts.append(f"{days:g} {'day' if days == 1 else 'days'}")
+        if hours:
+            parts.append(f"{hours:g} {'hour' if hours == 1 else 'hours'}")
+        if minutes or not parts:
+            parts.append(f'{minutes:g} min')
+        return ' '.join(parts)
+%>
+<%
+    service = get_img_service(include_self=True)
+    if service == 'self-hosted' and plexpy.CONFIG.HTTP_BASE_URL:
+        assets = plexpy.CONFIG.HTTP_BASE_URL.rstrip('/') + plexpy.HTTP_ROOT + 'image/'
+    elif preview:
+        assets = 'image/'
+    else:
+        assets = STATIC_ASSETS
+%>
+<%def name="section_title(heading, icon_url=None)">
+    <div style="width:200px;max-width:80%;border-top:1px solid #52b54b;margin:24px auto 18px;"></div>
+    <h2 style="color:#ffffff;font-size:26px;font-weight:300;text-align:center;margin:0 0 14px;">
+        % if icon_url:
+        <img src="${icon_url}" alt="" width="28" height="28" style="height:28px;width:28px;vertical-align:middle;margin-right:5px;">
+        % endif
+        ${heading}
+    </h2>
+</%def>
+<%def name="media_card(item, episode=False)">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;">
+        <tr><td style="padding:4px 0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#282828" style="background-color:#282828;border:1px solid #484A4D;color:#ffffff;">
+                <tr>
+                    % if item['poster']:
+                    <td width="48" style="padding:4px;">
+                        <img src="${item['poster']}" alt="" width="48" height="72" style="display:block;width:48px;height:72px;background-color:#3F4245;">
+                    </td>
+                    % endif
+                    <td height="72" style="padding:4px 12px;font-size:16px;overflow-wrap:anywhere;">
+                        % if episode:
+                        ${item['series']}
+                        % if item['season'] is not None and item['episode'] is not None:
+                        <span style="font-size:13px;color:#aaaaaa;"> · S${item['season']} E${item['episode']}</span>
+                        % endif
+                        <br><a href="${item['url']}" style="color:#52b54b;">${item['title']}</a>
+                        % else:
+                        <a href="${item['url']}" style="color:#ffffff;text-decoration:none;">${item['title']}</a>
+                        <br><span style="font-size:13px;color:#aaaaaa;">
+                            <strong style="color:#52b54b;">${item['plays']}</strong> ${'play' if item['plays'] == 1 else 'plays'} ·
+                            <strong style="color:#52b54b;">${item['viewers']}</strong> ${'viewer' if item['viewers'] == 1 else 'viewers'}
+                        </span>
+                        % endif
+                    </td>
+                </tr>
+            </table>
+        </td></tr>
+    </table>
+</%def>
+<%def name="rankings(stats, movie_heading, series_heading, assets)">
+    <%
+        columns = [(heading, icon, titles) for heading, icon, titles in (
+            (movie_heading, 'movie', stats['top_movies']),
+            (series_heading, 'show', stats['top_series']),
+        ) if titles]
+    %>
+    % if columns:
+    <table role="presentation" class="rankings" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:760px;table-layout:fixed;">
+        <tr>
+            % for heading, icon, titles in columns:
+            <td class="report-column" width="${'50%' if len(columns) == 2 else '100%'}" valign="top" style="padding:0 4px;">
+                ${section_title(heading, assets + 'images/libraries/' + icon + '.png')}
+                % for title in titles:
+                ${media_card(title)}
+                % endfor
+            </td>
+            % endfor
+        </tr>
+    </table>
+    % endif
+</%def>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Tautullby Newsletter - ${subject}</title>
+    <style>
+        @media only screen and (max-width: 540px) {
+            .report-padding { padding-right: 10px !important; padding-left: 10px !important; }
+            .report-column { display: block !important; box-sizing: border-box; width: 100% !important; }
+        }
+    </style>
+</head>
+<body style="margin:0;padding:0;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr><td align="center" style="padding:10px;">
+            <table role="presentation" class="main" width="100%" cellpadding="0" cellspacing="0" bgcolor="#282A2D" style="max-width:1042px;background-color:#282A2D;border-radius:3px;color:#ffffff;">
+                <tr><td align="center" class="report-padding" style="padding:5px 24px 0;">
+                    <img class="header-img" src="${assets}images/newsletter/newsletter-header.png" alt="Tautullby Newsletter" width="492" height="90" style="display:block;border:0;width:492px;max-width:100%;height:auto;">
+                    <div style="font-size:30px;">${parameters['server_name']}</div>
+                    <div style="font-size:20px;color:#aaaaaa;">${data['window']}</div>
+                    <div style="width:200px;max-width:80%;border-top:1px solid #52b54b;margin:15px auto 18px;"></div>
+                    <h1 style="margin:0;font-size:30px;font-weight:300;">${data['name']}</h1>
+                </td></tr>
+                <tr><td class="report-padding" style="padding:0 24px;">
+                    % if data.get('recipient') or message or data.get('coverage'):
+                    <div style="max-width:760px;margin:16px auto 0;text-align:center;">
+                        % if data.get('recipient'):
+                        <p style="margin:0 0 8px;font-size:18px;">Hi ${data['recipient']},</p>
+                        % endif
+                        % if message:
+                        <p style="margin:0 0 8px;font-size:18px;white-space:pre-line;">${message}</p>
+                        % endif
+                        % if data.get('coverage'):
+                        <p style="margin:0;color:#aaaaaa;">Playback history is available from ${data['coverage']}.</p>
+                        % endif
+                    </div>
+                    % endif
+                    % if data.get('stats') and data['stats']['has_viewing']:
+                    ${section_title('Viewing totals')}
+                    <%
+                        stats = data['stats']
+                        average = data.get('comparison')
+                        labels = [('movies', 'Movies watched'), ('movie_minutes', 'Movie watch time'),
+                                  ('series', 'Series watched'), ('episodes', 'Episodes watched'),
+                                  ('episode_minutes', 'Episode watch time'), ('total_minutes', 'Total watch time')]
+                    %>
+                    <table align="center" width="100%" cellpadding="0" cellspacing="0" bgcolor="#282828" style="max-width:760px;background-color:#282828;border:1px solid #484A4D;text-align:left;color:#ffffff;">
+                        <thead><tr>
+                            <th scope="col" style="padding:8px;">Measure</th>
+                            <th scope="col" style="padding:8px;">${'You' if data.get('recipient') else 'Server total'}</th>
+                            % if average:
+                            <th scope="col" style="padding:8px;">Active-viewer average</th>
+                            % endif
+                        </tr></thead>
+                        <tbody>
+                            % for key, label in labels:
+                            <tr>
+                                <th scope="row" style="border-top:1px solid #484A4D;padding:8px;color:#aaaaaa;font-weight:normal;">${label}</th>
+                                <td style="border-top:1px solid #484A4D;padding:8px;color:#52b54b;font-weight:bold;">${watch_time(stats[key]) if key.endswith('_minutes') else stats[key]}</td>
+                                % if average:
+                                <td style="border-top:1px solid #484A4D;padding:8px;">${watch_time(average[key]) if key.endswith('_minutes') else average[key]}</td>
+                                % endif
+                            </tr>
+                            % endfor
+                        </tbody>
+                    </table>
+                    % if average:
+                    <p style="margin:10px 0;text-align:center;font-size:13px;color:#aaaaaa;">Compared with ${average['viewers']} other active viewers in the same period.</p>
+                    % elif data.get('recipient'):
+                    <p style="margin:10px 0;text-align:center;font-size:13px;color:#aaaaaa;">The comparison is available when at least two other viewers have activity in this period.</p>
+                    % endif
+                    % if data.get('busiest'):
+                    <p style="margin:10px 0;text-align:center;"><strong style="color:#52b54b;">Busiest month</strong> ${data['busiest']['month']} · ${watch_time(data['busiest']['minutes'])}</p>
+                    % endif
+                    % if data.get('recipient'):
+                    ${rankings(stats, 'Your top movies', 'Your top series', assets)}
+                    % else:
+                    ${rankings(stats, 'Most watched movies', 'Most watched series', assets)}
+                    % endif
+                    % if data.get('server'):
+                    ${section_title('Popular on the server')}
+                    ${rankings(data['server'], 'Movies', 'Series', assets)}
+                    % endif
+                    % elif data.get('new_episodes'):
+                    ${section_title('New episodes to watch', assets + 'images/libraries/show.png')}
+                    <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:760px;">
+                        % for episode in data['new_episodes']:
+                        <tr><td>${media_card(episode, episode=True)}</td></tr>
+                        % endfor
+                    </table>
+                    % else:
+                    <p style="text-align:center;">${data.get('empty') or 'There is no playback history in this period.'}</p>
+                    % endif
+                </td></tr>
+                <tr><td align="center" style="padding:0 10px 14px;font-size:12px;color:#aaaaaa;">
+                    <div style="width:200px;max-width:80%;border-top:1px solid #52b54b;margin:25px auto 10px;"></div>
+                    <!-- FOOTER MESSAGE - DO NOT REMOVE -->
+                </td></tr>
+            </table>
+        </td></tr>
+    </table>
+</body>
+</html>

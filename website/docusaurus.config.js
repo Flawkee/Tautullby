@@ -1,8 +1,8 @@
 // @ts-check
 
-const repo = 'https://github.com/Tautulli/Tautulli';
-const releasedUrl = 'https://docs.tautulli.com';
-const nightlyUrl = 'https://nightly.docs.tautulli.com';
+const repo = 'https://github.com/Flawkee/Tautullby';
+const releasedUrl = process.env.DOCS_URL || 'http://localhost:3000';
+const nightlyUrl = process.env.NIGHTLY_DOCS_URL;
 
 // Cloudflare Pages sets CF_PAGES_BRANCH and CF_PAGES_URL in its builds.
 // master is the released site. Every other branch is a preview with noindex.
@@ -19,12 +19,12 @@ const editSources = {
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
-  title: 'Tautulli',
-  tagline: 'Tautulli documentation',
+  title: 'Tautullby',
+  tagline: 'Tautullby documentation',
   favicon: 'img/favicon.ico',
   url:
     process.env.DOCS_URL ||
-    (nightly ? nightlyUrl : preview ? process.env.CF_PAGES_URL : releasedUrl),
+    (preview && process.env.CF_PAGES_URL) || releasedUrl,
   baseUrl: process.env.DOCS_BASE_URL || '/',
   noIndex: preview,
   // Pages build to installation.html. Cloudflare Pages serves it at
@@ -79,10 +79,10 @@ module.exports = {
       },
     }),
     navbar: {
-      title: 'Tautulli',
-      logo: {alt: 'Tautulli logo', src: 'img/logo.svg'},
+      title: 'Tautullby',
+      logo: {alt: 'Tautullby logo', src: 'img/logo.svg'},
       items: [
-        ...(preview ? [] : [{href: nightlyUrl, label: 'Nightly docs', position: 'right'}]),
+        ...(preview || !nightlyUrl ? [] : [{href: nightlyUrl, label: 'Nightly docs', position: 'right'}]),
         {href: repo, label: 'GitHub', position: 'right'},
       ],
     },

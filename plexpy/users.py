@@ -36,15 +36,14 @@ def archived_user_cond(column='session_history.user_id', cond_prefix='AND'):
 
 
 def refresh_users():
-    logger.info("Tautulli Users :: Requesting users list refresh...")
-    result = plextv.PlexTV().get_full_users_list()
-
+    logger.info("Tautullby Users :: Requesting users list refresh...")
     server_id = plexpy.CONFIG.PMS_IDENTIFIER
     if not server_id:
-        logger.error("Tautulli Users :: No PMS identifier, cannot refresh users. Verify server in settings.")
+        logger.error("Tautullby Users :: No PMS identifier, cannot refresh users. Verify server in settings.")
         return
 
-    if result:
+    result = plextv.PlexTV().get_full_users_list()
+    if result is not None:
         monitor_db = database.MonitorDatabase()
 
         # Keep track of user_id to update is_active status
@@ -52,7 +51,7 @@ def refresh_users():
         new_users = []
 
         # Snapshot the archived users which are currently inactive. The upsert below sets
-        # is_active = 1 for every user returned by Plex, so this has to be read up front.
+        # is_active = 1 for every user returned by Emby, so this has to be read up front.
         inactive_archived = []
         if plexpy.CONFIG.AUTO_UNARCHIVE_USERS:
             inactive_archived = [item['user_id'] for item in
@@ -60,14 +59,13 @@ def refresh_users():
                                                    "WHERE is_archived = 1 AND is_active = 0")]
 
         for item in result:
-            if item.get('shared_libraries'):
-                item['shared_libraries'] = ';'.join(item['shared_libraries'])
-                # Only append user if libraries are shared
-                user_ids.append(helpers.cast_to_int(item['user_id']))
+            shared_libraries = item.get('shared_libraries')
+            if shared_libraries is not None:
+                item['shared_libraries'] = ';'.join(shared_libraries)
             elif item.get('server_token'):
                 libs = libraries.Libraries().get_sections()
-                item['shared_libraries'] = ';'.join([str(l['section_id']) for l in libs])
-                # Only append user if libraries are shared
+                item['shared_libraries'] = ';'.join(str(l['section_id']) for l in libs)
+            if item.get('is_active', 1):
                 user_ids.append(helpers.cast_to_int(item['user_id']))
 
             keys_dict = {"user_id": item.pop('user_id')}
@@ -95,12 +93,12 @@ def refresh_users():
             if monitor_db.upsert('users', key_dict=keys_dict, value_dict=item) == 'insert':
                 new_users.append(item['username'])
 
-        # Unarchive users which became active again on the Plex server. Only users which were
+        # Unarchive users which became active again on the Emby server. Only users which were
         # inactive before this refresh are unarchived, so manually archived users which never
         # left the server stay archived.
         returning_users = [user_id for user_id in inactive_archived if user_id in user_ids]
         if returning_users:
-            logger.info("Tautulli Users :: Unarchiving %s user(s) which returned to the Plex server."
+            logger.info("Tautullby Users :: Unarchiving %s user(s) which returned to the Emby server."
                         % len(returning_users))
             query = "UPDATE users SET is_archived = 0 WHERE user_id IN ({})".format(
                 ", ".join(["?"] * len(returning_users)))
@@ -112,10 +110,10 @@ def refresh_users():
         # Add new users to logger username filter
         logger.filter_usernames(new_users)
 
-        logger.info("Tautulli Users :: Users list refreshed. %s users returned, %s new.", len(result), len(new_users))
+        logger.info("Tautullby Users :: Users list refreshed. %s users returned, %s new.", len(result), len(new_users))
         return True
     else:
-        logger.error("Tautulli Users :: Unable to refresh users list.")
+        logger.error("Tautullby Users :: Unable to refresh users list.")
         return False
 
 
@@ -228,7 +226,7 @@ class Users(object):
                                                       ],
                                           kwargs=kwargs)
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_list: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_list: %s." % e)
             return
 
         users = query['result']
@@ -378,7 +376,7 @@ class Users(object):
                                                       ['session_history.id', 'session_history_media_info.id']],
                                           kwargs=kwargs)
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_unique_ips: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_unique_ips: %s." % e)
             return
 
         results = query['result']
@@ -454,7 +452,7 @@ class Users(object):
                 if value_dict.get('is_archived'):
                     self.clear_user_login_token(user_id=user_id)
             except Exception as e:
-                logger.exception("Tautulli Users :: Unable to execute database query for set_config: %s." % e)
+                logger.exception("Tautullby Users :: Unable to execute database query for set_config: %s." % e)
 
     def get_details(self, user_id=None, user=None, email=None, include_last_seen=False, include_archived=False):
         default_return = {'row_id': 0,
@@ -487,7 +485,7 @@ class Users(object):
             return user_details
 
         else:
-            logger.warn("Tautulli Users :: Unable to retrieve user %s from database. Requesting user list refresh."
+            logger.warn("Tautullby Users :: Unable to retrieve user %s from database. Requesting user list refresh."
                         % (user_id if user_id else user))
             # Let's first refresh the user list to make sure the user isn't newly added and not in the db yet
             refresh_users()
@@ -500,7 +498,7 @@ class Users(object):
                 return user_details
 
             else:
-                logger.warn("Tautulli Users :: Unable to retrieve user %s from database. Returning 'Local' user."
+                logger.warn("Tautullby Users :: Unable to retrieve user %s from database. Returning 'Local' user."
                             % (user_id if user_id else user))
                 # If there is no user data we must return something
                 # Use "Local" user to retain compatibility with PlexWatch database value
@@ -540,7 +538,7 @@ class Users(object):
                     "GROUP BY users.id" % (last_seen, join, where)
             result = monitor_db.select(query, args=args)
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_user_details: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_user_details: %s." % e)
             result = []
 
         user_details = {}
@@ -629,7 +627,7 @@ class Users(object):
                         " FROM session_history WHERE user_id = ? %s" % archived_cond
                 result = monitor_db.select_single(query, args=[user_id])
             except Exception as e:
-                logger.exception("Tautulli Users :: Unable to execute database query for get_watch_time_stats: %s." % e)
+                logger.exception("Tautullby Users :: Unable to execute database query for get_watch_time_stats: %s." % e)
                 return []
 
             for i, days in enumerate(query_days):
@@ -679,7 +677,7 @@ class Users(object):
             else:
                 result = []
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_player_stats: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_player_stats: %s." % e)
             result = []
 
         for item in result:
@@ -739,7 +737,7 @@ class Users(object):
             else:
                 result = []
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_recently_watched: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_recently_watched: %s." % e)
             result = []
 
         for row in result:
@@ -786,7 +784,7 @@ class Users(object):
                     "FROM users %s" % where
             result = monitor_db.select(query=query)
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_users: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_users: %s." % e)
             return []
 
         users = []
@@ -840,7 +838,7 @@ class Users(object):
             if purge_only:
                 return delete_success
             else:
-                logger.info("Tautulli Users :: Deleting user with user_id %s from database."
+                logger.info("Tautullby Users :: Deleting user with user_id %s from database."
                             % user_id)
                 try:
                     monitor_db.action("UPDATE users "
@@ -849,7 +847,7 @@ class Users(object):
                     self.clear_user_login_token(user_id=user_id)
                     return delete_success
                 except Exception as e:
-                    logger.exception("Tautulli Users :: Unable to execute database query for delete: %s." % e)
+                    logger.exception("Tautullby Users :: Unable to execute database query for delete: %s." % e)
 
         else:
             return False
@@ -872,7 +870,7 @@ class Users(object):
                 query = "SELECT * FROM users WHERE user_id = ?"
                 result = monitor_db.select(query=query, args=[user_id])
                 if result:
-                    logger.info("Tautulli Users :: Restoring user with id %s to database." % user_id)
+                    logger.info("Tautullby Users :: Restoring user with id %s to database." % user_id)
                     monitor_db.action("UPDATE users "
                                       "SET deleted_user = 0, keep_history = 1, is_archived = 0 "
                                       "WHERE user_id = ?", [user_id])
@@ -884,7 +882,7 @@ class Users(object):
                 query = "SELECT * FROM users WHERE username = ?"
                 result = monitor_db.select(query=query, args=[username])
                 if result:
-                    logger.info("Tautulli Users :: Restoring user with username %s to database." % username)
+                    logger.info("Tautullby Users :: Restoring user with username %s to database." % username)
                     monitor_db.action("UPDATE users "
                                       "SET deleted_user = 0, keep_history = 1, is_archived = 0 "
                                       "WHERE username = ?", [username])
@@ -893,7 +891,7 @@ class Users(object):
                     return False
 
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for undelete: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for undelete: %s." % e)
 
     def get_archived_user_ids(self):
         """Return the user_ids of all archived users.
@@ -905,7 +903,7 @@ class Users(object):
         try:
             result = monitor_db.select("SELECT user_id FROM users WHERE is_archived = 1")
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_archived_user_ids: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_archived_user_ids: %s." % e)
             return []
 
         return [item['user_id'] for item in result]
@@ -929,7 +927,7 @@ class Users(object):
 
             result = monitor_db.select(query)
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_user_names: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_user_names: %s." % e)
             return None
 
         return session.friendly_name_to_username(result)
@@ -956,7 +954,7 @@ class Users(object):
                 else:
                     return tokens
             except Exception as e:
-                logger.debug("Tautulli Users :: Unable to get tokens for user_id %s: %s.", user_id, e, exc_info=True)
+                logger.debug("Tautullby Users :: Unable to get tokens for user_id %s: %s.", user_id, e, exc_info=True)
                 return tokens
 
         return tokens
@@ -971,7 +969,7 @@ class Users(object):
                     "WHERE user_id = ?"
             result = monitor_db.select_single(query, args=[user_id])
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_filters: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_filters: %s." % e)
             result = {}
 
         filters_list = {}
@@ -1013,7 +1011,7 @@ class Users(object):
             try:
                 monitor_db.upsert(table_name='user_login', key_dict=keys, value_dict=values)
             except Exception as e:
-                logger.exception("Tautulli Users :: Unable to execute database query for set_login_log: %s." % e)
+                logger.exception("Tautullby Users :: Unable to execute database query for set_login_log: %s." % e)
 
     def get_user_login(self, jwt_token):
         monitor_db = database.MonitorDatabase()
@@ -1026,37 +1024,37 @@ class Users(object):
         monitor_db = database.MonitorDatabase()
 
         if jwt_token:
-            logger.debug("Tautulli Users :: Clearing user JWT token.")
+            logger.debug("Tautullby Users :: Clearing user JWT token.")
             try:
                 monitor_db.action("UPDATE user_login SET jwt_token = NULL "
                                   "WHERE jwt_token = ?",
                                   [jwt_token])
                 return True
             except Exception as e:
-                logger.exception("Tautulli Users :: Unable to clear user JWT token: %s.", e)
+                logger.exception("Tautullby Users :: Unable to clear user JWT token: %s.", e)
                 return False
 
         elif row_ids and row_ids is not None:
             row_ids = list(map(helpers.cast_to_int, row_ids.split(',')))
-            logger.debug("Tautulli Users :: Clearing JWT tokens for row_ids %s.", row_ids)
+            logger.debug("Tautullby Users :: Clearing JWT tokens for row_ids %s.", row_ids)
             try:
                 monitor_db.action("UPDATE user_login SET jwt_token = NULL "
                                   "WHERE id in ({})".format(",".join(["?"] * len(row_ids))),
                                   row_ids)
                 return True
             except Exception as e:
-                logger.exception("Tautulli Users :: Unable to clear JWT tokens: %s.", e)
+                logger.exception("Tautullby Users :: Unable to clear JWT tokens: %s.", e)
                 return False
 
         elif str(user_id).isdigit():
             # Log out a guest who was archived or deleted. Admin logins are left alone.
-            logger.debug("Tautulli Users :: Clearing guest JWT tokens for user_id %s.", user_id)
+            logger.debug("Tautullby Users :: Clearing guest JWT tokens for user_id %s.", user_id)
             try:
                 monitor_db.action("UPDATE user_login SET jwt_token = NULL "
                                   "WHERE user_id = ? AND user_group = 'guest'",
                                   [user_id])
             except Exception as e:
-                logger.exception("Tautulli Users :: Unable to clear JWT tokens: %s.", e)
+                logger.exception("Tautullby Users :: Unable to clear JWT tokens: %s.", e)
                 return False
 
         return False
@@ -1102,7 +1100,7 @@ class Users(object):
                                           join_evals=[['user_login.user_id', 'users.user_id']],
                                           kwargs=kwargs)
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for get_datatables_user_login: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for get_datatables_user_login: %s." % e)
             return
 
         results = query['result']
@@ -1148,10 +1146,10 @@ class Users(object):
         monitor_db = database.MonitorDatabase()
 
         try:
-            logger.info("Tautulli Users :: Clearing login logs from database.")
+            logger.info("Tautullby Users :: Clearing login logs from database.")
             monitor_db.action('DELETE FROM user_login')
             monitor_db.action('VACUUM')
             return True
         except Exception as e:
-            logger.exception("Tautulli Users :: Unable to execute database query for delete_login_log: %s." % e)
+            logger.exception("Tautullby Users :: Unable to execute database query for delete_login_log: %s." % e)
             return False

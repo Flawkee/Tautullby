@@ -54,7 +54,7 @@ _CONFIG_DEFINITIONS = {
     'PMS_LOGS_LINE_CAP': (int, 'PMS', 1000),
     'PMS_NAME': (str, 'PMS', ''),
     'PMS_NAME_OVERRIDE': (str, 'PMS', ''),
-    'PMS_PORT': (int, 'PMS', 32400),
+    'PMS_PORT': (int, 'PMS', 8096),
     'PMS_TOKEN': (str, 'PMS', ''),
     'PMS_SSL': (int, 'PMS', 0),
     'PMS_URL': (str, 'PMS', ''),
@@ -70,7 +70,7 @@ _CONFIG_DEFINITIONS = {
     'PMS_UPDATE_DISTRO': (str, 'PMS', ''),
     'PMS_UPDATE_DISTRO_BUILD': (str, 'PMS', ''),
     'PMS_UPDATE_CHECK_INTERVAL': (int, 'Advanced', 24),
-    'PMS_WEB_URL': (str, 'PMS', 'https://app.plex.tv/desktop'),
+    'PMS_WEB_URL': (str, 'PMS', ''),
     'TIME_FORMAT': (str, 'General', 'HH:mm'),
     'ANON_REDIRECT': (str, 'General', ''),
     'ANON_REDIRECT_DYNAMIC': (int, 'General', 1),
@@ -108,8 +108,8 @@ _CONFIG_DEFINITIONS = {
     'GIT_PATH': (str, 'General', ''),
     'GIT_REMOTE': (str, 'General', 'origin'),
     'GIT_TOKEN': (str, 'General', ''),
-    'GIT_USER': (str, 'General', 'Tautulli'),
-    'GIT_REPO': (str, 'General', 'Tautulli'),
+    'GIT_USER': (str, 'General', 'Flawkee'),
+    'GIT_REPO': (str, 'General', 'Tautullby'),
     'GROUP_HISTORY_TABLES': (int, 'General', 1),
     'HISTORY_TABLE_ACTIVITY': (int, 'General', 1),
     'HOME_SECTIONS': (list, 'General', ['current_activity', 'watch_stats', 'library_stats', 'recently_added']),
@@ -290,6 +290,7 @@ SETTINGS = [
     'PMS_LOGS_FOLDER',
     'PMS_NAME',
     'PMS_PORT',
+    'PMS_TOKEN',
     'PMS_SSL',
     'PMS_UPDATE_CHANNEL',
     'PMS_UPDATE_CHECK_INTERVAL',
@@ -370,7 +371,7 @@ def set_import_thread(config=None, backup=False):
 
 def import_tautulli_config(config=None, backup=False):
     if IS_IMPORTING:
-        logger.warn("Tautulli Config :: Another Tautulli config is currently being imported. "
+        logger.warn("Tautullby Config :: Another Tautulli config is currently being imported. "
                     "Please wait until it is complete before importing another config.")
         return False
 
@@ -384,19 +385,19 @@ def import_tautulli_config(config=None, backup=False):
 def _import_tautulli_config(config, backup):
     if backup:
         # Make a backup of the current config first
-        logger.info("Tautulli Config :: Creating a config backup before importing.")
+        logger.info("Tautullby Config :: Creating a config backup before importing.")
         if not make_backup():
-            logger.error("Tautulli Config :: Failed to import Tautulli config: failed to create config backup")
+            logger.error("Tautullby Config :: Failed to import Tautulli config: failed to create config backup")
             return False
 
     # Create a new Config object with the imported config file
     try:
         imported_config = Config(config, is_import=True)
     except:
-        logger.exception("Tautulli Config :: Failed to import Tautulli config: error reading imported config file")
+        logger.exception("Tautullby Config :: Failed to import Tautulli config: error reading imported config file")
         return False
 
-    logger.info("Tautulli Config :: Importing Tautulli config '%s'...", config)
+    logger.info("Tautullby Config :: Importing Tautulli config '%s'...", config)
     set_is_importing(True)
 
     # Remove keys that should not be imported
@@ -410,7 +411,7 @@ def _import_tautulli_config(config, backup):
     plexpy.CONFIG._config.merge(imported_config._config)
     plexpy.CONFIG.write()
 
-    logger.info("Tautulli Config :: Tautulli config import complete.")
+    logger.info("Tautullby Config :: Tautulli config import complete.")
 
     # Restart to apply changes
     plexpy.SIGNAL = 'restart'
@@ -443,15 +444,15 @@ def make_backup(cleanup=False, scheduler=False):
                 if os.stat(file_).st_mtime < now - plexpy.CONFIG.BACKUP_DAYS * 86400:
                     try:
                         os.remove(file_)
-                        logger.info("Tautulli Config :: Deleted old backup %s from the backup folder." % file_)
+                        logger.info("Tautullby Config :: Deleted old backup %s from the backup folder." % file_)
                     except OSError as e:
-                        logger.warn("Tautulli Config :: Failed to delete %s from the backup folder: %s" % (file_, e))
+                        logger.warn("Tautullby Config :: Failed to delete %s from the backup folder: %s" % (file_, e))
 
     if backup_file in os.listdir(backup_folder):
-        logger.info("Tautulli Config :: Successfully backed up %s to %s" % (plexpy.CONFIG_FILE, backup_file))
+        logger.info("Tautullby Config :: Successfully backed up %s to %s" % (plexpy.CONFIG_FILE, backup_file))
         return True
     else:
-        logger.error("Tautulli Config :: Failed to backup %s to %s" % (plexpy.CONFIG_FILE, backup_file))
+        logger.error("Tautullby Config :: Failed to backup %s to %s" % (plexpy.CONFIG_FILE, backup_file))
         return False
 
 
@@ -471,7 +472,7 @@ class Config(object):
         try:
             self._config = ConfigObj(self._config_file, encoding='utf-8')
         except ParseError as e:
-            logger.error("Tautulli Config :: Error reading configuration file: %s", e)
+            logger.error("Tautullby Config :: Error reading configuration file: %s", e)
             raise
 
         # write() writes each section whole and keeps the section order of the file.
@@ -547,7 +548,7 @@ class Config(object):
         # Check if the key is in the environment variables
         env_value = self._from_env(key)
         if env_value:
-            logger.warn("Tautulli Config :: '%s' set by environment variable. Setting not saved to config.", key)
+            logger.warn("Tautullby Config :: '%s' set by environment variable. Setting not saved to config.", key)
             return
 
         # If not, set the value in the config file
@@ -557,8 +558,7 @@ class Config(object):
     
     def _from_env(self, key):
         """ Get key from environment variables, if it exists """
-        env_key = f"TAUTULLI_{key}"
-        return os.environ.get(env_key)
+        return os.environ.get(f"TAUTULLBY_{key}") or os.environ.get(f"TAUTULLI_{key}")
     
     def _cast_setting(self, definition_type, value, default=None):
         """ Cast the value to the correct type, or use the default if it fails """
@@ -593,7 +593,7 @@ class Config(object):
             new_config[section][ini_key] = self._config[section][ini_key]
 
         # Write it to file
-        logger.info("Tautulli Config :: Writing configuration to file")
+        logger.info("Tautullby Config :: Writing configuration to file")
 
         # Write a temp file and swap it in, so a crash never leaves a half written config
         config_file = os.path.realpath(self._config_file)
@@ -609,11 +609,11 @@ class Config(object):
                 os.replace(temp_file, config_file)
             except OSError as e:
                 # A locked or bind mounted file cannot be replaced, so write it in place
-                logger.debug("Tautulli Config :: Unable to replace configuration file, writing in place: %s", e)
+                logger.debug("Tautullby Config :: Unable to replace configuration file, writing in place: %s", e)
                 try:
                     new_config.write()
                 except IOError as e:
-                    logger.error("Tautulli Config :: Error writing configuration file: %s", e)
+                    logger.error("Tautullby Config :: Error writing configuration file: %s", e)
 
         self._blacklist()
 
@@ -661,6 +661,13 @@ class Config(object):
         """
         Upgrades config file from previous versions and bumps up config version
         """
+        # Adopt fork defaults only for settings that exactly match the old bundled defaults.
+        if self.GIT_USER.lower() == 'tautulli' and self.GIT_REPO.lower() == 'tautulli':
+            self.GIT_USER = 'Flawkee'
+            self.GIT_REPO = 'Tautullby'
+        if self.PMS_WEB_URL.rstrip('/') == 'https://app.plex.tv/desktop':
+            self.PMS_WEB_URL = ''
+
         if self.CONFIG_VERSION == 0:
             self.CONFIG_VERSION = 1
 
@@ -717,8 +724,8 @@ class Config(object):
             self.CONFIG_VERSION = 10
 
         if self.CONFIG_VERSION == 10:
-            self.GIT_USER = 'Tautulli'
-            self.GIT_REPO = 'Tautulli'
+            self.GIT_USER = 'Flawkee'
+            self.GIT_REPO = 'Tautullby'
 
             self.CONFIG_VERSION = 11
 

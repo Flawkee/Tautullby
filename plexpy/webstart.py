@@ -62,7 +62,7 @@ def _patch_cheroot_makefile():
 
         makefile.BufferedWriter._flush_unlocked = _flush_unlocked_patched
     except Exception:
-        logger.debug("Tautulli WebStart :: Unable to patch the cheroot socket writer.", exc_info=True)
+        logger.debug("Tautullby WebStart :: Unable to patch the cheroot socket writer.", exc_info=True)
 
 
 def _patch_cherrypy_cors_preflight():
@@ -96,7 +96,7 @@ def _patch_cherrypy_cors_preflight():
 
 
 def start():
-    logger.info("Tautulli WebStart :: Initializing Tautulli web server...")
+    logger.info("Tautullby WebStart :: Initializing Tautullby web server...")
     web_config = {
         'http_port': plexpy.HTTP_PORT,
         'http_host': plexpy.CONFIG.HTTP_HOST,
@@ -116,13 +116,13 @@ def start():
 
 
 def stop():
-    logger.info("Tautulli WebStart :: Stopping Tautulli web server...")
+    logger.info("Tautullby WebStart :: Stopping Tautullby web server...")
     cherrypy.engine.exit()
     cherrypy.server.httpserver = None
 
 
 def restart():
-    logger.info("Tautulli WebStart :: Restarting Tautulli web server...")
+    logger.info("Tautullby WebStart :: Restarting Tautullby web server...")
     stop()
     start()
 
@@ -147,11 +147,11 @@ def initialize(options):
                 (not (https_cert and os.path.exists(https_cert)) or
                  not (https_key and os.path.exists(https_key))):
             if not create_https_certificates(https_cert, https_key):
-                logger.warn("Tautulli WebStart :: Unable to create certificate and key. Disabling HTTPS")
+                logger.warn("Tautullby WebStart :: Unable to create certificate and key. Disabling HTTPS")
                 enable_https = False
 
         if not (os.path.exists(https_cert) and os.path.exists(https_key)):
-            logger.warn("Tautulli WebStart :: Disabled HTTPS because of missing certificate and key.")
+            logger.warn("Tautullby WebStart :: Disabled HTTPS because of missing certificate and key.")
             enable_https = False
 
     options_dict = {
@@ -178,7 +178,7 @@ def initialize(options):
 
         min_tls_version = options['https_min_tls_version'].replace('.', '_')
         context.minimum_version = getattr(ssl.TLSVersion, min_tls_version, ssl.TLSVersion.TLSv1_2)
-        logger.debug("Tautulli WebStart :: Minimum TLS version set to %s.", context.minimum_version.name)
+        logger.debug("Tautullby WebStart :: Minimum TLS version set to %s.", context.minimum_version.name)
 
         context.load_cert_chain(https_cert, https_key)
 
@@ -195,11 +195,11 @@ def initialize(options):
         cherrypy.tools.proxy = cherrypy.Tool('before_handler', proxy, priority=1)
 
     if options['http_password']:
-        login_allowed = ["Tautulli admin (username is '%s')" % options['http_username']]
+        login_allowed = ["Tautullby admin (username is '%s')" % options['http_username']]
         if plexpy.CONFIG.HTTP_PLEX_ADMIN:
-            login_allowed.append("Plex admin")
+            login_allowed.append("Emby admin")
 
-        logger.info("Tautulli WebStart :: Web server authentication is enabled: %s.", ' and '.join(login_allowed))
+        logger.info("Tautullby WebStart :: Web server authentication is enabled: %s.", ' and '.join(login_allowed))
 
         if options['http_basic_auth']:
             plexpy.AUTH_ENABLED = False
@@ -209,9 +209,9 @@ def initialize(options):
             basic_auth_enabled = False
             cherrypy.tools.auth = cherrypy.Tool('before_handler', webauth.check_auth, priority=2)
     else:
-        logger.warn("Tautulli WebStart :: Web server authentication is disabled!")
+        logger.warn("Tautullby WebStart :: Web server authentication is disabled!")
         if not plexpy.CONFIG.ALLOW_PUBLIC_NO_PASSWORD:
-            logger.warn("Tautulli WebStart :: Without a password, only loopback and local network "
+            logger.warn("Tautullby WebStart :: Without a password, only loopback and local network "
                         "clients can connect. Set allow_public_no_password = 1 in config.ini to change this.")
 
         plexpy.AUTH_ENABLED = False
@@ -226,7 +226,7 @@ def initialize(options):
     cherrypy.tools.nopwgate = cherrypy.Tool('before_handler', no_password_gate, priority=0)
     cherrypy.tools.secheaders = cherrypy.Tool('before_finalize', set_security_headers)
 
-    logger.info("Tautulli WebStart :: Thread Pool Size: %d.", plexpy.CONFIG.HTTP_THREAD_POOL)
+    logger.info("Tautullby WebStart :: Thread Pool Size: %d.", plexpy.CONFIG.HTTP_THREAD_POOL)
     cherrypy.config.update(options_dict)
 
     conf = {
@@ -247,7 +247,7 @@ def initialize(options):
             'tools.sessions.locking': 'explicit',
             'tools.auth.on': plexpy.AUTH_ENABLED,
             'tools.auth_basic.on': basic_auth_enabled,
-            'tools.auth_basic.realm': 'Tautulli web server',
+            'tools.auth_basic.realm': 'Tautullby web server',
             'tools.auth_basic.checkpassword': cherrypy.lib.auth_basic.checkpassword_dict({
                 options['http_username']: options['http_password']}),
             'tools.csrf.on': True,
@@ -264,6 +264,10 @@ def initialize(options):
             'tools.nopwgate.on': False,
             'tools.auth_basic.on': False,
             'tools.sessions.on': True,
+        },
+        '/newsletter_preferences': {
+            'tools.nopwgate.on': False,
+            'tools.auth_basic.on': False,
         },
         '/newsletter': {
             'tools.nopwgate.on': False,
@@ -336,7 +340,7 @@ def initialize(options):
         cherrypy.tree.mount(BaseRedirect(), '/')
 
     try:
-        logger.info("Tautulli WebStart :: Starting Tautulli web server on %s://%s:%d%s", protocol,
+        logger.info("Tautullby WebStart :: Starting Tautullby web server on %s://%s:%d%s", protocol,
                     options['http_host'], options['http_port'], options['http_root'])
         if not plexpy.DEV:
             cherrypy.server.start()
@@ -345,8 +349,8 @@ def initialize(options):
             cherrypy.engine.start()
             cherrypy.engine.block()
     except IOError as e:
-        logger.error("Tautulli WebStart :: Failed to start Tautulli: %s", e)
-        plexpy.alert_message('Failed to start Tautulli: %s' % e)
+        logger.error("Tautullby WebStart :: Failed to start Tautullby: %s", e)
+        plexpy.alert_message('Failed to start Tautullby: %s' % e)
         sys.exit(1)
 
     cherrypy.server.wait()
@@ -391,7 +395,7 @@ def _is_local(ip):
 
 @functools.lru_cache(maxsize=1000)
 def _log_refused(client, reason):
-    logger.warn("Tautulli WebStart :: Refused %s. No password is set. %s", client, reason)
+    logger.warn("Tautullby WebStart :: Refused %s. No password is set. %s", client, reason)
 
 
 def no_password_gate():
@@ -415,7 +419,7 @@ def no_password_gate():
         if _is_local(client):
             return
         if client is None:
-            reason = "Tautulli could not read the client address."
+            reason = "Tautullby could not read the client address."
         else:
             reason = "The client address %s is not on the local network." % client
             if client.version == 6:
@@ -426,9 +430,9 @@ def no_password_gate():
     response = cherrypy.response
     response.status = 403
     response.headers['Content-Type'] = 'text/plain;charset=utf-8'
-    response.body = ("Tautulli refused this connection because no password is set and "
+    response.body = ("Tautullby refused this connection because no password is set and "
                      "you are not on the local network.\n\n"
-                     "Connect to Tautulli from the local network to set a password in the Settings.\n").encode('utf-8')
+                     "Connect to Tautullby from the local network to set a password in the Settings.\n").encode('utf-8')
     request.handler = None
 
 

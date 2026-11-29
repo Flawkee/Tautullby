@@ -21,7 +21,7 @@ def test_requests_is_the_vendored_copy():
 
 def test_app_config_defaults(app_config):
     assert app_config.DATE_FORMAT == "YYYY-MM-DD"
-    assert app_config.PMS_PORT == 32400
+    assert app_config.PMS_PORT == 8096
 
 
 def test_app_db_builds_schema(app_db):

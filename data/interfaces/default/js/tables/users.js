@@ -70,7 +70,7 @@ users_list_table_options = {
                 var inactive = '';
                 if (rowData['deleted_user']) { inactive = '<span class="inactive-user-tooltip" data-toggle="tooltip" title="Deleted user"><i class="fa fa-trash-o"></i></span>'; }
                 else if (rowData['is_archived']) { inactive = '<span class="inactive-user-tooltip" data-toggle="tooltip" title="Archived user"><i class="fa fa-archive"></i></span>'; }
-                else if (!rowData['is_active']) { inactive = '<span class="inactive-user-tooltip" data-toggle="tooltip" title="User not on Plex server"><i class="fa fa-exclamation-triangle"></i></span>'; }
+                else if (!rowData['is_active']) { inactive = '<span class="inactive-user-tooltip" data-toggle="tooltip" title="User not on Emby server"><i class="fa fa-exclamation-triangle"></i></span>'; }
                 $(td).html('<a href="' + page('user', rowData['user_id']) + '"" title="' + rowData['username'] + '"><div class="users-poster-face" style="background-image: url(' + page('pms_image_proxy', cellData, null, 80, 80, null, null, null, 'user') + ');">' + inactive + '</div></a>');
             },
             "orderable": false,

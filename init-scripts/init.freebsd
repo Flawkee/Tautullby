@@ -1,46 +1,46 @@
 #!/bin/sh
 #
-# PROVIDE: tautulli
-# REQUIRE: DAEMON tautulli
+# PROVIDE: tautullby
+# REQUIRE: DAEMON tautullby
 # KEYWORD: shutdown
 #
 # Add the following lines to /etc/rc.conf.local or /etc/rc.conf
 # to enable this service:
 #
-# tautulli_enable (bool): Set to NO by default.
+# tautullby_enable (bool): Set to NO by default.
 #           Set it to YES to enable it.
-# tautulli_user:  The user account Tautulli daemon runs as what
-#           you want it to be. It uses 'tautulli' user by
+# tautullby_user:  The user account Tautullby daemon runs as what
+#           you want it to be. It uses 'tautullby' user by
 #           default. Do not sets it as empty or it will run
 #           as root.
-# tautulli_dir:   Directory where Tautulli lives.
-#           Default: /usr/local/share/Tautulli
-# tautulli_chdir:  Change to this directory before running Tautulli.
-#     Default is same as tautulli_dir.
-# tautulli_pid:  The name of the pidfile to create.
-#     Default is tautulli.pid in tautulli_dir.
+# tautullby_dir:   Directory where Tautullby lives.
+#           Default: /usr/local/share/Tautullby
+# tautullby_chdir:  Change to this directory before running Tautullby.
+#     Default is same as tautullby_dir.
+# tautullby_pid:  The name of the pidfile to create.
+#     Default is tautullby.pid in tautullby_dir.
 PATH="/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"
 
 . /etc/rc.subr
 
-name="tautulli"
+name="tautullby"
 rcvar=${name}_enable
 
 load_rc_config ${name}
 
-: ${tautulli_enable:="NO"}
-: ${tautulli_user:="tautulli"}
-: ${tautulli_dir:="/usr/local/share/Tautulli"}
-: ${tautulli_chdir:="${tautulli_dir}"}
-: ${tautulli_pid:="${tautulli_dir}/tautulli.pid"}
-: ${tautulli_flags:=""}
+: ${tautullby_enable:="NO"}
+: ${tautullby_user:="tautullby"}
+: ${tautullby_dir:="/usr/local/share/Tautullby"}
+: ${tautullby_chdir:="${tautullby_dir}"}
+: ${tautullby_pid:="${tautullby_dir}/tautullby.pid"}
+: ${tautullby_flags:=""}
 
 status_cmd="${name}_status"
 stop_cmd="${name}_stop"
 
 command_interpreter="python"
-command="${tautulli_dir}/Tautulli.py"
-command_args="--daemon --pidfile ${tautulli_pid} --quiet --nolaunch ${tautulli_flags}"
+command="${tautullby_dir}/Tautullby.py"
+command_args="--daemon --pidfile ${tautullby_pid} --quiet --nolaunch ${tautullby_flags}"
 
 # Ensure user is root when running this script.
 if [ `id -u` != "0" ]; then
@@ -48,21 +48,21 @@ if [ `id -u` != "0" ]; then
   exit 1
 fi
 
-verify_tautulli_pid() {
-    # Make sure the pid corresponds to the Tautulli process.
-    if [ -f ${tautulli_pid} ]; then
-      pid=`cat ${tautulli_pid} 2>/dev/null`
-      ps -p ${pid} | grep -q "python ${tautulli_dir}/Tautulli.py"
+verify_tautullby_pid() {
+    # Make sure the pid corresponds to the Tautullby process.
+    if [ -f ${tautullby_pid} ]; then
+      pid=`cat ${tautullby_pid} 2>/dev/null`
+      ps -p ${pid} | grep -q "python ${tautullby_dir}/Tautullby.py"
       return $?
     else
       return 0
     fi
 }
 
-# Try to stop Tautulli cleanly by sending SIGTERM
-tautulli_stop() {
+# Try to stop Tautullby cleanly by sending SIGTERM
+tautullby_stop() {
     echo "Stopping $name."
-    verify_tautulli_pid
+    verify_tautullby_pid
     if [ -n "${pid}" ]; then
       kill ${pid}
       wait_for_pids ${pid}
@@ -70,8 +70,8 @@ tautulli_stop() {
     fi
 }
 
-tautulli_status() {
-    verify_tautulli_pid
+tautullby_status() {
+    verify_tautullby_pid
     if [ -n "${pid}" ]; then
       echo "$name is running as ${pid}."
     else

@@ -499,7 +499,7 @@ def test_show_archived_resets_while_no_library_is_archived(web_pages):
     ("deleted_section = 1", [("Deleted library", "fa-trash-o")]),
     ("is_archived = 1, is_active = 0", [("Archived library", "fa-archive")]),
     ("is_archived = 1", [("Archived library", "fa-archive")]),
-    ("is_active = 0", [("Library not on Plex server", "fa-exclamation-triangle")]),
+    ("is_active = 0", [("Library not on Emby server", "fa-exclamation-triangle")]),
     ("is_active = 1", []),
 ])
 def test_library_page_badges_the_deleted_archived_and_inactive_library(seeded, web_pages, flags, badges, thumb):

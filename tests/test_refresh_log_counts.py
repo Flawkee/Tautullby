@@ -24,8 +24,8 @@ def test_refresh_users_logs_the_returned_and_new_counts(app_db, monkeypatch, cap
     with caplog.at_level("INFO", logger="tautulli"):
         assert users.refresh_users() is True
 
-    assert info_messages(caplog, "Tautulli Users :: Users list refreshed") == [
-        "Tautulli Users :: Users list refreshed. 4 users returned, 2 new."]
+    assert info_messages(caplog, "Tautullby Users :: Users list refreshed") == [
+        "Tautullby Users :: Users list refreshed. 4 users returned, 2 new."]
 
 
 class FakePmsConnect:

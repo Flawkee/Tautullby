@@ -4,9 +4,9 @@ sidebar_position: 1
 slug: /
 ---
 
-## Welcome to the Tautulli Documentation!
+## Welcome to the Tautullby Documentation!
 
-Need to know how to install Tautulli?
+Need to know how to install Tautullby?
 * [Installation](./installation.md)
 
 Something isn't working properly?
@@ -18,6 +18,6 @@ Something isn't working properly?
 * [3rd Party APIs Guide](./3rd-party-apis-guide.md)
 * [Debugging](./debugging.md)
 
-Looking to extend your Tautulli functionality?
+Looking to extend your Tautullby functionality?
 * [Custom Scripts](./custom-scripts.md)
-* [Tautulli API Reference](./api-reference.md)
+* [Tautullby API Reference](./api-reference.md)

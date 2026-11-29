@@ -29,10 +29,13 @@ DOCUMENTATION :: END
         % for job, job_type in common.SCHEDULER_LIST.items():
         <%
             sched_job = plexpy.SCHED.get_job(job)
+            job_label = job.replace('Tautulli', 'Tautullby').replace('Plex', 'Emby')
+            if job == 'Check Tautulli Plex token':
+                job_label = 'Check Emby API key'
         %>
         % if sched_job:
         <tr>
-            <td>${sched_job.id}</td>
+            <td>${job_label}</td>
             <td><i class="fa fa-sm fa-fw fa-check"></i> Active</td>
             <td>${helpers.format_timedelta_Hms(sched_job.trigger.interval)}</td>
             <td>${helpers.format_timedelta_Hms(sched_job.next_run_time - datetime.datetime.now(sched_job.next_run_time.tzinfo))}</td>
@@ -45,7 +48,7 @@ DOCUMENTATION :: END
             % elif job == 'Check for recently added items':
             <td><a class="queue-modal-link no-highlight" href="#" data-queue="recently added">${job}</a></td>
             % else:
-            <td>${job}</td>
+            <td>${job_label}</td>
             % endif
             <td><i class="fa fa-sm fa-fw fa-check"></i> Websocket</td>
             <td>N/A</td>
@@ -54,7 +57,7 @@ DOCUMENTATION :: END
         </tr>
         % else:
         <tr>
-            <td>${job}</td>
+            <td>${job_label}</td>
             <td><i class="fa fa-sm fa-fw fa-times"></i> Inactive</td>
             <td>N/A</td>
             <td>N/A</td>

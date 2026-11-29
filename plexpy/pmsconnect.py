@@ -19,23 +19,22 @@ import copy
 import json
 import os
 import time
-from urllib.parse import quote, quote_plus, urlencode
+from urllib.parse import quote_plus
 from xml.dom.minidom import Node
 
 import plexpy
-from plexpy import activity_processor
 from plexpy import common
 from plexpy import helpers
-from plexpy import http_handler
 from plexpy import libraries
 from plexpy import logger
-from plexpy import plextv
 from plexpy import session
 from plexpy import users
+from plexpy.emby_media import EmbyMediaMixin
+from plexpy.emby_server import EmbyServer
 
 
 def get_server_friendly_name():
-    logger.info("Tautulli Pmsconnect :: Requesting name from server...")
+    logger.info("Tautullby Emby :: Requesting name from server...")
     server_name = PmsConnect().get_server_pref(pref='FriendlyName')
 
     # If friendly name is blank
@@ -49,7 +48,7 @@ def get_server_friendly_name():
     if server_name and server_name != plexpy.CONFIG.PMS_NAME:
         plexpy.CONFIG.__setattr__('PMS_NAME', server_name)
         plexpy.CONFIG.write()
-        logger.info("Tautulli Pmsconnect :: Server name retrieved.")
+        logger.info("Tautullby Emby :: Server name retrieved.")
 
     return server_name
 
@@ -63,295 +62,10 @@ _PARENT_METADATA_TTL = 300  # seconds
 _PARENT_METADATA_CACHE_MAX = 512
 
 
-class PmsConnect(object):
+class PmsConnect(EmbyMediaMixin, EmbyServer):
     """
     Retrieve data from Plex Server
     """
-
-    def __init__(self, url=None, token=None):
-        self.url = url
-        self.token = token
-
-        if not self.url and plexpy.CONFIG.PMS_URL:
-            self.url = plexpy.CONFIG.PMS_URL
-        elif not self.url:
-            self.url = 'http://{hostname}:{port}'.format(hostname=plexpy.CONFIG.PMS_IP,
-                                                         port=plexpy.CONFIG.PMS_PORT)
-        self.timeout = plexpy.CONFIG.PMS_TIMEOUT
-
-        if not self.token:
-            # Check if we should use the admin token, or the guest server token
-            if session.get_session_user_id():
-                user_data = users.Users()
-                user_tokens = user_data.get_tokens(user_id=session.get_session_user_id())
-                self.token = user_tokens['server_token']
-            else:
-                self.token = plexpy.CONFIG.PMS_TOKEN
-
-        self.ssl_verify = plexpy.CONFIG.VERIFY_SSL_CERT
-
-        self.request_handler = http_handler.HTTPHandler(urls=self.url,
-                                                        token=self.token,
-                                                        timeout=self.timeout,
-                                                        ssl_verify=self.ssl_verify)
-
-    def get_sessions(self, output_format=''):
-        """
-        Return current sessions.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/status/sessions'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_sessions_terminate(self, session_id='', reason=''):
-        """
-        Return current sessions.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/status/sessions/terminate?sessionId=%s&reason=%s' % (session_id, quote_plus(reason))
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    return_response=True)
-
-        return request
-
-    def get_metadata(self, rating_key='', output_format=''):
-        """
-        Return metadata for request item.
-
-        Parameters required:    rating_key { Plex ratingKey }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/metadata/' + rating_key + '?includeMarkers=1'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_epg_metadata(self, epg_key='', output_format=''):
-        """
-        Return epg metadata for request item.
-
-        Parameters required:    epg_key { Plex key }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = epg_key
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format,
-                                                    raise_errors=False)
-
-        return request
-
-    def get_metadata_children(self, rating_key='', collection=False, output_format=''):
-        """
-        Return metadata for children of the request item.
-
-        Parameters required:    rating_key { Plex ratingKey }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/{}/{}/children'.format(
-            'collections' if collection else 'metadata', rating_key
-        )
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_metadata_grandchildren(self, rating_key='', output_format=''):
-        """
-        Return metadata for graandchildren of the request item.
-
-        Parameters required:    rating_key { Plex ratingKey }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/metadata/' + rating_key + '/grandchildren'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_playlist_items(self, rating_key='', output_format=''):
-        """
-        Return metadata for items of the requested playlist.
-
-        Parameters required:    rating_key { Plex ratingKey }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/playlists/' + rating_key + '/items'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_recently_added(self, start='0', count='0', output_format=''):
-        """
-        Return list of recently added items.
-
-        Parameters required:    count { number of results to return }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/recentlyAdded?X-Plex-Container-Start=%s&X-Plex-Container-Size=%s' % (start, count)
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_library_recently_added(self, section_id='', start='0', count='0', output_format=''):
-        """
-        Return list of recently added items.
-
-        Parameters required:    count { number of results to return }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/sections/%s/recentlyAdded?X-Plex-Container-Start=%s&X-Plex-Container-Size=%s' % (section_id, start, count)
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_children_list_related(self, rating_key='', output_format=''):
-        """
-        Return list of related children in requested collection item.
-
-        Parameters required:    rating_key { ratingKey of parent }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/hubs/metadata/' + rating_key + '/related'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_childrens_list(self, rating_key='', output_format=''):
-        """
-        Return list of children in requested library item.
-
-        Parameters required:    rating_key { ratingKey of parent }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/metadata/' + rating_key + '/allLeaves'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_server_list(self, output_format=''):
-        """
-        Return list of local servers.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/servers'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_server_prefs(self, output_format=''):
-        """
-        Return the local servers preferences.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/:/prefs'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_local_server_identity(self, output_format=''):
-        """
-        Return the local server identity.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/identity'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_libraries_list(self, output_format=''):
-        """
-        Return list of libraries on server.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/sections'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_library_list(self, section_id='', list_type='all', start=0, count=0, sort_type='',
-                         label_key='', output_format=''):
-        """
-        Return list of items in library on server.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        start = 'X-Plex-Container-Start=' + str(start)
-        count = 'X-Plex-Container-Size=' + str(count)
-        label_key = '&label=' + label_key if label_key else ''
-
-        uri = ('/library/sections/' + section_id + '/' + list_type + '?'
-               + start + '&' + count + sort_type + label_key)
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
 
     def fetch_library_list(self, section_id='', list_type='all', count='', sort_type='',
                            label_key='', output_format=''):
@@ -376,7 +90,7 @@ class PmsConnect(object):
                 library_count = int(helpers.get_xml_attr(_xml_head[0], 'totalSize'))
                 xml_head.extend(_xml_head)
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to parse XML for fetch_library_list: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to parse XML for fetch_library_list: %s." % e)
                 return xml_head
 
             start += _count
@@ -385,164 +99,6 @@ class PmsConnect(object):
                 break
 
         return xml_head
-
-    def get_library_labels(self, section_id='', output_format=''):
-        """
-        Return list of labels for a library on server.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/library/sections/' + section_id + '/label'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_sync_item(self, sync_id='', output_format=''):
-        """
-        Return sync item details.
-
-        Parameters required:    sync_id { unique sync id for item }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/sync/items/' + sync_id
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_sync_transcode_queue(self, output_format=''):
-        """
-        Return sync transcode queue.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/sync/transcodeQueue'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_search(self, query='', limit='', output_format=''):
-        """
-        Return search results.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/hubs/search?query=' + quote(query.encode('utf8')) + '&includeCollections=1'
-        if limit:
-            uri += '&limit=' + limit
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_account(self, output_format=''):
-        """
-        Return account details.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/myplex/account'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def put_refresh_reachability(self):
-        """
-        Refresh Plex remote access port mapping.
-
-        Optional parameters:    None
-
-        Output: None
-        """
-        uri = '/myplex/refreshReachability'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='PUT')
-
-        return request
-
-    def put_updater(self, output_format=''):
-        """
-        Refresh updater status.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/updater/check?download=0'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='PUT',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_updater(self, output_format=''):
-        """
-        Return updater status.
-
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/updater/status'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_hub_recently_added(self, start='0', count='0', media_type='', other_video=False, output_format=''):
-        """
-        Return Plex hub recently added.
-
-        Parameters required:    start { item number to start from }
-                                count { number of results to return }
-                                media_type { str }
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        personal = '&personal=1' if other_video else ''
-        uri = '/hubs/home/recentlyAdded?X-Plex-Container-Start=%s&X-Plex-Container-Size=%s&type=%s%s' \
-              % (start, count, media_type, personal)
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
-
-    def get_dvrs(self, output_format=''):
-        """
-        Return Plex dvrs.
-
-        Parameters required:
-        Optional parameters:    output_format { dict, json }
-
-        Output: array
-        """
-        uri = '/livetv/dvrs'
-        request = self.request_handler.make_request(uri=uri,
-                                                    request_type='GET',
-                                                    output_format=output_format)
-
-        return request
 
     def get_recently_added_details(self, start='0', count='0',  media_type='', section_id=''):
         """
@@ -581,7 +137,7 @@ class PmsConnect(object):
         try:
             xml_head = recent.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_recently_added: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_recently_added: %s." % e)
             return {'recently_added': []}
 
         for a in xml_head:
@@ -741,10 +297,9 @@ class PmsConnect(object):
             metadata_xml = self.get_metadata(str(rating_key), output_format='xml')
         elif sync_id:
             metadata_xml = self.get_sync_item(str(sync_id), output_format='xml')
-        elif plex_guid.startswith(('plex://movie', 'plex://episode')):
+        elif plex_guid.startswith('emby://'):
             rating_key = plex_guid.rsplit('/', 1)[-1]
-            plextv_metadata = PmsConnect(url='https://metadata.provider.plex.tv', token=plexpy.CONFIG.PMS_TOKEN)
-            metadata_xml = plextv_metadata.get_metadata(rating_key, output_format='xml')
+            metadata_xml = self.get_metadata(rating_key, output_format='xml')
         elif epg_key:
             metadata_xml = self.get_epg_metadata(epg_key, output_format='xml')
         else:
@@ -753,7 +308,7 @@ class PmsConnect(object):
         try:
             xml_head = metadata_xml.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_metadata_details: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_metadata_details: %s." % e)
             return {}
 
         for a in xml_head:
@@ -772,7 +327,7 @@ class PmsConnect(object):
             elif a.getElementsByTagName('Playlist'):
                 metadata_main_list = a.getElementsByTagName('Playlist')
             else:
-                logger.warn("Tautulli Pmsconnect :: Metadata failed for rating_key %s." % rating_key)
+                logger.warn("Tautullby Emby :: Metadata failed for rating_key %s." % rating_key)
                 return {}
 
             if (sync_id or rating_key) and len(metadata_main_list) > 1:
@@ -781,7 +336,7 @@ class PmsConnect(object):
                     (m for m in metadata_main_list
                      if helpers.get_xml_attr(m, 'ratingKey') == str(rating_key)), None)
                 if metadata_main is None:
-                    logger.warn("Tautulli Pmsconnect :: Metadata failed for rating_key %s." % rating_key)
+                    logger.warn("Tautullby Emby :: Metadata failed for rating_key %s." % rating_key)
                     return {}
             else:
                 metadata_main = metadata_main_list[0]
@@ -790,8 +345,10 @@ class PmsConnect(object):
             if metadata_main.nodeName == 'Directory' and metadata_type == 'photo':
                 metadata_type = 'photo_album'
 
-            section_id = helpers.get_xml_attr(a, 'librarySectionID') or section_id
-            library_name = helpers.get_xml_attr(a, 'librarySectionTitle')
+            section_id = (helpers.get_xml_attr(metadata_main, 'librarySectionID')
+                          or helpers.get_xml_attr(a, 'librarySectionID') or section_id)
+            library_name = (helpers.get_xml_attr(metadata_main, 'librarySectionTitle')
+                            or helpers.get_xml_attr(a, 'librarySectionTitle'))
 
             if not library_name and section_id:
                 library_data = libraries.Libraries().get_details(section_id)
@@ -1592,18 +1149,9 @@ class PmsConnect(object):
                         metadata[key] = epg_metadata[key]
                     metadata['originally_available_at'] = helpers.timestamp_to_YMDHMS(epg_metadata['media_info'][0]['begins_at'], sep=True, ymd=True)
                     break
-        # Get additional metadata from metadata.provider.plex.tv
-        elif not plex_guid and metadata['live']:
+        elif metadata['live']:
             metadata['section_id'] = common.LIVE_TV_SECTION_ID
             metadata['library_name'] = common.LIVE_TV_SECTION_NAME
-
-            plextv_metadata = self.get_metadata_details(plex_guid=metadata['guid'])
-            if plextv_metadata:
-                keys_to_update = ['summary', 'rating', 'thumb', 'grandparent_thumb', 'duration',
-                                  'guid', 'grandparent_guid', 'genres']
-                for key in keys_to_update:
-                    metadata[key] = plextv_metadata[key]
-                metadata['originally_available_at'] = helpers.iso_to_YMD(plextv_metadata['originally_available_at'])
 
         if metadata and media_info:
             medias = []
@@ -1749,7 +1297,7 @@ class PmsConnect(object):
                     with open(out_file_path, 'w') as outFile:
                         json.dump(metadata, outFile)
                 except (IOError, ValueError) as e:
-                    logger.error("Tautulli Pmsconnect :: Unable to create cache file for metadata (sessionKey %s): %s"
+                    logger.error("Tautullby Emby :: Unable to create cache file for metadata (sessionKey %s): %s"
                                  % (cache_key, e))
 
             return metadata
@@ -1777,7 +1325,7 @@ class PmsConnect(object):
             try:
                 xml_head = metadata.getElementsByTagName('MediaContainer')
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_metadata_children: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to parse XML for get_metadata_children: %s." % e)
                 return []
 
         metadata_list = []
@@ -1829,7 +1377,7 @@ class PmsConnect(object):
         try:
             xml_head = libraries_data.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_library_metadata_details: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_library_metadata_details: %s." % e)
             return []
 
         metadata_list = []
@@ -1863,7 +1411,7 @@ class PmsConnect(object):
 
         return metadata_list
 
-    def get_current_activity(self, skip_cache_key=None, session_key=None):
+    def get_current_activity(self, skip_cache_key=None, session_key=None, include_stale_paused=False):
         """
         Return processed and validated session list.
 
@@ -1876,12 +1424,12 @@ class PmsConnect(object):
 
         Output: array
         """
-        session_data = self.get_sessions(output_format='xml')
+        session_data = self.get_sessions(output_format='xml', include_stale_paused=include_stale_paused)
 
         try:
             xml_head = session_data.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_current_activity: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_current_activity: %s." % e)
             return []
 
         session_list = []
@@ -1986,9 +1534,13 @@ class PmsConnect(object):
             session_info = session.getElementsByTagName('Session')[0]
 
             session_details = {'session_id': helpers.get_xml_attr(session_info, 'id'),
+                            'can_terminate': helpers.get_xml_attr(session_info, 'canTerminate') == '1',
                                'bandwidth': helpers.get_xml_attr(session_info, 'bandwidth'),
                                'location': helpers.get_xml_attr(session_info, 'location')
                                }
+            last_activity = helpers.cast_to_int(helpers.get_xml_attr(session_info, 'lastActivityAt'))
+            if last_activity > 0:
+                session_details['_emby_last_activity_at'] = last_activity
         else:
             session_details = {'session_id': '',
                                'bandwidth': '',
@@ -2208,14 +1760,12 @@ class PmsConnect(object):
                                 'stream_subtitle_transient': 0
                                 }
 
-        # Get the bif thumbnail
+        bif_thumb = helpers.get_xml_attr(stream_media_parts_info, 'preview')
         indexes = helpers.get_xml_attr(stream_media_parts_info, 'indexes')
         view_offset = helpers.get_xml_attr(session, 'viewOffset')
-        if indexes == 'sd':
+        if not bif_thumb and indexes == 'sd':
             part_id = helpers.get_xml_attr(stream_media_parts_info, 'id')
             bif_thumb = '/library/parts/{part_id}/indexes/sd/{view_offset}'.format(part_id=part_id, view_offset=view_offset)
-        else:
-            bif_thumb = ''
 
         if helpers.cast_to_int(video_details['stream_video_width']) >= 3840:
             stream_video_resolution = '4k'
@@ -2500,51 +2050,6 @@ class PmsConnect(object):
 
         return session_output
 
-    def terminate_session(self, session_key='', session_id='', message=''):
-        """
-        Terminates a streaming session.
-        """
-        plex_tv = plextv.PlexTV()
-        if not plex_tv.get_plexpass_status():
-            msg = 'No Plex Pass subscription'
-            logger.error("Tautulli Pmsconnect :: Failed to terminate session: %s." % msg)
-            return msg
-
-        message = message.encode('utf-8') or 'The server owner has ended the stream.'
-
-        ap = activity_processor.ActivityProcessor()
-
-        if session_key:
-            session = ap.get_session_by_key(session_key=session_key)
-            if session and not session_id:
-                session_id = session['session_id']
-            elif session:
-                live = self.get_current_activity(session_key=session_key) or {}
-                if session_id not in [s['session_id'] for s in live.get('sessions', [])]:
-                    session = None
-
-        elif session_id:
-            session = ap.get_session_by_id(session_id=session_id)
-            if session and not session_key:
-                session_key = session['session_key']
-
-        else:
-            session = session_key = session_id = None
-
-        if not session:
-            msg = 'Invalid session_key (%s) or session_id (%s)' % (session_key, session_id)
-            logger.error("Tautulli Pmsconnect :: Failed to terminate session: %s." % msg)
-            return msg
-
-        if session_id:
-            logger.info("Tautulli Pmsconnect :: Terminating session %s (session_id %s)." % (session_key, session_id))
-            response = self.get_sessions_terminate(session_id=session_id, reason=message)
-            return response.ok
-        else:
-            msg = 'Missing session_id'
-            logger.error("Tautulli Pmsconnect :: Failed to terminate session: %s." % msg)
-            return msg
-
     def get_item_children(self, rating_key='', media_type=None, get_grandchildren=False):
         """
         Return processed and validated children list.
@@ -2579,7 +2084,7 @@ class PmsConnect(object):
             try:
                 xml_head = children_data.getElementsByTagName('MediaContainer')
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_item_children: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to parse XML for get_item_children: %s." % e)
                 return default_return
 
         children_list = []
@@ -2587,7 +2092,7 @@ class PmsConnect(object):
         for a in xml_head:
             if a.getAttribute('size'):
                 if a.getAttribute('size') == '0':
-                    logger.debug("Tautulli Pmsconnect :: No children data.")
+                    logger.debug("Tautullby Emby :: No children data.")
                     return default_return
 
             result_data = []
@@ -2696,7 +2201,7 @@ class PmsConnect(object):
         try:
             xml_head = children_data.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_item_children_related: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_item_children_related: %s." % e)
             return []
 
         children_results_list = {'movie': [],
@@ -2762,7 +2267,7 @@ class PmsConnect(object):
         try:
             xml_head = recent.getElementsByTagName('Server')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_server_list: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_server_list: %s." % e)
             return []
 
         server_info = []
@@ -2789,7 +2294,7 @@ class PmsConnect(object):
         try:
             xml_head = identity.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_local_server_identity: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_local_server_identity: %s." % e)
             return {}
 
         server_identity = {}
@@ -2814,7 +2319,7 @@ class PmsConnect(object):
             try:
                 xml_head = prefs.getElementsByTagName('Setting')
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_local_server_name: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to parse XML for get_local_server_name: %s." % e)
                 return ''
 
             pref_value = 'None'
@@ -2825,7 +2330,7 @@ class PmsConnect(object):
 
             return pref_value
         else:
-            logger.warn("Tautulli Pmsconnect :: Server preferences queried but no parameter received.")
+            logger.warn("Tautullby Emby :: Server preferences queried but no parameter received.")
             return None
 
     def get_server_children(self):
@@ -2839,7 +2344,7 @@ class PmsConnect(object):
         try:
             xml_head = libraries_data.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_libraries_list: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_libraries_list: %s." % e)
             return []
 
         libraries_list = []
@@ -2847,7 +2352,7 @@ class PmsConnect(object):
         for a in xml_head:
             if a.getAttribute('size'):
                 if a.getAttribute('size') == '0':
-                    logger.debug("Tautulli Pmsconnect :: No libraries data.")
+                    logger.debug("Tautullby Emby :: No libraries data.")
                     libraries_list = {'libraries_count': '0',
                                       'libraries_list': []
                                       }
@@ -2914,7 +2419,7 @@ class PmsConnect(object):
             try:
                 xml_head = library_data.getElementsByTagName('MediaContainer')
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_library_children_details: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to parse XML for get_library_children_details: %s." % e)
                 return []
 
         elif str(section_id).isdigit() or section_type == 'album':
@@ -2931,7 +2436,7 @@ class PmsConnect(object):
             )
 
         else:
-            logger.warn("Tautulli Pmsconnect :: get_library_children called by invalid section_id or rating_key provided.")
+            logger.warn("Tautullby Emby :: get_library_children called by invalid section_id or rating_key provided.")
             return []
 
 
@@ -2941,7 +2446,7 @@ class PmsConnect(object):
         for a in xml_head:
             if a.getAttribute('size'):
                 if a.getAttribute('size') == '0':
-                    logger.debug("Tautulli Pmsconnect :: No library data.")
+                    logger.debug("Tautullby Emby :: No library data.")
                     children_list = {'library_count': '0',
                                      'children_list': []
                                      }
@@ -3084,7 +2589,7 @@ class PmsConnect(object):
         try:
             xml_head = labels_data.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_library_label_details: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_library_label_details: %s." % e)
             return None
 
         labels_list = []
@@ -3092,7 +2597,7 @@ class PmsConnect(object):
         for a in xml_head:
             if a.getAttribute('size'):
                 if a.getAttribute('size') == '0':
-                    logger.debug("Tautulli Pmsconnect :: No labels data.")
+                    logger.debug("Tautullby Emby :: No labels data.")
                     return labels_list
 
             if a.getElementsByTagName('Directory'):
@@ -3105,69 +2610,6 @@ class PmsConnect(object):
 
         return labels_list
 
-    def get_image(self, img=None, width=1000, height=1500, opacity=None, background=None, blur=None,
-                  img_format='png', clip=False, refresh=False, **kwargs):
-        """
-        Return image data as array.
-        Array contains the image content type and image binary
-
-        Parameters required:    img { Plex image location }
-        Optional parameters:    width { the image width }
-                                height { the image height }
-                                opacity { the image opacity 0-100 }
-                                background { the image background HEX }
-                                blur { the image blur 0-100 }
-        Output: array
-        """
-
-        width = width or 1000
-        height = height or 1500
-
-        if img:
-            web_img = img.lower().startswith('http')
-            resource_img = img.startswith('/:/resources')
-
-            if refresh and not web_img and not resource_img:
-                img_split = img.split('/')
-                if img_split[-1].isdigit():
-                    img = '/'.join(img_split[:-1])
-                img = '{}/{}'.format(img.rstrip('/'), helpers.timestamp())
-
-            if web_img:
-                params = {'url': '%s' % img}
-            elif clip:
-                params = {'url': '%s&%s' % (img, urlencode({'X-Plex-Token': self.token}))}
-            else:
-                encoded_params = {'X-Plex-Token': self.token}
-                if 'composite' in img:
-                    encoded_params['width'] = width
-                    encoded_params['height'] = height
-                params = {'url': 'http://127.0.0.1:32400%s?%s' % (img, urlencode(encoded_params))}
-
-            params['width'] = width
-            params['height'] = height
-            params['format'] = img_format
-
-            if opacity:
-                params['opacity'] = opacity
-            if background:
-                params['background'] = background
-            if blur:
-                params['blur'] = blur
-
-            uri = '/photo/:/transcode?%s' % urlencode(params)
-            result = self.request_handler.make_request(uri=uri,
-                                                       request_type='GET',
-                                                       return_type=True)
-
-            if result is None:
-                return
-            else:
-                return result[0], result[1]
-
-        else:
-            logger.error("Tautulli Pmsconnect :: Image proxy queried but no input received.")
-
     def get_search_results(self, query='', limit=''):
         """
         Return processed list of search results.
@@ -3179,7 +2621,7 @@ class PmsConnect(object):
         try:
             xml_head = search_results.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_search_result: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_search_result: %s." % e)
             return []
 
         search_results_list = {'movie': [],
@@ -3263,7 +2705,7 @@ class PmsConnect(object):
                 section_id = metadata['section_id']
                 library_name = metadata['library_name']
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to get parent_rating_key for get_rating_keys_list: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to get parent_rating_key for get_rating_keys_list: %s." % e)
                 return {}
 
         elif media_type == 'episode' or media_type == 'track':
@@ -3274,7 +2716,7 @@ class PmsConnect(object):
                 section_id = metadata['section_id']
                 library_name = metadata['library_name']
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to get grandparent_rating_key for get_rating_keys_list: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to get grandparent_rating_key for get_rating_keys_list: %s." % e)
                 return {}
 
         elif media_type == 'show' or media_type == 'artist':
@@ -3284,7 +2726,7 @@ class PmsConnect(object):
                 section_id = metadata['section_id']
                 library_name = metadata['library_name']
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to get grandparent_rating_key for get_rating_keys_list: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to get grandparent_rating_key for get_rating_keys_list: %s." % e)
                 return {}
 
 
@@ -3302,7 +2744,7 @@ class PmsConnect(object):
             try:
                 xml_head = metadata.getElementsByTagName('MediaContainer')
             except Exception as e:
-                logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_rating_keys_list: %s." % e)
+                logger.warn("Tautullby Emby :: Unable to parse XML for get_rating_keys_list: %s." % e)
                 return {}
 
         for a in xml_head:
@@ -3328,7 +2770,7 @@ class PmsConnect(object):
                     try:
                         xml_head = metadata.getElementsByTagName('MediaContainer')
                     except Exception as e:
-                        logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_rating_keys_list: %s." % e)
+                        logger.warn("Tautullby Emby :: Unable to parse XML for get_rating_keys_list: %s." % e)
                         return {}
 
                     for a in xml_head:
@@ -3368,96 +2810,12 @@ class PmsConnect(object):
 
         return key_list
 
-    def get_server_response(self):
-        account_data = self.get_account(output_format='xml')
-
-        try:
-            xml_head = account_data.getElementsByTagName('MyPlex')
-        except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_server_response: %s." % e)
-            return None
-
-        server_response = {}
-
-        for a in xml_head:
-            server_response = {'mapping_state': helpers.get_xml_attr(a, 'mappingState'),
-                               'mapping_error': helpers.get_xml_attr(a, 'mappingError'),
-                               'sign_in_state': helpers.get_xml_attr(a, 'signInState'),
-                               'public_address': helpers.get_xml_attr(a, 'publicAddress'),
-                               'public_port': helpers.get_xml_attr(a, 'publicPort'),
-                               'private_address': helpers.get_xml_attr(a, 'privateAddress'),
-                               'private_port': helpers.get_xml_attr(a, 'privatePort')
-                               }
-
-            if server_response['mapping_state'] == 'unknown':
-                server_response['reason'] = 'Plex remote access port mapping unknown'
-            elif server_response['mapping_state'] not in ('mapped', 'waiting'):
-                server_response['reason'] = 'Plex remote access port not mapped'
-            elif server_response['mapping_error'] == 'unreachable':
-                server_response['reason'] = 'Plex remote access port mapped, ' \
-                                            'but the port is unreachable from Plex.tv'
-            elif server_response['mapping_error'] == 'publisherror':
-                server_response['reason'] = 'Plex remote access port mapped, ' \
-                                            'but failed to publish the port to Plex.tv'
-            else:
-                server_response['reason'] = ''
-
-        return server_response
-
-    def get_update_staus(self):
-        # Refresh the Plex updater status first
-        self.put_updater()
-        updater_status = self.get_updater(output_format='xml')
-
-        try:
-            xml_head = updater_status.getElementsByTagName('MediaContainer')
-        except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_update_staus: %s." % e)
-
-            # Catch the malformed XML on certain PMX version.
-            # XML parser helper returns empty list if there is an error parsing XML
-            if updater_status == []:
-                logger.warn("Plex API updater XML is broken on the current PMS version. Please update your PMS manually.")
-                logger.info("Tautulli is unable to check for Plex updates. Disabling check for Plex updates.")
-
-                # Disable check for Plex updates
-                plexpy.CONFIG.MONITOR_PMS_UPDATES = 0
-                plexpy.initialize_scheduler()
-                plexpy.CONFIG.write()
-
-            return {}
-
-        updater_info = {}
-        for a in xml_head:
-            if a.getElementsByTagName('Release'):
-                release = a.getElementsByTagName('Release')
-                for item in release:
-                    updater_info = {'can_install': helpers.get_xml_attr(a, 'canInstall'),
-                                    'download_url': helpers.get_xml_attr(a, 'downloadURL'),
-                                    'version': helpers.get_xml_attr(item, 'version'),
-                                    'state': helpers.get_xml_attr(item, 'state'),
-                                    'changelog': helpers.get_xml_attr(item, 'fixed')
-                                    }
-
-        return updater_info
-
     def set_server_version(self):
         identity = self.get_server_identity()
         version = identity.get('version', plexpy.CONFIG.PMS_VERSION)
 
         plexpy.CONFIG.__setattr__('PMS_VERSION', version)
         plexpy.CONFIG.write()
-
-    def get_server_update_channel(self):
-        if plexpy.CONFIG.PMS_UPDATE_CHANNEL == 'plex':
-            update_channel_value = self.get_server_pref('ButlerUpdateChannel')
-
-            if update_channel_value == '8':
-                return 'beta'
-            else:
-                return 'public'
-
-        return plexpy.CONFIG.PMS_UPDATE_CHANNEL
 
     @staticmethod
     def get_dynamic_range(stream):
@@ -3501,7 +2859,7 @@ class PmsConnect(object):
         try:
             xml_head = dvrs_xml.getElementsByTagName('MediaContainer')
         except Exception as e:
-            logger.warn("Tautulli Pmsconnect :: Unable to parse XML for get_dvrs_list: %s." % e)
+            logger.warn("Tautullby Emby :: Unable to parse XML for get_dvrs_list: %s." % e)
             return []
 
         dvrs_output = []

@@ -12,15 +12,17 @@ from xml.sax.saxutils import escape
 
 HERE = Path(__file__).resolve().parent
 CHANGELOG = HERE.parents[1] / 'CHANGELOG.md'
-METAINFO = HERE / 'com.tautulli.Tautulli.metainfo.xml'
+METAINFO = HERE / 'io.github.flawkee.Tautullby.metainfo.xml'
 COUNT = 10
-URL = 'https://github.com/Tautulli/Tautulli/releases/tag/v{}'
+URL = 'https://github.com/Flawkee/Tautullby/releases/tag/v{}'
 
 
 def parse(text):
     """Return [(version, date, [(section, [items])])] for stable releases, newest first."""
     releases, sections = [], None
     for line in text.splitlines():
+        if line == '<!-- Upstream Tautulli releases -->':
+            break
         if line.startswith('## '):
             m = re.match(r'## v([\d.]+) \((\d{4}-\d{2}-\d{2})\)$', line)
             sections = [] if m else None

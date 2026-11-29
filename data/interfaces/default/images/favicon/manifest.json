@@ -1,6 +1,6 @@
 {
-    "name": "Tautulli: Monitor your Plex Media Server",
-    "short_name": "Tautulli",
+    "name": "Tautullby: Monitor your Plex Media Server",
+    "short_name": "Tautullby",
     "Description": "A Python based monitoring and tracking tool for Plex Media Server.",
     "start_url": "../../",
     "scope": "../../",

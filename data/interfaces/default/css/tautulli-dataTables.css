@@ -98,7 +98,7 @@ table.display tr:hover a {
 	text-decoration:none;
 }
 table.display td:hover a {
-	color: #E5A00D;
+	color: #52b54b;
 }
 table.display thead tr:hover {
 	background-color: #212121;
@@ -365,14 +365,14 @@ table.display tr.shown + tr table[id^='history_child'] td:hover a,
 table.display tr.shown + tr table[id^='history_child'] td:hover a .fa,
 table.display tr.shown + tr table[id^='media_info_child'] > tr > td:hover a,
 table.display tr.shown + tr table[id^='media_info_child'] tr.shown + tr table[id^='media_info_child'] td:hover a {
-    color: #cc7b19;
+    color: #69c362;
 }
 table.display tr.shown + tr .pagination > .disabled > a,
 table.display tr.shown + tr .pagination > .disabled > a:hover {
     color: #444444;
 }
 table.display tr.shown + tr .pagination > li > a:hover {
-    color: #e9a049;
+    color: #69c362;
 }
 /* Fallback for browsers that don't support :has() */
 table.display td {

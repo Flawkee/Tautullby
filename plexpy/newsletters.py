@@ -20,6 +20,7 @@ import json
 from itertools import groupby
 import os
 import re
+from urllib.parse import urlencode
 
 import arrow
 from mako.lookup import TemplateLookup
@@ -31,35 +32,29 @@ from plexpy import database
 from plexpy import helpers
 from plexpy import libraries
 from plexpy import logger
-from plexpy import newsletter_handler
+from plexpy import newsletter_handler, newsletter_delivery, newsletter_reporting
 from plexpy import pmsconnect
 from plexpy.notifiers import send_notification, EMAIL
 
 
-AGENT_IDS = {
-    'recently_added': 0
-}
+AGENT_IDS = {'recently_added': 0, 'most_watched': 1, 'viewing_recap': 2, 'catch_up': 3}
+PERSONAL_AGENT_IDS = (AGENT_IDS['viewing_recap'], AGENT_IDS['catch_up'])
+CALENDAR_AGENT_IDS = (AGENT_IDS['most_watched'], *PERSONAL_AGENT_IDS)
 
 
 def available_newsletter_agents():
-    agents = [
-        {
-            'label': 'Recently Added',
-            'name': 'recently_added',
-            'id': AGENT_IDS['recently_added'],
-            'class': RecentlyAdded,
-        }
-    ]
-
-    return agents
+    classes = {'recently_added': RecentlyAdded, 'most_watched': MostWatched,
+               'viewing_recap': ViewingRecap, 'catch_up': CatchUp}
+    return [{'label': cls.NAME, 'name': name, 'id': AGENT_IDS[name], 'class': cls}
+            for name, cls in classes.items()]
 
 
 def available_notification_actions():
     actions = [{'label': 'Schedule',
                 'name': 'on_cron',
                 'description': 'Trigger a notification on a certain schedule.',
-                'subject': 'Tautulli Newsletter',
-                'body': 'Tautulli Newsletter',
+                'subject': 'Tautullby Newsletter',
+                'body': 'Tautullby Newsletter',
                 'message': '',
                 'icon': 'fa-calendar',
                 'media_types': ('newsletter',)
@@ -114,9 +109,11 @@ def delete_newsletter(newsletter_id=None):
     db = database.MonitorDatabase()
 
     if str(newsletter_id).isdigit():
-        logger.info("Tautulli Newsletters :: Deleting newsletter_id %s from the database."
+        logger.info("Tautullby Newsletters :: Deleting newsletter_id %s from the database."
                     % newsletter_id)
-        result = db.action("DELETE FROM newsletters WHERE id = ?", args=[newsletter_id])
+        db.action("DELETE FROM newsletters WHERE id = ?", args=[newsletter_id])
+        if newsletter_handler.NEWSLETTER_SCHED is not None:
+            newsletter_handler.schedule_newsletter_job(f'newsletter-{newsletter_id}', remove_job=True)
         return True
     else:
         return False
@@ -126,7 +123,7 @@ def get_newsletter_config(newsletter_id=None, mask_passwords=False, load_config_
     if str(newsletter_id).isdigit():
         newsletter_id = int(newsletter_id)
     else:
-        logger.error("Tautulli Newsletters :: Unable to retrieve newsletter config: invalid newsletter_id %s."
+        logger.error("Tautullby Newsletters :: Unable to retrieve newsletter config: invalid newsletter_id %s."
                      % newsletter_id)
         return None
 
@@ -143,7 +140,7 @@ def get_newsletter_config(newsletter_id=None, mask_passwords=False, load_config_
                                            config=config,
                                            email_config=email_config)
     except Exception as e:
-        logger.exception("Tautulli Newsletters :: Failed to get newsletter config options: %s." % e)
+        logger.exception("Tautullby Newsletters :: Failed to get newsletter config options: %s." % e)
         return
 
     if mask_passwords:
@@ -165,14 +162,14 @@ def add_newsletter_config(agent_id=None, **kwargs):
     if str(agent_id).isdigit():
         agent_id = int(agent_id)
     else:
-        logger.error("Tautulli Newsletters :: Unable to add new newsletter: invalid agent_id %s."
+        logger.error("Tautullby Newsletters :: Unable to add new newsletter: invalid agent_id %s."
                      % agent_id)
         return False
 
     agent = next((a for a in available_newsletter_agents() if a['id'] == agent_id), None)
 
     if not agent:
-        logger.error("Tautulli Newsletters :: Unable to retrieve new newsletter agent: invalid agent_id %s."
+        logger.error("Tautullby Newsletters :: Unable to retrieve new newsletter agent: invalid agent_id %s."
                      % agent_id)
         return False
 
@@ -195,19 +192,22 @@ def add_newsletter_config(agent_id=None, **kwargs):
     try:
         db.upsert(table_name='newsletters', key_dict=keys, value_dict=values)
         newsletter_id = db.last_insert_id()
-        logger.info("Tautulli Newsletters :: Added new newsletter agent: %s (newsletter_id %s)."
+        if agent['id'] in CALENDAR_AGENT_IDS:
+            db.action('UPDATE newsletters SET cron = ? WHERE id = ?',
+                      [newsletter_reporting.calendar_cron(agent_class.config), newsletter_id])
+        logger.info("Tautullby Newsletters :: Added new newsletter agent: %s (newsletter_id %s)."
                     % (agent['label'], newsletter_id))
         blacklist_logger()
         return newsletter_id
     except Exception as e:
-        logger.exception("Tautulli Newsletters :: Unable to add newsletter agent: %s." % e)
+        logger.exception("Tautullby Newsletters :: Unable to add newsletter agent: %s." % e)
         return False
 
 
 def set_newsletter_config(newsletter_id=None, **kwargs):
     newsletter = get_newsletter_config(newsletter_id=newsletter_id)
     if not newsletter:
-        logger.error("Tautulli Newsletters :: Unable to update newsletter agent: invalid newsletter_id %s."
+        logger.error("Tautullby Newsletters :: Unable to update newsletter agent: invalid newsletter_id %s."
                      % newsletter_id)
         return False
 
@@ -244,8 +244,15 @@ def set_newsletter_config(newsletter_id=None, **kwargs):
         newsletter['message'] = kwargs['message']
     if cron := kwargs.get('cron'):
         newsletter['cron'] = cron
-    if active := kwargs.get('active'):
-        newsletter['active'] = active
+    if 'active' in kwargs:
+        newsletter['active'] = int(helpers.bool_true(kwargs['active']))
+
+    if newsletter['agent_id'] in CALENDAR_AGENT_IDS:
+        agent = get_agent_class(newsletter['agent_id'], config=newsletter['config'])
+        if not agent.valid_schedule():
+            return False
+        newsletter['cron'] = newsletter_reporting.calendar_cron(agent.config)
+        newsletter['config'].update(formatted=1, save_only=0, custom_cron=0)
 
     keys = {'id': newsletter_id}
     values = {
@@ -263,13 +270,13 @@ def set_newsletter_config(newsletter_id=None, **kwargs):
     db = database.MonitorDatabase()
     try:
         db.upsert(table_name='newsletters', key_dict=keys, value_dict=values)
-        logger.info("Tautulli Newsletters :: Updated newsletter agent: %s (newsletter_id %s)."
+        logger.info("Tautullby Newsletters :: Updated newsletter agent: %s (newsletter_id %s)."
                     % (newsletter['agent_label'], newsletter_id))
         newsletter_handler.schedule_newsletters(newsletter_id=newsletter_id)
         blacklist_logger()
         return True
     except Exception as e:
-        logger.exception("Tautulli Newsletters :: Unable to update newsletter agent: %s." % e)
+        logger.exception("Tautullby Newsletters :: Unable to update newsletter agent: %s." % e)
         return False
 
 
@@ -287,26 +294,26 @@ def blacklist_logger():
 def serve_template(template_name, **kwargs):
     interface_dir = os.path.join(str(plexpy.PROG_DIR), 'data/interfaces/')
     default_dir = os.path.join(str(interface_dir), plexpy.CONFIG.NEWSLETTER_TEMPLATES)
-    custom_dir = plexpy.CONFIG.NEWSLETTER_CUSTOM_DIR
+    custom_dir = None if template_name == 'viewing_report.html' else plexpy.CONFIG.NEWSLETTER_CUSTOM_DIR
     output_dir = plexpy.CONFIG.NEWSLETTER_DIR or os.path.join(plexpy.DATA_DIR, 'newsletters')
 
     if custom_dir and helpers.is_subdir(custom_dir, output_dir):
-        logger.error("Tautulli Newsletters :: The custom newsletter template directory overlaps the newsletter "
+        logger.error("Tautullby Newsletters :: The custom newsletter template directory overlaps the newsletter "
                      "directory. Using default templates instead.")
         custom_dir = None
 
     if custom_dir:
         if helpers.allow_mount(custom_dir):
-            logger.info("Tautulli Newsletters :: Using custom newsletter template directory.")
+            logger.info("Tautullby Newsletters :: Using custom newsletter template directory.")
             template_dir = custom_dir
         else:
-            logger.warn("Tautulli Newsletters :: Custom newsletter template directory is on a mounted path "
+            logger.warn("Tautullby Newsletters :: Custom newsletter template directory is on a mounted path "
                         "which is not allowed. Using default templates instead.")
             template_dir = default_dir
     else:
         template_dir = default_dir
 
-        if not plexpy.CONFIG.NEWSLETTER_INLINE_STYLES:
+        if not plexpy.CONFIG.NEWSLETTER_INLINE_STYLES and template_name != 'viewing_report.html':
             template_name = template_name.replace('.html', '.internal.html')
 
     _hplookup = TemplateLookup(directories=[template_dir], default_filters=['unicode', 'h'])
@@ -315,7 +322,7 @@ def serve_template(template_name, **kwargs):
         template = _hplookup.get_template(template_name)
         return template.render(**kwargs), False
     except:
-        logger.exception("Tautulli Newsletters :: Failed to render newsletter template '%s'." % template_name)
+        logger.exception("Tautullby Newsletters :: Failed to render newsletter template '%s'." % template_name)
         return exceptions.html_error_template().render(), True
 
 
@@ -344,9 +351,9 @@ class Newsletter(object):
                        'filename': '',
                        'save_only': 0}
     _DEFAULT_EMAIL_CONFIG = EMAIL().return_default_config()
-    _DEFAULT_EMAIL_CONFIG['from_name'] = 'Tautulli Newsletter'
+    _DEFAULT_EMAIL_CONFIG['from_name'] = 'Tautullby Newsletter'
     _DEFAULT_EMAIL_CONFIG['notifier_id'] = 0
-    _DEFAULT_SUBJECT = 'Tautulli Newsletter'
+    _DEFAULT_SUBJECT = 'Tautullby Newsletter'
     _DEFAULT_BODY = 'View the newsletter here: {newsletter_url}'
     _DEFAULT_MESSAGE = ''
     _DEFAULT_FILENAME = 'newsletter_{newsletter_uuid}.html'
@@ -423,7 +430,7 @@ class Newsletter(object):
 
     def _validate_config(self, config=None, default=None):
         if config is None:
-            return default
+            return default.copy()
 
         new_config = {}
         for k, v in default.items():
@@ -476,7 +483,7 @@ class Newsletter(object):
         return self._generate_newsletter()
 
     def _generate_newsletter(self):
-        logger.info("Tautulli Newsletters :: Generating newsletter%s." % (' preview' if self.is_preview else ''))
+        logger.info("Tautullby Newsletters :: Generating newsletter%s." % (' preview' if self.is_preview else ''))
 
         newsletter_rendered, self.template_error = serve_template(
             template_name=self._TEMPLATE,
@@ -492,21 +499,21 @@ class Newsletter(object):
         if self.template_error:
             return newsletter_rendered
 
-        # Force Tautulli footer
+        # Force Tautullby footer
         if '<!-- FOOTER MESSAGE - DO NOT REMOVE -->' in newsletter_rendered:
             newsletter_rendered = newsletter_rendered.replace(
                 '<!-- FOOTER MESSAGE - DO NOT REMOVE -->',
-                'Newsletter generated by <a href="https://tautulli.com" target="_blank" '
-                'style="text-decoration: underline;color: inherit;font-size: inherit;">Tautulli</a>.'
+                'Newsletter generated by <a href="https://github.com/Flawkee/Tautullby" target="_blank" '
+                'style="text-decoration: underline;color: inherit;font-size: inherit;">Tautullby</a>.'
             )
 
         else:
             msg = ('<div style="text-align: center;padding-top: 100px;padding-bottom: 100px;">'
                    '<p style="font-family: \'Open Sans\', Helvetica, Arial, sans-serif;color: #282A2D;'
                    'font-size: 18px;line-height: 30px;">'
-                   'The Tautulli newsletter footer was removed from the newsletter template.<br>'
+                   'The Tautullby newsletter footer was removed from the newsletter template.<br>'
                    'Please leave the footer in place as it is unobtrusive and supports '
-                   '<a href="https://tautulli.com" target="_blank">Tautulli</a>.<br>Thank you.'
+                   '<a href="https://github.com/Flawkee/Tautullby" target="_blank">Tautullby</a>.<br>Thank you.'
                    '</p></div>')
             newsletter_rendered = re.sub(r'(<body.*?>)', r'\1' + msg, newsletter_rendered)
 
@@ -516,11 +523,11 @@ class Newsletter(object):
         self.newsletter = self._generate_newsletter()
 
         if self.template_error:
-            logger.error("Tautulli Newsletters :: %s newsletter failed to render template. Newsletter not sent." % self.NAME)
+            logger.error("Tautullby Newsletters :: %s newsletter failed to render template. Newsletter not sent." % self.NAME)
             return False
 
         if not self._has_data():
-            logger.info("Tautulli Newsletters :: %s newsletter has no data. Newsletter not sent." % self.NAME)
+            logger.info("Tautullby Newsletters :: %s newsletter has no data. Newsletter not sent." % self.NAME)
             return False
 
         self._save()
@@ -538,9 +545,9 @@ class Newsletter(object):
                         n_file.write((line + '\r\n').encode('utf-8'))
                         #n_file.write(line.strip())
 
-            logger.info("Tautulli Newsletters :: %s newsletter saved to '%s'" % (self.NAME, self.filename_formatted))
+            logger.info("Tautullby Newsletters :: %s newsletter saved to '%s'" % (self.NAME, self.filename_formatted))
         except OSError as e:
-            logger.error("Tautulli Newsletters :: Failed to save %s newsletter to '%s': %s"
+            logger.error("Tautullby Newsletters :: Failed to save %s newsletter to '%s': %s"
                          % (self.NAME, self.filename_formatted, e))
 
     def _send(self):
@@ -552,6 +559,19 @@ class Newsletter(object):
                 plaintext += self._DEFAULT_BODY.format(**self.parameters)
 
             email_reply_msg_id = self.email_reply_msg_id if self.config['threaded'] else None
+
+            if self.newsletter_id:
+                settings = newsletter_delivery.email_settings(self.email_config)
+                addresses = newsletter_delivery.configured_addresses(settings)
+                if addresses:
+                    sent = False
+                    for email in addresses:
+                        subscriber = newsletter_delivery.subscriber_for(email)
+                        sent |= bool(newsletter_delivery.send_recipient(
+                            settings, subscriber, self.newsletter_id, self.subject_formatted,
+                            newsletter_stripped, plaintext, self.email_msg_id, email_reply_msg_id,
+                        ))
+                    return sent
 
             if self.email_config['notifier_id']:
                 return send_notification(
@@ -626,28 +646,28 @@ class Newsletter(object):
         try:
             subject = custom_formatter.format(str(self.subject), **self.parameters)
         except LookupError as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse parameter %s in newsletter subject. Using fallback." % e)
+            logger.warn("Tautullby Newsletter :: Unable to parse parameter %s in newsletter subject. Using fallback." % e)
             subject = str(self._DEFAULT_SUBJECT).format(**self.parameters)
         except Exception as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse custom newsletter subject: %s. Using fallback." % e, exc_info=True)
+            logger.warn("Tautullby Newsletter :: Unable to parse custom newsletter subject: %s. Using fallback." % e, exc_info=True)
             subject = str(self._DEFAULT_SUBJECT).format(**self.parameters)
 
         try:
             body = custom_formatter.format(str(self.body), **self.parameters)
         except LookupError as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse parameter %s in newsletter body. Using fallback." % e)
+            logger.warn("Tautullby Newsletter :: Unable to parse parameter %s in newsletter body. Using fallback." % e)
             body = str(self._DEFAULT_BODY).format(**self.parameters)
         except Exception as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse custom newsletter body: %s. Using fallback." % e, exc_info=True)
+            logger.warn("Tautullby Newsletter :: Unable to parse custom newsletter body: %s. Using fallback." % e, exc_info=True)
             body = str(self._DEFAULT_BODY).format(**self.parameters)
 
         try:
             message = custom_formatter.format(str(self.message), **self.parameters)
         except LookupError as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse parameter %s in newsletter message. Using fallback." % e)
+            logger.warn("Tautullby Newsletter :: Unable to parse parameter %s in newsletter message. Using fallback." % e)
             message = str(self._DEFAULT_MESSAGE).format(**self.parameters)
         except Exception as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse custom newsletter message: %s. Using fallback." % e, exc_info=True)
+            logger.warn("Tautullby Newsletter :: Unable to parse custom newsletter message: %s. Using fallback." % e, exc_info=True)
             message = str(self._DEFAULT_MESSAGE).format(**self.parameters)
 
         return subject, body, message
@@ -662,10 +682,10 @@ class Newsletter(object):
         try:
             filename = custom_formatter.format(str(filename), **self.parameters)
         except LookupError as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse parameter %s in newsletter filename. Using fallback." % e)
+            logger.warn("Tautullby Newsletter :: Unable to parse parameter %s in newsletter filename. Using fallback." % e)
             filename = str(self._DEFAULT_FILENAME).format(**self.parameters)
         except Exception as e:
-            logger.warn("Tautulli Newsletter :: Unable to parse custom newsletter filename: %s. Using fallback." % e, exc_info=True)
+            logger.warn("Tautullby Newsletter :: Unable to parse custom newsletter filename: %s. Using fallback." % e, exc_info=True)
             filename = str(self._DEFAULT_FILENAME).format(**self.parameters)
 
         return filename
@@ -676,7 +696,7 @@ class Newsletter(object):
 
         if not helpers.is_subdir(filepath, newsletter_folder):
             # Force newsletter file path into the newsletter folder
-            logger.warn("Tautulli Newsletters :: Newsletter file path is outside of the newsletter folder. "
+            logger.warn("Tautullby Newsletters :: Newsletter file path is outside of the newsletter folder. "
                         "Using default filename.")
             self.filename_formatted = self.build_filename(self._DEFAULT_FILENAME)
             filepath = os.path.join(newsletter_folder, self.filename_formatted)
@@ -848,13 +868,15 @@ class RecentlyAdded(Newsletter):
         from plexpy.notification_handler import get_img_info, set_hash_image_info
 
         if not self.config['incl_libraries']:
-            logger.warn("Tautulli Newsletters :: Failed to retrieve %s newsletter data: no libraries selected." % self.NAME)
+            logger.warn("Tautullby Newsletters :: Failed to retrieve %s newsletter data: no libraries selected." % self.NAME)
 
         media_types = set()
         for s in self._get_sections():
             if str(s['section_id']) in self.config['incl_libraries']:
-                if s['section_type'] == 'movie' and s['agent'] in ('com.plexapp.agents.none', 'tv.plex.agents.none'):
+                if s['section_type'] == 'movie' and s['agent'] in ('com.plexapp.agents.none', 'tv.plex.agents.none', 'emby:homevideos'):
                     media_types.add('other_video')
+                elif s['agent'] == 'emby:mixed':
+                    media_types.update(('movie', 'show', 'artist', 'other_video'))
                 else:
                     media_types.add(s['section_type'])
 
@@ -948,7 +970,7 @@ class RecentlyAdded(Newsletter):
         sections = {}
         for s in self._get_sections():
             if s['section_type'] != 'photo':
-                if s['section_type'] == 'movie' and s['agent'] in ('com.plexapp.agents.none', 'tv.plex.agents.none'):
+                if s['section_type'] == 'movie' and s['agent'] in ('com.plexapp.agents.none', 'tv.plex.agents.none', 'emby:homevideos'):
                     library_type = 'other_video'
                 else:
                     library_type = s['section_type']
@@ -1003,3 +1025,157 @@ class RecentlyAdded(Newsletter):
         ]
 
         return config_options
+
+class CalendarNewsletter(Newsletter):
+    FREQUENCIES = ('weekly', 'monthly')
+    _DEFAULT_CONFIG = dict(Newsletter._DEFAULT_CONFIG, frequency='weekly',
+                           send_time='09:00', send_timezone='system', week_start=0, test_recipient='')
+    _DEFAULT_BODY = 'Your {period_name} newsletter from {server_name}.'
+    _TEMPLATE = 'viewing_report.html'
+
+    def __init__(self, **kwargs):
+        anchor = kwargs.pop('as_of', None)
+        self.recipient = kwargs.pop('recipient', None)
+        self.source = None
+        super().__init__(**kwargs)
+        schedule = self.config if self.valid_schedule() else self._DEFAULT_CONFIG
+        start, end = newsletter_reporting.calendar_window(schedule, now=anchor)
+        self.start_time, self.end_time = int(start.timestamp()), int(end.timestamp())
+        self.start_date, self.end_date = start, end.shift(seconds=-1)
+
+    def valid_schedule(self):
+        return newsletter_reporting.valid_schedule(self.config, self.FREQUENCIES)
+
+    def _return_config_options(self):
+        fields = [
+            ('frequency', 'Frequency', 'Send after each complete calendar period.', 'select',
+             {frequency: frequency.capitalize() for frequency in self.FREQUENCIES}),
+            ('send_time', 'Send Time', 'Local time in 24-hour format, such as 09:00.', 'text', {}),
+            ('send_timezone', 'Send Time Zone', 'Enter an IANA time zone such as Asia/Jerusalem, or leave system for the server time zone.', 'text', {}),
+            ('week_start', 'First Day of Week', 'Weekly reports are sent on this day and cover the previous week.', 'select',
+             dict(enumerate(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']))),
+            ('test_recipient', 'Test Recipient', 'Send tests to this email address. For a personal newsletter, enter the address of an eligible Emby viewer.', 'text', {}),
+        ]
+        return [{'name': 'newsletter_config_' + key, 'label': label, 'description': description,
+                 'value': self.config[key], 'input_type': field_type, 'select_options': options}
+                for key, label, description, field_type, options in fields]
+
+    def build_params(self):
+        params = super().build_params()
+        params['period_name'] = {'weekly': 'weekly', 'monthly': 'monthly', 'yearly': 'yearly'}.get(
+            self.config['frequency'], 'weekly')
+        return params
+
+    def _base_report(self):
+        return {'name': self.NAME, 'window': self.start_date.format('MMM D, YYYY') + ' – ' +
+                self.end_date.format('MMM D, YYYY'), 'recipient': self.recipient and self.recipient['friendly_name']}
+
+    def prepare_source(self):
+        self.source = newsletter_reporting.history_in_window(self.start_time, self.end_time)
+        self.coverage_start = newsletter_reporting.coverage_start()
+
+    def _coverage(self):
+        first = self.coverage_start
+        return (arrow.get(first).to(self.start_date.tzinfo).format('MMM D, YYYY')
+                if first and self.start_time < first < self.end_time else '')
+
+    def _has_data(self):
+        return bool(self.data.get('has_data'))
+
+    def _poster_url(self, rating_key, thumb, title):
+        if not thumb:
+            return ''
+
+        image = {'img': thumb, 'rating_key': rating_key, 'width': 90, 'height': 135, 'fallback': 'poster'}
+        if self.is_preview:
+            return plexpy.HTTP_ROOT + 'pms_image_proxy?' + urlencode(image)
+
+        if plexpy.CONFIG.HTTP_BASE_URL and (plexpy.CONFIG.NEWSLETTER_SELF_HOSTED
+                                           or helpers.get_img_service(include_self=True) == 'self-hosted'):
+            from plexpy.notification_handler import set_hash_image_info
+            image_hash = set_hash_image_info(**image)
+            return plexpy.CONFIG.HTTP_BASE_URL.rstrip('/') + plexpy.HTTP_ROOT + 'image/' + image_hash
+
+        if helpers.get_img_service():
+            from plexpy.notification_handler import get_img_info
+            return get_img_info(title=title, **image)['img_url']
+        return ''
+
+    def _links(self, stats):
+        for section in ('top_movies', 'top_series'):
+            for item in stats[section]:
+                item['url'] = helpers.media_item_url(item['id'])
+                item['poster'] = self._poster_url(item['id'], item['thumb'], item['title'])
+
+
+class MostWatched(CalendarNewsletter):
+    NAME = 'Most Watched'
+    _DEFAULT_SUBJECT = 'Most watched on {server_name} ({end_date})'
+
+    def retrieve_data(self):
+        if self.source is None:
+            self.prepare_source()
+        stats = newsletter_reporting.summarize(self.source, self.start_time, self.end_time)
+        self._links(stats)
+        self.data = dict(self._base_report(), stats=stats, has_data=stats['has_viewing'],
+                         coverage=self._coverage())
+
+
+class ViewingRecap(CalendarNewsletter):
+    NAME = 'Your Viewing Recap'
+    FREQUENCIES = ('weekly', 'monthly', 'yearly')
+    _DEFAULT_SUBJECT = 'Your {period_name} viewing recap ({end_date})'
+
+    def prepare_source(self):
+        super().prepare_source()
+        self.client = pmsconnect.PmsConnect()
+        self.native_users = newsletter_reporting.native_users(self.client) if any(
+            row['user_id'] for row in self.source) else {}
+
+    def retrieve_data(self):
+        self.data = self._base_report()
+        if not self.recipient:
+            self.data['empty'] = 'Choose an eligible Emby viewer to preview this newsletter.'
+            return
+        if self.source is None:
+            self.prepare_source()
+        user_id = self.recipient['user_id']
+        scope = newsletter_reporting.visible_history(
+            self.source, self.recipient, self.client, self.native_users.get(user_id))
+        personal = [row for row in scope if row['user_id'] == user_id]
+        stats = newsletter_reporting.summarize(personal, self.start_time, self.end_time)
+        server = newsletter_reporting.summarize(scope, self.start_time, self.end_time)
+        self._links(stats)
+        self._links(server)
+        self.data.update(stats=stats, server=server, has_data=stats['has_viewing'],
+                         comparison=newsletter_reporting.comparison(scope, user_id, self.start_time, self.end_time),
+                         coverage=self._coverage())
+        if self.config['frequency'] == 'yearly':
+            self.data['busiest'] = newsletter_reporting.busiest_month(
+                personal, self.start_time, self.end_time, self.start_date.tzinfo)
+
+
+class CatchUp(CalendarNewsletter):
+    NAME = 'Catch Up on Your Shows'
+    FREQUENCIES = ('weekly',)
+    _DEFAULT_SUBJECT = 'Catch up on your shows ({end_date})'
+
+    def prepare_source(self):
+        self.client = pmsconnect.PmsConnect()
+        self.source = newsletter_reporting.new_episodes(self.client, self.start_time, self.end_time)
+        self.native_users = newsletter_reporting.native_users(self.client) if self.source else {}
+
+    def retrieve_data(self):
+        self.data = self._base_report()
+        if not self.recipient:
+            self.data['empty'] = 'Choose an eligible Emby viewer to preview this newsletter.'
+            return
+        if self.source is None:
+            self.prepare_source()
+        user_id = self.recipient['user_id']
+        episodes = newsletter_reporting.catch_up(self.client, user_id, self.native_users.get(user_id), self.source)
+        for episode in episodes:
+            episode['url'] = helpers.media_item_url(episode['id'])
+            episode['poster'] = self._poster_url(episode['series_id'], episode['series_thumb'], episode['series'])
+        self.data.update(new_episodes=episodes, has_data=bool(episodes),
+                         empty='No new unwatched episodes from your shows this week.')

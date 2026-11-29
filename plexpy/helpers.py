@@ -42,7 +42,7 @@ import string
 import sys
 import time
 import unicodedata
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from xml.dom import minidom
 import xmltodict
 
@@ -1758,6 +1758,22 @@ def check_watched(media_type, view_offset, duration, marker_credits_first=None, 
         return view_offset >= min(threshold, marker_credits_first)
     else:
         return view_offset >= threshold
+
+
+def media_item_url(rating_key):
+    from plexpy.emby import configured_url
+
+    override = plexpy.CONFIG.PMS_WEB_URL
+    if override:
+        web_url = override.rstrip('/')
+    else:
+        base = configured_url().rstrip('/')
+        if base.lower().endswith('/emby'):
+            base = base[:-len('/emby')]
+        web_url = base + '/web/index.html'
+    item = quote(str(rating_key), safe='')
+    server = quote(plexpy.CONFIG.PMS_IDENTIFIER or '', safe='')
+    return f'{web_url}#!/item?id={item}&serverId={server}'
 
 
 def pms_name():

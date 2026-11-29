@@ -10,7 +10,7 @@ ARCH = os.getenv('ARCH', 'arm64')
 block_cipher = None
 
 analysis = Analysis(
-    ['../Tautulli.py'],
+    ['../Tautullby.py'],
     pathex=['lib'],
     datas=[
         ('../data', 'data'),
@@ -33,7 +33,7 @@ exe = EXE(
     pyz,
     analysis.scripts,
     exclude_binaries=True,
-    name='Tautulli',
+    name='Tautullby',
     console=False,
     icon='../data/interfaces/default/images/logo-circle.icns',
     contents_directory='.',
@@ -44,13 +44,13 @@ coll = COLLECT(
     analysis.binaries,
     analysis.zipfiles,
     analysis.datas,
-    name='Tautulli'
+    name='Tautullby'
 )
 app = BUNDLE(
     coll,
-    name='Tautulli.app',
+    name='Tautullby.app',
     icon='../data/interfaces/default/images/logo-circle.icns',
-    bundle_identifier='com.Tautulli.Tautulli',
+    bundle_identifier='com.Tautullby.Tautullby',
     version=VERSION,
     info_plist={
         'LSUIElement': True,

@@ -1,11 +1,11 @@
 name: Feature Request
-description: Suggest a new feature for Tautulli.
+description: Suggest a new feature for Tautullby.
 labels: ['status:awaiting-triage', 'type:enhancement']
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to help improve Tautulli!
+        Thanks for taking the time to help improve Tautullby!
         **DO NO POST AI GENERATED FEATURE REQUESTS!** Please do not use AI to generate feature requests. You may use AI to assist and provide context, but the request must be written in your own words.
   - type: checkboxes
     id: search-existing

@@ -92,9 +92,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <title>Tautullby Newsletter - ${subject}</title>
+    <title>${subject}</title>
     <style>
         @media only screen and (max-width: 540px) {
+            .newsletter-title { font-size: 22px !important; }
             .report-padding { padding-right: 10px !important; padding-left: 10px !important; }
             .report-column { display: block !important; box-sizing: border-box; width: 100% !important; }
         }
@@ -105,8 +106,16 @@
         <tr><td align="center" style="padding:10px;">
             <table role="presentation" class="main" width="100%" cellpadding="0" cellspacing="0" bgcolor="#282A2D" style="max-width:1042px;background-color:#282A2D;border-radius:3px;color:#ffffff;">
                 <tr><td align="center" class="report-padding" style="padding:5px 24px 0;">
-                    <img class="header-img" src="${assets}images/newsletter/newsletter-header.png" alt="Tautullby Newsletter" width="492" height="90" style="display:block;border:0;width:492px;max-width:100%;height:auto;">
-                    <div style="font-size:30px;">${parameters['server_name']}</div>
+                    <table role="presentation" class="newsletter-header" align="center" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:auto;max-width:100%;margin:0 auto;">
+                        <tr>
+                            <td valign="middle" style="padding:8px 10px 8px 0;vertical-align:middle;">
+                                <img class="header-img" src="${assets}images/newsletter/newsletter-logo.png" alt="" width="60" height="60" style="display:block;border:0;width:60px;height:60px;">
+                            </td>
+                            <td valign="middle" class="newsletter-title" style="vertical-align:middle;color:#ffffff;font-size:30px;line-height:1.2;text-align:left;overflow-wrap:anywhere;word-break:break-word;">
+                                <strong>${parameters['server_name']}</strong> Newsletter
+                            </td>
+                        </tr>
+                    </table>
                     <div style="font-size:20px;color:#aaaaaa;">${data['window']}</div>
                     <div style="width:200px;max-width:80%;border-top:1px solid #52b54b;margin:15px auto 18px;"></div>
                     <h1 style="margin:0;font-size:30px;font-weight:300;">${data['name']}</h1>

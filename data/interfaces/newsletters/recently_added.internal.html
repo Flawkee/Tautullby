@@ -27,7 +27,7 @@
     <meta name="viewport" content="width=device-width"/>
     <meta name="color-scheme" content="light dark">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
-    <title>Tautullby Newsletter - ${subject}</title>
+    <title>${subject}</title>
     <link rel="shortcut icon" href="${base_url_image + 'images/favicon/favicon.ico' if base_url_image else 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/images/favicon/favicon.ico'}">
     <style>
         /* -------------------------------------
@@ -216,20 +216,6 @@
         /* -------------------------------------
             HEADER
         ------------------------------------- */
-        .header {
-            width: 100%;
-            height: 90px;
-            text-align: center;
-        }
-        .header-img {
-            width: 492px;
-            height: 90px;
-            margin-left: -35px;
-        }
-        .server-name {
-            font-size: 30px;
-            text-align: center;
-        }
         .dates {
             color: #aaaaaa;
             font-size: 20px;
@@ -452,23 +438,11 @@
                 margin-left: auto !important;
             }
 
-            table[class=body] .header {
-                height: 75px !important;
-            }
-            table[class=body] .header-img {
-                width: 410px;
-                height: 75px;
-                margin-left: -30px;
-            }
-
             table[class=body] h1 {
                 font-size: 28px !important;
                 margin-bottom: 10px !important;
             }
 
-            table[class=body] .server-name {
-                font-size: 20px !important;
-            }
             table[class=body] .dates,
             table[class=body] .body-message {
                 font-size: 14px !important;
@@ -510,14 +484,7 @@
             PRESERVE THESE STYLES IN THE HEAD
         ------------------------------------- */
         @media only screen and (max-width: 540px) {
-            table[class=body] .header {
-                height: auto !important;
-            }
-            table[class=body] .header-img {
-                width: 100% !important;
-                height: auto !important;
-                margin-left: 0 !important;
-            }
+            .newsletter-title { font-size: 22px !important; }
             table[class=body] .card-instance {
                 box-sizing: border-box;
                 width: 100% !important;
@@ -583,7 +550,7 @@
     <tr>
         <td class="container">
             <div class="content">
-                <span class="preheader">Tautullby Newsletter  - ${subject}</span>
+                <span class="preheader">${subject}</span>
                 % if base_url and not preview:
                 <div class="view-full">  <!-- IGNORE SAVE -->
                     <a href="${base_url + uuid}" title="View full newsletter" target="_blank" rel="noreferrer">Click here to view the full newsletter.</a>  <!-- IGNORE SAVE -->
@@ -592,10 +559,16 @@
                 <table border="0" cellpadding="3" cellspacing="0" class="main">
                     <tr>
                         <td class="wrapper">
-                            <div class="header">
-                                <img src="${base_url_image + 'images/newsletter/newsletter-header.png' if base_url_image else 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/images/newsletter/newsletter-header.png'}" class="header-img" width="492" height="90"/>
-                            </div>
-                            <div class="server-name">${parameters['server_name']}</div>
+                            <table role="presentation" class="newsletter-header" align="center" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:auto;max-width:100%;margin:0 auto;">
+                                <tr>
+                                    <td valign="middle" style="padding:8px 10px 8px 0;vertical-align:middle;">
+                                        <img class="header-img" src="${(base_url_image or ('image/' if preview else 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/'))}images/newsletter/newsletter-logo.png" alt="" width="60" height="60" style="display:block;border:0;width:60px;height:60px;">
+                                    </td>
+                                    <td valign="middle" class="newsletter-title" style="vertical-align:middle;color:#ffffff;font-size:30px;line-height:1.2;text-align:left;overflow-wrap:anywhere;word-break:break-word;">
+                                        <strong>${parameters['server_name']}</strong> Newsletter
+                                    </td>
+                                </tr>
+                            </table>
                             <div class="dates">${parameters['start_date']} - ${parameters['end_date']}</div>
                         </td>
                     </tr>

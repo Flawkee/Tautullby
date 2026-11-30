@@ -20,7 +20,40 @@ Tautullby is a detached fork of [Tautulli](https://github.com/Tautulli/Tautulli)
 
 Paused sessions are hidden from Activity after 30 minutes at the same playback position. They reappear when playback resumes, and the pause is excluded from watch time.
 
-See the [installation guide](website/docs/installation.md) for Docker and existing installations.
+See the [installation guide](website/docs/installation.md) for existing installations.
+
+## Docker
+
+Save this as `compose.yaml` and run `docker compose up -d`.
+
+```yaml
+services:
+  tautullby:
+    image: ghcr.io/flawkee/tautullby:latest
+    restart: unless-stopped
+    ports:
+      - "8181:8181"
+    volumes:
+      - tautullby-config:/config
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  tautullby-config:
+```
+
+1. Run `docker compose logs tautullby` to find the generated setup username and password.
+2. Open [Tautullby on port 8181](http://localhost:8181) and enter your Emby server URL and API key. Use `http://host.docker.internal:8096` when Emby runs on the Docker host. Use its LAN address or a service name on a shared Docker network when it runs elsewhere.
+3. Keep the `/config` volume. It holds your settings, history, and other app data across container updates.
+
+Environment variables are optional. Set `TZ` to your time zone, such as `Asia/Jerusalem`. If you replace the named volume with a bind mount like `./config:/config`, set `PUID` and `PGID` to the directory owner's UID and GID as needed. Both default to `1000`.
+
+| Channel | Latest image tag | Pin to a release |
+| --- | --- | --- |
+| Stable | `latest` | `<full-version>` |
+| Nightly | `nightly-latest` | `<full-version>-nightly` |
+
+Run `docker compose pull` and then `docker compose up -d` to update. If GitHub Container Registry requires authentication, run `docker login ghcr.io` with a GitHub token that can read the package.
 
 ## Newsletters
 

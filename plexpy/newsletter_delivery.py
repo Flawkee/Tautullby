@@ -1,6 +1,7 @@
 """Recipient-scoped newsletter delivery and durable subscription preferences."""
 
 from html import escape
+import json
 import re
 import secrets
 from ipaddress import ip_address
@@ -13,6 +14,7 @@ from plexpy import database, helpers, logger, notifiers, users
 _ADDRESS = re.compile(r'[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+')
 _TOKEN = re.compile(r'[A-Za-z0-9_-]{43}')
 _TOKEN_LIFETIME = 30 * 24 * 60 * 60
+RECIPIENT_FIELDS = ('to', 'cc', 'bcc')
 
 
 def create_tables(cursor):
@@ -63,14 +65,19 @@ def address(value):
 def email_settings(config):
     if config.get('notifier_id'):
         notifier = notifiers.get_notifier_config(config['notifier_id'], load_config_options=False)
-        return notifier['config'].copy() if notifier and notifier['agent_name'] == 'email' else None
+        if not notifier or notifier['agent_name'] != 'email':
+            return None
+        settings = notifier['config'].copy()
+        if config.get('recipients_configured') or configured_addresses(config):
+            settings.update({field: config.get(field, []) for field in RECIPIENT_FIELDS})
+        return settings
     return config.copy()
 
 
 def configured_addresses(settings):
     if not settings:
         return []
-    return list(dict.fromkeys(mail for field in ('to', 'cc', 'bcc')
+    return list(dict.fromkeys(mail for field in RECIPIENT_FIELDS
                               for value in settings.get(field, [])
                               if (mail := address(value))))
 
@@ -109,6 +116,21 @@ def user_recipients():
             shared_emails.add(mail)
         active[mail] = user
     return {mail: user for mail, user in active.items() if mail not in shared_emails}
+
+
+def recipient_lists(config, personal=False, viewers=None):
+    settings = email_settings(config) or config
+    fields = {field: list(settings.get(field, [])) for field in RECIPIENT_FIELDS}
+    if personal and not config.get('recipients_configured') and not configured_addresses(fields):
+        fields['to'] = list(user_recipients() if viewers is None else viewers)
+    return fields
+
+
+def blocked_recipients(db, newsletter_id):
+    return {row['email'] for row in db.select(
+        'SELECT r.email FROM newsletter_recipients r LEFT JOIN newsletter_preferences p '
+        'ON p.email = r.email AND p.newsletter_id = ? '
+        'WHERE COALESCE(p.subscribed, 1 - r.all_disabled) = 0', [newsletter_id])}
 
 
 def subscriber_for(email):
@@ -156,7 +178,7 @@ def preference_options(subscriber):
     from plexpy import newsletters
 
     mail = subscriber['email']
-    registered = mail in user_recipients()
+    viewers = user_recipients()
     options = []
     for row in newsletters.get_newsletters():
         if not row['active']:
@@ -164,30 +186,77 @@ def preference_options(subscriber):
         config = newsletters.get_newsletter_config(row['id'], load_config_options=False)
         if not config:
             continue
-        if config['agent_id'] in newsletters.PERSONAL_AGENT_IDS:
-            eligible = registered
-        elif config['config']['formatted'] and not config['config']['save_only']:
-            eligible = mail in configured_addresses(email_settings(config['email_config']))
-        else:
-            eligible = False
-        if eligible:
+        personal = config['agent_id'] in newsletters.PERSONAL_AGENT_IDS
+        if (config['config']['formatted'] and not config['config']['save_only']
+                and (not personal or mail in viewers) and email_settings(config['email_config']) is not None):
+            recipients = recipient_lists(config['email_config'], personal, viewers)
             options.append({'id': row['id'], 'name': row['friendly_name'] or row['agent_label'],
-                            'subscribed': subscribed(subscriber, row['id'])})
+                            'subscribed': mail in configured_addresses(recipients) and subscribed(subscriber, row['id'])})
     return options
 
 
 def save_preferences(subscriber, options, operation, selected):
+    from plexpy import newsletters
+
     db = database.MonitorDatabase()
     email = subscriber['email']
     with db.transaction():
-        if operation in ('unsubscribe_all', 'subscribe_all'):
-            db.action('UPDATE newsletter_recipients SET all_disabled = ? WHERE email = ?',
-                      [int(operation == 'unsubscribe_all'), email])
-            db.action('DELETE FROM newsletter_preferences WHERE email = ?', [email])
-        else:
-            for option in options:
-                db.upsert('newsletter_preferences', {'subscribed': int(str(option['id']) in selected)},
-                          {'email': email, 'newsletter_id': option['id']})
+        viewers = user_recipients()
+        for option in options:
+            newsletter_id = option['id']
+            newsletter = newsletters.get_newsletter_config(newsletter_id, load_config_options=False)
+            if not newsletter or not newsletter['active'] or not newsletter['config']['formatted'] or newsletter['config']['save_only']:
+                continue
+            personal = newsletter['agent_id'] in newsletters.PERSONAL_AGENT_IDS
+            if personal and email not in viewers:
+                continue
+            config = newsletter['email_config']
+            if email_settings(config) is None:
+                continue
+            fields = recipient_lists(config, personal, viewers)
+            assigned = email in configured_addresses(fields)
+            wants_mail = operation == 'subscribe_all' or operation == 'save' and str(newsletter_id) in selected
+            if wants_mail and not assigned:
+                fields['to'].append(email)
+            elif not wants_mail and assigned:
+                fields = {field: [value for value in entries if address(value) != email]
+                          for field, entries in fields.items()}
+            if wants_mail != assigned:
+                config.update(fields, recipients_configured=1)
+                db.action('UPDATE newsletters SET email_config = ? WHERE id = ?', [json.dumps(config), newsletter_id])
+            db.upsert('newsletter_preferences', {'subscribed': int(wants_mail)},
+                      {'email': email, 'newsletter_id': newsletter_id})
+
+
+def replace_user_email(db, old_email, new_email):
+    from plexpy import newsletters
+
+    old_email, new_email = address(old_email), address(new_email)
+    if not old_email or old_email == new_email:
+        return
+    old_subscriber = subscriber_for(old_email)
+    if new_email:
+        db.action('INSERT OR IGNORE INTO newsletter_recipients (email, token, all_disabled) VALUES (?, ?, ?)',
+                  [new_email, secrets.token_urlsafe(32), old_subscriber['all_disabled']])
+        db.action('INSERT OR IGNORE INTO newsletter_preferences (email, newsletter_id, subscribed) '
+                  'SELECT ?, newsletter_id, subscribed FROM newsletter_preferences WHERE email = ?',
+                  [new_email, old_email])
+    for row in newsletters.get_newsletters():
+        newsletter = newsletters.get_newsletter_config(row['id'], load_config_options=False)
+        if not newsletter:
+            continue
+        config = newsletter['email_config']
+        fields = recipient_lists(config)
+        if old_email not in configured_addresses(fields):
+            continue
+        for field, values in fields.items():
+            replaced = [new_email if address(value) == old_email else value for value in values]
+            fields[field] = list(dict.fromkeys(value for value in replaced if value))
+        config.update(fields, recipients_configured=1)
+        if new_email and not subscribed(old_subscriber, row['id']):
+            db.action('INSERT OR IGNORE INTO newsletter_preferences (email, newsletter_id, subscribed) VALUES (?, ?, 0)',
+                      [new_email, row['id']])
+        db.action('UPDATE newsletters SET email_config = ? WHERE id = ?', [json.dumps(config), row['id']])
 
 
 def preferences_url(subscriber, newsletter_id):

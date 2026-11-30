@@ -63,8 +63,8 @@ Tautullby will pass the following environment variables to the script.
 
 | Variable | Description |
 | --- | --- |
-| `PLEX_URL` | The URL used to connect to the Plex server (e.g. `http://127.0.0.1:32400`). |
-| `PLEX_TOKEN` | The admin's Plex token. |
+| `PLEX_URL` | The URL used to connect to the Emby server (e.g. `http://127.0.0.1:8096`). |
+| `PLEX_TOKEN` | The Emby API key. |
 | `PLEX_USER_TOKEN` | The user's Plex token only available for notifications with a user context (i.e. Playback triggers). |
 | `TAUTULLI_URL` | The URL used to connect to the Tautullby server (e.g. `http://127.0.0.1:8181`). |
 | `TAUTULLI_PUBLIC_URL` | The Public Tautullby Domain only if set in the Tautullby settings. |
@@ -155,7 +155,6 @@ python "<path to script file>" --additional arguments
 
 | Description | Language | Author |
 | --- | --- | --- |
-| [Automatically share and unshare libraries for Plex users](https://gist.github.com/JonnyWong16/f8139216e2748cb367558070c1448636) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Execute a command when no Plex sessions are active](https://gist.github.com/JonnyWong16/bc50c882985cc495e629f41c12bc7590) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Create a Plex collection from a text file list of rating keys](https://gist.github.com/JonnyWong16/148b5a5dc39211bd6a871cb8f9df8c48) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |
 | [Sync Plex playlists to shared users](https://gist.github.com/JonnyWong16/2607abf0e3431b6f133861bbe1bb694e) | Python | [JonnyWong16](https://gist.github.com/JonnyWong16) |

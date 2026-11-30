@@ -1,8 +1,29 @@
 # Changelog
 
-## Unreleased
+## 2026.1130.2012
 
-* Tautullby monitors Emby Server and retains the Tautulli API v2 contract.
+Tautullby is a detached fork of Tautulli built for Emby Server. It brings Emby playback monitoring, watch history, and recently added media to the familiar Tautulli interface. Existing integrations can keep using the retained `/api/v2` commands and response fields, which now carry Emby item and user IDs.
+
+### Emby and setup
+
+- Sign in with an Emby Server username and password. Users are imported whether or not they use Emby Connect. Admins can set a delivery email or override a linked address.
+- Sessions paused at the same position for 30 minutes drop off the Activity dashboard and reappear when playback resumes.
+- The setup wizard now configures the public Tautullby URL, Emby Web URL, image hosting, and optional custom PNG branding. New installs generate a `tautullby` setup login and print it in the service log.
+- The app and newsletters use an Emby-green theme. Anonymous analytics, Plex-specific notification agents, and the legacy Tautulli Remote app integration have been removed. Fixed a stale CSRF cookie issue that could block sign-in.
+
+### Newsletters
+
+- **Recently Added** shares new titles from selected Emby libraries.
+- **Most Watched** ranks movies and series by unique viewers and play count. Weekly or monthly reports include movie, series, and episode counts with watch times.
+- **Your Viewing Recap** sends each viewer a private weekly, monthly, or yearly report with their top titles, server rankings limited to their library access, and a comparison with other active viewers.
+- **Catch Up on Your Shows** sends a weekly list of new unwatched episodes from shows the viewer follows through their watch history. It skips episodes already watched or previously emailed.
+- Empty reports are skipped. Recipients can join or leave eligible newsletters through a reusable 30-day link, and changes appear in the agent’s recipient list. All newsletters use the Emby server name and support self-hosted or embedded posters.
+
+### Administration and updates
+
+- **Server utilization** shows CPU, memory, disk capacity and throughput, and network activity on Linux and Windows. Its on-demand process monitor supports sorting, filtering, process details, and pausing live collection.
+- **Factory Reset** requires explicit confirmation, clears managed app data, and returns to setup. The new credentials can be copied before restart and are written to the service log.
+- Update checks follow the configured channel, with `main` for production and `nightly` for prereleases.
 
 <!-- Upstream Tautulli releases -->
 

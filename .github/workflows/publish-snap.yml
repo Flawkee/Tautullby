@@ -3,8 +3,8 @@ name: Publish Snap
 on:
   workflow_dispatch: ~
   push:
-    branches: [master, beta, nightly]
-    tags: [v*]
+    branches: [main, nightly]
+    tags: ['20*']
 
 jobs:
   build-snap:
@@ -27,9 +27,9 @@ jobs:
         id: prepare
         run: |
           git fetch --prune --unshallow --tags
-          if [[ $GITHUB_REF == refs/tags/*-beta || $GITHUB_REF == refs/heads/beta ]]; then
-            echo "RELEASE=beta" >> $GITHUB_OUTPUT
-          elif [[ $GITHUB_REF == refs/tags/* || $GITHUB_REF == refs/heads/master ]]; then
+          if [[ $GITHUB_REF == refs/tags/*-nightly || $GITHUB_REF == refs/heads/nightly ]]; then
+            echo "RELEASE=edge" >> $GITHUB_OUTPUT
+          elif [[ $GITHUB_REF == refs/tags/* || $GITHUB_REF == refs/heads/main ]]; then
             echo "RELEASE=stable" >> $GITHUB_OUTPUT
           else
             echo "RELEASE=edge" >> $GITHUB_OUTPUT

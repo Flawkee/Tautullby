@@ -25,7 +25,7 @@
                         <li role="presentation"><a href="#tabs-notify_text" aria-controls="tabs-notify_text" role="tab" data-toggle="tab">Arguments</a></li>
                         % elif notifier['agent_name'] == 'webhook':
                         <li role="presentation"><a href="#tabs-notify_text" aria-controls="tabs-notify_text" role="tab" data-toggle="tab">Data</a></li>
-                        % elif notifier['agent_name'] != 'plexmobileapp':
+                        % elif notifier['agent_name'] != 'embyclient':
                         <li role="presentation"><a href="#tabs-notify_text" aria-controls="tabs-notify_text" role="tab" data-toggle="tab">Text</a></li>
                         % endif
                         <li role="presentation"><a href="#tabs-test_notifications" aria-controls="tabs-test_notifications" role="tab" data-toggle="tab">Test Notifications</a></li>
@@ -740,14 +740,14 @@
     var pushover_sound = $pushover_sound[0].selectize;
     pushover_sound.setValue(${json_dumps_for_html(next((c['value'] for c in notifier['config_options'] if c['name'] == 'pushover_sound'), [])) | n});
 
-    % elif notifier['agent_name'] == 'plexmobileapp':
-    var $plexmobileapp_user_ids = $('#plexmobileapp_user_ids').selectize({
+    % elif notifier['agent_name'] == 'embyclient':
+    var $embyclient_user_ids = $('#embyclient_user_ids').selectize({
         plugins: ['remove_button'],
         maxItems: null,
         create: true
     });
-    var plexmobileapp_user_ids = $plexmobileapp_user_ids[0].selectize;
-    plexmobileapp_user_ids.setValue(${json_dumps_for_html(next((c['value'] for c in notifier['config_options'] if c['name'] == 'plexmobileapp_user_ids'), [])) | n});
+    var embyclient_user_ids = $embyclient_user_ids[0].selectize;
+    embyclient_user_ids.setValue(${json_dumps_for_html(next((c['value'] for c in notifier['config_options'] if c['name'] == 'embyclient_user_ids'), [])) | n});
 
     % endif
 

@@ -55,7 +55,6 @@ from plexpy import common
 from plexpy import database
 from plexpy import helpers
 from plexpy import logger
-from plexpy import mobile_app
 from plexpy import pmsconnect
 from plexpy import request
 from plexpy import users
@@ -66,7 +65,6 @@ BROWSER_NOTIFIERS = {}
 AGENT_IDS = {'growl': 0,
              'prowl': 1,
              'xbmc': 2,
-             'plex': 3,
              'pushbullet': 6,
              'pushover': 7,
              'osx': 8,
@@ -81,12 +79,11 @@ AGENT_IDS = {'growl': 0,
              'browser': 17,
              'join': 18,
              'discord': 20,
-             'remoteapp': 21,
              'groupme': 22,
              'mqtt': 23,
              'zapier': 24,
              'webhook': 25,
-             'plexmobileapp': 26,
+             'embyclient': 26,
              'lunasea': 27,
              'microsoftteams': 28,
              'gotify': 29,
@@ -94,6 +91,7 @@ AGENT_IDS = {'growl': 0,
              }
 
 DEFAULT_CUSTOM_CONDITIONS = [{'parameter': '', 'operator': '', 'value': [], 'type': None}]
+_RETIRED_AGENT_IDS = (3, 21)
 CUSTOM_CONDITION_TYPE_OPERATORS = {
     'float': ['is', 'is not', 'is greater than', 'is less than'],
     'int': ['is', 'is not', 'is greater than', 'is less than'],
@@ -102,13 +100,7 @@ CUSTOM_CONDITION_TYPE_OPERATORS = {
 
 
 def available_notification_agents():
-    agents = [{'label': 'Tautulli Remote App',
-               'name': 'remoteapp',
-               'id': AGENT_IDS['remoteapp'],
-               'class': TAUTULLIREMOTEAPP,
-               'action_types': ('all',)
-               },
-              {'label': 'Boxcar',
+    agents = [{'label': 'Boxcar',
                'name': 'boxcar',
                'id': AGENT_IDS['boxcar'],
                'class': BOXCAR,
@@ -198,16 +190,10 @@ def available_notification_agents():
                'class': NTFY,
                'action_types': ('all',)
                },
-              {'label': 'Plex Home Theater',
-               'name': 'plex',
-               'id': AGENT_IDS['plex'],
-               'class': PLEX,
-               'action_types': ('all',)
-               },
-              {'label': 'Plex Android / iOS App',
-               'name': 'plexmobileapp',
-               'id': AGENT_IDS['plexmobileapp'],
-               'class': PLEXMOBILEAPP,
+              {'label': 'Emby Client',
+               'name': 'embyclient',
+               'id': AGENT_IDS['embyclient'],
+               'class': EMBYCLIENT,
                'action_types': ('on_play', 'on_created', 'on_newdevice')
                },
               {'label': 'Prowl',
@@ -385,49 +371,49 @@ def available_notification_actions(agent_id=None):
                 },
                {'label': 'Recently Added',
                 'name': 'on_created',
-                'description': 'Trigger a notification when a media item is added to the Plex Media Server.',
+                'description': 'Trigger a notification when a media item is added to the Emby Server.',
                 'subject': 'Tautulli ({server_name})',
-                'body': '{title} was recently added to Plex.',
+                'body': '{title} was recently added to Emby.',
                 'icon': 'fa-download',
                 'media_types': ('movie', 'show', 'season', 'episode', 'artist', 'album', 'track')
                 },
-               {'label': 'Plex Server Down',
+               {'label': 'Emby Server Down',
                 'name': 'on_intdown',
-                'description': 'Trigger a notification when the Plex Media Server cannot be reached internally.',
+                'description': 'Trigger a notification when the Emby Server cannot be reached internally.',
                 'subject': 'Tautulli ({server_name})',
-                'body': 'The Plex Media Server is down.',
+                'body': 'The Emby Server is down.',
                 'icon': 'fa-server',
                 'media_types': ('server',)
                 },
-               {'label': 'Plex Server Back Up',
+               {'label': 'Emby Server Back Up',
                 'name': 'on_intup',
-                'description': 'Trigger a notification when the Plex Media Server can be reached internally after being down.',
+                'description': 'Trigger a notification when the Emby Server can be reached internally after being down.',
                 'subject': 'Tautulli ({server_name})',
-                'body': 'The Plex Media Server is back up.',
+                'body': 'The Emby Server is back up.',
                 'icon': 'fa-server',
                 'media_types': ('server',)
                 },
-               {'label': 'Plex Remote Access Down',
+               {'label': 'Emby Remote Access Down',
                 'name': 'on_extdown',
-                'description': 'Trigger a notification when the Plex Media Server cannot be reached externally.',
+                'description': 'Trigger a notification when the Emby Server cannot be reached externally.',
                 'subject': 'Tautulli ({server_name})',
-                'body': 'The Plex Media Server remote access is down. ({remote_access_reason})',
+                'body': 'The Emby Server remote access is down. ({remote_access_reason})',
                 'icon': 'fa-server',
                 'media_types': ('server',)
                 },
-               {'label': 'Plex Remote Access Back Up',
+               {'label': 'Emby Remote Access Back Up',
                 'name': 'on_extup',
-                'description': 'Trigger a notification when the Plex Media Server can be reached externally after being down.',
+                'description': 'Trigger a notification when the Emby Server can be reached externally after being down.',
                 'subject': 'Tautulli ({server_name})',
-                'body': 'The Plex Media Server remote access is back up.',
+                'body': 'The Emby Server remote access is back up.',
                 'icon': 'fa-server',
                 'media_types': ('server',)
                 },
-               {'label': 'Plex Update Available',
+               {'label': 'Emby Update Available',
                 'name': 'on_pmsupdate',
-                'description': 'Trigger a notification when an update for the Plex Media Server is available.',
+                'description': 'Trigger a notification when an update for the Emby Server is available.',
                 'subject': 'Tautulli ({server_name})',
-                'body': 'An update is available for the Plex Media Server (version {update_version}).',
+                'body': 'An update is available for the Emby Server (version {update_version}).',
                 'icon': 'fa-refresh',
                 'media_types': ('server',)
                 },
@@ -447,11 +433,11 @@ def available_notification_actions(agent_id=None):
                 'icon': 'fa-database',
                 'media_types': ('server',)
                 },
-               {'label': 'Tautulli Plex Token Expired',
+               {'label': 'Emby API Key Invalid',
                 'name': 'on_tokenexpired',
-                'description': 'Trigger a notification when the Tautulli Plex account token has expired.',
+                'description': 'Trigger a notification when the Emby API key is invalid.',
                 'subject': 'Tautulli ({server_name})',
-                'body': 'The Tautulli Plex account token has expired.',
+                'body': 'The Emby API key is invalid.',
                 'icon': 'fa-key',
                 'media_types': ('server',)
                 }
@@ -491,18 +477,15 @@ def get_notifiers(notifier_id=None, notify_action=None, include_last_triggered=F
     if notify_action and notify_action not in notify_actions:
         return []
 
-    where = where_id = where_action = ''
-    args = []
-
-    if notifier_id or notify_action:
-        where = 'WHERE '
-        if notifier_id:
-            where_id += 'notifiers.id = ?'
-            args.append(notifier_id)
-        if notify_action and notify_action in notify_actions:
-            where_action = '%s = ?' % notify_action
-            args.append(1)
-        where += ' AND '.join([w for w in [where_id, where_action] if w])
+    clauses = ['notifiers.agent_id NOT IN (?, ?)']
+    args = list(_RETIRED_AGENT_IDS)
+    if notifier_id:
+        clauses.append('notifiers.id = ?')
+        args.append(notifier_id)
+    if notify_action:
+        clauses.append(f'{notify_action} = ?')
+        args.append(1)
+    where = 'WHERE ' + ' AND '.join(clauses)
 
     db = database.MonitorDatabase()
 
@@ -557,7 +540,7 @@ def get_notifier_config(notifier_id=None, mask_passwords=False, load_config_opti
     db = database.MonitorDatabase()
     result = db.select_single("SELECT * FROM notifiers WHERE id = ?", args=[notifier_id])
 
-    if not result:
+    if not result or result['agent_id'] in _RETIRED_AGENT_IDS:
         return None
 
     try:
@@ -818,7 +801,7 @@ class PrettyMetadata(object):
     @staticmethod
     def get_movie_providers():
         return {'': '',
-                'plexweb': 'Plex Web',
+                'plexweb': 'Emby Web',
                 'imdb': 'IMDB',
                 'themoviedb': 'The Movie Database',
                 'thetvdb': 'TheTVDB',
@@ -830,7 +813,7 @@ class PrettyMetadata(object):
     @staticmethod
     def get_tv_providers():
         return {'': '',
-                'plexweb': 'Plex Web',
+                'plexweb': 'Emby Web',
                 'imdb': 'IMDB',
                 'themoviedb': 'The Movie Database',
                 'thetvdb': 'TheTVDB',
@@ -842,7 +825,7 @@ class PrettyMetadata(object):
     @staticmethod
     def get_music_providers():
         return {'': '',
-                'plexweb': 'Plex Web',
+                'plexweb': 'Emby Web',
                 'lastfm': 'Last.fm',
                 'musicbrainz': 'MusicBrainz'
                 }
@@ -859,7 +842,7 @@ class PrettyMetadata(object):
     def get_provider_name(self, provider):
         provider_name = ''
         if provider == 'plexweb':
-            provider_name = 'Plex Web'
+            provider_name = 'Emby Web'
         elif provider == 'imdb':
             provider_name = 'IMDb'
         elif provider == 'thetvdb':
@@ -1302,10 +1285,10 @@ class DISCORD(Notifier):
                           'description': 'Include a summary for the media on the info card.',
                           'input_type': 'checkbox'
                           },
-                         {'label': 'Include Link to Plex Web',
+                         {'label': 'Include Link to Emby Web',
                           'value': self.config['incl_pmslink'],
                           'name': 'discord_incl_pmslink',
-                          'description': 'Include a second link to the media in Plex Web on the info card.',
+                          'description': 'Include a second link to the media in Emby Web on the info card.',
                           'input_type': 'checkbox'
                           },
                          {'label': 'Use Poster Thumbnail',
@@ -2440,7 +2423,7 @@ class MICROSOFTTEAMS(Notifier):
             if self.config['incl_pmslink']:
                 actions.append({
                     'type': 'Action.OpenUrl',
-                    'title': 'View on Plex',
+                    'title': 'View on Emby',
                     'url': plex_url
                 })
 
@@ -2486,10 +2469,10 @@ class MICROSOFTTEAMS(Notifier):
                           'description': 'Include a summary for the media on the info card.',
                           'input_type': 'checkbox'
                           },
-                         {'label': 'Include Link to Plex Web',
+                         {'label': 'Include Link to Emby Web',
                           'value': self.config['incl_pmslink'],
                           'name': 'microsoftteams_incl_pmslink',
-                          'description': 'Include a second link to the media in Plex Web on the info card.',
+                          'description': 'Include a second link to the media in Emby Web on the info card.',
                           'input_type': 'checkbox'
                           },
                          {'label': 'Poster Size',
@@ -2819,10 +2802,10 @@ class NTFY(Notifier):
                           'description': 'Include a link to the media item on the metadata provider in the notification.',
                           'input_type': 'checkbox'
                           },
-                         {'label': 'Include Link to Plex Web',
+                         {'label': 'Include Link to Emby Web',
                           'value': self.config['incl_pmslink'],
                           'name': 'ntfy_incl_pmslink',
-                          'description': 'Include a link to the media item in Plex Web in the notification.',
+                          'description': 'Include a link to the media item in Emby Web in the notification.',
                           'input_type': 'checkbox'
                           },
                          {'label': 'Movie Link Source',
@@ -2960,121 +2943,11 @@ class OSX(Notifier):
         return config_option
 
 
-class PLEX(Notifier):
-    """
-    Plex Home Theater notifications
-    """
-    NAME = 'Plex Home Theater'
-    _DEFAULT_CONFIG = {'hosts': '',
-                       'username': '',
-                       'password': '',
-                       'display_time': 5,
-                       'image': ''
-                       }
+class EMBYCLIENT(Notifier):
+    """Send a message to connected Emby clients that support on-screen messages."""
 
-    def _sendhttp(self, host, command):
-        url_command = urlencode(command)
-        url = host + '/xbmcCmds/xbmcHttp/?' + url_command
-
-        if self.config['password']:
-            return request.request_content(url, auth=(self.config['username'], self.config['password']))
-        else:
-            return request.request_content(url)
-
-    def _sendjson(self, host, method, params=None):
-        params = params or {}
-        data = [{'id': 0, 'jsonrpc': '2.0', 'method': method, 'params': params}]
-        headers = {'Content-Type': 'application/json'}
-        url = host + '/jsonrpc'
-
-        if self.config['password']:
-            response = request.request_json(url, method="post", data=json.dumps(data), headers=headers,
-                                            auth=(self.config['username'], self.config['password']))
-        else:
-            response = request.request_json(url, method="post", data=json.dumps(data), headers=headers)
-
-        if response:
-            return response[0]['result']
-
-    def agent_notify(self, subject='', body='', action='', **kwargs):
-        hosts = [x.strip() for x in self.config['hosts'].split(',')]
-
-        if self.config['display_time'] > 0:
-            display_time = 1000 * self.config['display_time']  # in ms
-        else:
-            display_time = 5000
-
-        if self.config['image']:
-            image = self.config['image']
-        else:
-            image = os.path.join(plexpy.DATA_DIR, os.path.abspath("data/interfaces/default/images/logo-circle.png"))
-
-        for host in hosts:
-            logger.info("Tautullby Notifiers :: Sending notification command to {name} @ {host}".format(name=self.NAME, host=host))
-            try:
-                version = self._sendjson(host, 'Application.GetProperties', {'properties': ['version']})['version']['major']
-
-                if version < 12:  # Eden
-                    notification = subject + "," + body + "," + str(display_time)
-                    notifycommand = {'command': 'ExecBuiltIn', 'parameter': 'Notification(' + notification + ')'}
-                    request = self._sendhttp(host, notifycommand)
-
-                else:  # Frodo
-                    params = {'title': subject, 'message': body, 'displaytime': display_time, 'image': image}
-                    request = self._sendjson(host, 'GUI.ShowNotification', params)
-
-                if not request:
-                    raise Exception("no valid response from host")
-                else:
-                    logger.info("Tautullby Notifiers :: {name} notification sent.".format(name=self.NAME))
-
-            except Exception as e:
-                logger.exception("Tautullby Notifiers :: {name} notification failed: {e}".format(name=self.NAME, e=e))
-                return False
-
-        return True
-
-    def _return_config_options(self):
-        config_option = [{'label': 'Plex Home Theater Host Address',
-                          'value': self.config['hosts'],
-                          'name': 'plex_hosts',
-                          'description': 'Host running Plex Home Theater (eg. http://localhost:3005). Separate multiple hosts with commas (,).',
-                          'input_type': 'text'
-                          },
-                         {'label': 'Plex Home Theater Username',
-                          'value': self.config['username'],
-                          'name': 'plex_username',
-                          'description': 'Username of your Plex Home Theater client API (blank for none).',
-                          'input_type': 'text'
-                          },
-                         {'label': 'Plex Home Theater Password',
-                          'value': self.config['password'],
-                          'name': 'plex_password',
-                          'description': 'Password of your Plex Home Theater client API (blank for none).',
-                          'input_type': 'password'
-                          },
-                         {'label': 'Notification Duration',
-                          'value': self.config['display_time'],
-                          'name': 'plex_display_time',
-                          'description': 'The duration (in seconds) for the notification to stay on screen.',
-                          'input_type': 'number'
-                          },
-                         {'label': 'Notification Icon',
-                          'value': self.config['image'],
-                          'name': 'plex_image',
-                          'description': 'Full path or URL to an image to display with the notification. Leave blank for the default.',
-                          'input_type': 'text'
-                          }
-                         ]
-
-        return config_option
-
-
-class PLEXMOBILEAPP(Notifier):
-    """Send a message to connected Emby clients under the legacy notifier ID."""
-
-    NAME = 'Emby Android / iOS App'
-    _DEFAULT_CONFIG = {'user_ids': [], 'tap_action': 'preplay'}
+    NAME = 'Emby Client'
+    _DEFAULT_CONFIG = {'user_ids': []}
 
     def agent_notify(self, subject='', body='', action='', **kwargs):
         from plexpy.emby import EmbyClient
@@ -3108,19 +2981,11 @@ class PLEXMOBILEAPP(Notifier):
     def _return_config_options(self):
         config_option = [{'label': 'Emby User(s)',
                           'value': self.config['user_ids'],
-                          'name': 'plexmobileapp_user_ids',
+                          'name': 'embyclient_user_ids',
                           'description': 'Select who receives messages on connected Emby clients that support messages.',
                           'input_type': 'select',
                           'select_options': self.get_users()
-                          },
-                         {'label': 'Notification Tap Action',
-                          'value': self.config['tap_action'],
-                          'name': 'plexmobileapp_tap_action',
-                          'description': 'Set the action when tapping on the notification.',
-                          'input_type': 'select',
-                          'select_options': {'preplay': 'Go to media pre-play screen',
-                                             'play': 'Start playing the media'}
-                          },
+                          }
                          ]
 
         return config_option
@@ -3917,10 +3782,10 @@ class SLACK(Notifier):
                           'description': 'Include a summary for the media on the info card.',
                           'input_type': 'checkbox'
                           },
-                         {'label': 'Include Link to Plex Web',
+                         {'label': 'Include Link to Emby Web',
                           'value': self.config['incl_pmslink'],
                           'name': 'slack_incl_pmslink',
-                          'description': 'Include a second link to the media in Plex Web on the info card.',
+                          'description': 'Include a second link to the media in Emby Web on the info card.',
                           'input_type': 'checkbox'
                           },
                          {'label': 'Use Poster Thumbnail',
@@ -3957,352 +3822,6 @@ class SLACK(Notifier):
                           'select_options': PrettyMetadata().get_music_providers()
                           }
                          ]
-
-        return config_option
-
-
-class TAUTULLIREMOTEAPP(Notifier):
-    """
-    Tautulli Remote app notifications
-    """
-    NAME = 'Tautulli Remote App'
-    MAX_DATA_BYTES = 3800  # the relay refuses a larger data object; FCM caps the message at 4096 bytes
-    TIMEOUT = 10  # notifications share a small worker pool, so a silent relay must not hold one open
-    _DEFAULT_CONFIG = {'device_id': '',
-                       'priority': 3,
-                       'notification_type': 0
-                       }
-
-    @staticmethod
-    def _device_label(device):
-        # Newlines would let a device name forge additional log entries.
-        device_name = ' '.join((device['friendly_name'] or device['device_name'] or '').split())
-        device_id = mobile_app.relay_device_id(device['push_token'])
-        # The id alone is a token hash, so name the device wherever one is recorded.
-        return f"'{device_name}' ({device_id})" if device_name else device_id     
-
-    def _trim_to_relay_limit(self, plaintext_data):
-        if _CRYPTOGRAPHY:
-            # Everything but the ciphertext; a 16 byte nonce or salt is 24 base64 characters.
-            envelope = {'encrypted': True, 'version': 2, 'cipher_text': '',
-                        'nonce': 'x' * 24, 'salt': 'x' * 24,
-                        'server_id': plexpy.CONFIG.PMS_UUID}
-            # base64 emits 4 characters per 3 bytes rounding up, so invert that rather than scaling by three quarters.
-            room = self.MAX_DATA_BYTES - len(json.dumps(envelope))
-            budget = (room // 4) * 3 - 16
-        else:
-            # Unencrypted, the plaintext is embedded as is and only pays for the keys around it.
-            envelope = {'encrypted': False, 'plain_text': '', 'server_id': plexpy.CONFIG.PMS_UUID}
-            budget = self.MAX_DATA_BYTES - len(json.dumps(envelope))
-
-        def encoded_length():
-            return len(json.dumps(plaintext_data).encode('utf-8'))
-
-        def trim(key):
-            text = plaintext_data[key]
-            low, high = 0, len(text)
-
-            while low < high:
-                mid = (low + high + 1) // 2
-                plaintext_data[key] = text[:mid] + '...'
-                if encoded_length() <= budget:
-                    low = mid
-                else:
-                    high = mid - 1
-
-            if low == len(text):
-                return None
-
-            plaintext_data[key] = text[:low] + '...'
-            return f"{key} shortened from {len(text)} to {low} characters"
-
-        if encoded_length() <= budget:
-            return True
-
-        # The body goes first; the subject is the notification's headline, so it is
-        # only shortened when emptying the body was not enough.
-        trimmed = []
-        for key in ('body', 'subject'):
-            note = trim(key)
-            if note:
-                trimmed.append(note)
-            if encoded_length() <= budget:
-                break
-
-        if encoded_length() > budget:
-            logger.error("Tautullby Notifiers :: %s notification is too large to send: %s bytes over the limit "
-                         "with no text left to remove. Shorten the notification text.",
-                         self.NAME, encoded_length() - budget)
-            return False
-
-        logger.warn("Tautullby Notifiers :: %s notification %s to fit the notification size limit."
-                    % (self.NAME, ' and '.join(trimmed)))
-        return True
-
-    def _send_via_relay(self, device, data):
-        url = f"{plexpy.CONFIG.REMOTE_APP_PUSH_URL.rstrip('/')}/v1/notify"
-        device_label = self._device_label(device)
-
-        payload = {'token': device['push_token'],
-                   'platform': device['platform'],
-                   'data': data}
-
-        logger.info("Tautullby Notifiers :: Sending %s notification...", self.NAME)
-        # A 307 or 308 would re-post the push token to wherever Location points. The relay
-        # is verified regardless of VERIFY_SSL_CERT, which is for the user's own server.
-        response, err_msg, _ = request.request_response2(url, 'POST', auto_raise=False, json=payload,
-                                                        timeout=self.TIMEOUT,
-                                                        allow_redirects=False, verify=True)
-
-        if response is None:
-            logger.error("Tautullby Notifiers :: %s notification to device %s failed.", self.NAME, device_label)
-            if err_msg:
-                logger.error("Tautullby Notifiers :: %s", err_msg)
-            return False
-
-        if response.status_code == 200:
-            logger.info("Tautullby Notifiers :: %s notification sent to device %s.", self.NAME, device_label)
-            # Delivery proves the token is live, so a device whose validation was
-            # refused or interrupted heals itself here.
-            mobile_app.set_official_from_delivery(device, 1)
-            return True
-
-        elif response.status_code == 410:
-            # Clearing the flag only drops the device from the notifier config list,
-            # not from an agent already saved against it, so report this once.
-            was_official = device['official'] == 1
-            mobile_app.set_official_from_delivery(device, 0)
-            log_dead_token = logger.error if was_official else logger.debug
-            log_dead_token("Tautullby Notifiers :: %s notification to device %s failed: the push token is "
-                           "no longer valid. Open Tautulli Remote on the device to register it again.", self.NAME, device_label)
-
-        elif response.status_code == 429:
-            # Only the daily fair use cap carries rate limit details, and unlike a
-            # burst refusal it will not clear until it resets.
-            try:
-                rate_limits = response.json().get('rateLimits') or {}
-            except ValueError:
-                rate_limits = {}
-
-            if rate_limits:
-                logger.error("Tautullby Notifiers :: %s notification to device %s failed: the daily "
-                             "notification limit has been reached. Further notifications to this device will "
-                             "fail until the limit resets at %s.", self.NAME, device_label, rate_limits.get('resetsAt', 'the next reset'))
-            else:
-                logger.error("Tautullby Notifiers :: %s notification to device %s failed: notifications "
-                             "are being rate limited, so this one was dropped. Retry-After: %s.", self.NAME, device_label,
-                             response.headers.get('Retry-After', 'unknown'))
-
-        elif response.status_code == 413:
-            logger.error("Tautullby Notifiers :: %s notification to device %s failed: the notification is "
-                         "too large to deliver. Shorten the notification text.", self.NAME, device_label)
-
-        else:
-            logger.error("Tautullby Notifiers :: %s notification to device %s failed: the push relay "
-                         "returned status code %s.", self.NAME, device_label, response.status_code)
-
-        return False
-
-    def agent_notify(self, subject='', body='', action='', notification_id=None, **kwargs):
-        # Check mobile device is still registered
-        device = mobile_app.get_mobile_devices(device_id=self.config['device_id'])
-        if not device:
-            logger.error("Tautullby Notifiers :: Unable to send Tautulli Remote app notification: device not registered.")
-            return
-        else:
-            device = device[0]
-
-        device_label = self._device_label(device)
-
-        if device['push_token'] == mobile_app._PUSH_DISABLED:
-            logger.info("Tautullby Notifiers :: %s notifications are disabled for this device %s.",
-                        self.NAME, device_label)
-            return False
-
-        if not device['push_token']:
-            logger.error("Tautullby Notifiers :: %s notification to device %s failed: the device is not registered "
-                         "for notifications. Update Tautulli Remote and open it on the device to register it again.",
-                         self.NAME, device_label)
-            return False
-
-        # The relay builds a different message per platform, and an iOS device sent
-        # as android gets one its notification extension never runs, so it is never
-        # decrypted and nothing is shown. Refusing says so; guessing does not.
-        if device['platform'] not in ('android', 'ios'):
-            logger.error("Tautullby Notifiers :: %s notification to device %s failed: unknown platform. "
-                         "Re-register the device in Tautulli Remote.", self.NAME, device_label)
-            return False
-
-        pretty_metadata = PrettyMetadata(kwargs.get('parameters'))
-
-        plaintext_data = {'notification_id': notification_id,
-                          'subject': subject,
-                          'body': body,
-                          'action': action,
-                          'priority': self.config['priority'],
-                          'notification_type': self.config['notification_type'],
-                          'session_key': pretty_metadata.parameters.get('session_key', ''),
-                          'session_id': pretty_metadata.parameters.get('session_id', ''),
-                          'user_id': pretty_metadata.parameters.get('user_id', ''),
-                          'rating_key': pretty_metadata.parameters.get('rating_key', ''),
-                          'poster_thumb': pretty_metadata.parameters.get('poster_thumb', '')}
-
-        if not self._trim_to_relay_limit(plaintext_data):
-            return False
-
-        #logger.debug("Plaintext data: {}".format(plaintext_data))
-
-        if _CRYPTOGRAPHY:
-            # Key generation
-            salt = os.urandom(16)
-            passphrase = device['device_token']
-            key_length = 32  # AES256
-            iterations = 600000
-            kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=key_length, salt=salt, iterations=iterations)
-            key = kdf.derive(passphrase.encode())
-
-            #logger.debug("Encryption key (base64): {}".format(base64.b64encode(key)))
-
-            # Encrypt using AES GCM
-            nonce = os.urandom(16)
-            cipher = AESGCM(key)
-            encrypted_data = cipher.encrypt(nonce, json.dumps(plaintext_data).encode('utf-8'), None)
-
-            #logger.debug("Encrypted data (base64): {}".format(base64.b64encode(encrypted_data)))
-            #logger.debug("GCM tag (base64): {}".format(base64.b64encode(gcm_tag)))
-            #logger.debug("Nonce (base64): {}".format(base64.b64encode(nonce)))
-            #logger.debug("Salt (base64): {}".format(base64.b64encode(salt)))
-
-            data = {'encrypted': True,
-                    'version': 2,
-                    'cipher_text': helpers.base64str(encrypted_data),
-                    'nonce': helpers.base64str(nonce),
-                    'salt': helpers.base64str(salt),
-                    'server_id': plexpy.CONFIG.PMS_UUID}
-        else:
-            logger.warn("Tautullby Notifiers :: Cryptography library is missing. "
-                        "Tautulli Remote app notifications will be sent unencrypted. "
-                        "Install the library to encrypt the notifications.")
-
-            data = {'encrypted': False,
-                    'plain_text': plaintext_data,
-                    'server_id': plexpy.CONFIG.PMS_UUID}
-
-        #logger.debug("Notification data: {}".format(data))
-
-        return self._send_via_relay(device, data)
-
-    def get_devices(self):
-        db = database.MonitorDatabase()
-
-        try:
-            query = "SELECT * FROM mobile_devices WHERE official = 1 " \
-                    "AND push_token IS NOT NULL AND push_token != '' AND push_token != ?"
-            return db.select(query=query, args=[mobile_app._PUSH_DISABLED])
-        except Exception as e:
-            logger.warn("Tautullby Notifiers :: Unable to retrieve Tautulli Remote app devices list: %s." % e, exc_info=True)
-            return []
-
-    def _return_config_options(self):
-        config_option = []
-
-        if not _CRYPTOGRAPHY:
-            config_option.append({
-                'label': 'Warning',
-                'description': '<strong>The Cryptography library is missing. '
-                               'The content of your notifications will be sent unencrypted!</strong><br>'
-                               'Please install the library to encrypt the notification contents. '
-                               'Instructions can be found in the '
-                               '<a href="' + helpers.anon_url(
-                                 'https://docs.tautulli.com/frequently-asked-questions#notifications-cryptography'
-                               ) + '" target="_blank" rel="noreferrer">FAQ</a>.' ,
-                'input_type': 'help'
-            })
-        else:
-            config_option.append({
-                'label': 'Note',
-                'description': 'The Cryptography library was found. '
-                               'The content of your notifications will be sent encrypted!',
-                'input_type': 'help'
-            })
-
-        # Appended to either block above, so it must hold with or without encryption.
-        config_option[-1]['description'] += ('<br><br>Notifications are delivered through the Tautulli Remote relay '
-            'and Google Firebase Cloud Messaging. The relay stores no notification content and only forwards '
-            'the notification to your device.')
-
-        devices = self.get_devices()
-
-        if not devices:
-            config_option.append({
-                'label': 'Device',
-                'description': 'No mobile devices registered for notifications. '
-                               '<a data-tab-destination="remote_app" data-toggle="tab" data-dismiss="modal">'
-                               'Get the Tautulli Remote App</a> and register a device.<br>'
-                               'Note: Only devices registered for notifications will appear in the list.',
-                'input_type': 'help'
-            })
-        else:
-            if len({d['platform'] for d in devices}) <= 1:
-                device_select = {d['device_id']: d['friendly_name'] or d['device_name'] for d in devices}
-            else:
-                device_select = defaultdict(list)
-                for d in devices:
-                    platform = 'iOS' if d['platform'] == 'ios' else d['platform'].capitalize()
-                    device_select[platform].append({
-                        'value': d['device_id'],
-                        'text': d['friendly_name'] or d['device_name']
-                    })
-
-            config_option.append({
-                'label': 'Device',
-                'value': self.config['device_id'],
-                'name': 'remoteapp_device_id',
-                'description': 'Select your mobile device or '
-                               '<a data-tab-destination="remote_app" data-toggle="tab" data-dismiss="modal">'
-                               'register a new device</a> with Tautulli.<br>'
-                               'Note: Only devices registered for notifications will appear in the list.',
-                'input_type': 'select',
-                'select_options': device_select,
-                'refresh': True
-            })
-
-        platform = next((d['platform'] for d in devices if d['device_id'] == self.config['device_id']), None)
-
-        if platform == 'android':
-            config_option.append({
-                'label': 'Priority',
-                'value': self.config['priority'],
-                'name': 'remoteapp_priority',
-                'description': 'Set the notification priority.',
-                'input_type': 'select',
-                'select_options': {
-                    1: 'Minimum',
-                    2: 'Low',
-                    3: 'Normal',
-                    4: 'High'
-                }
-            })
-            config_option.append({
-                'label': 'Notification Image Type',
-                'value': self.config['notification_type'],
-                'name': 'remoteapp_notification_type',
-                'description': 'Set the notification image type.',
-                'input_type': 'select',
-                'select_options': {
-                    0: 'No notification image',
-                    1: 'Small image (Expandable text)',
-                    2: 'Large image (Non-expandable text)'
-                }
-            })
-        elif platform == 'ios':
-            config_option.append({
-                'label': 'Include Poster Image',
-                'value': self.config['notification_type'],
-                'name': 'remoteapp_notification_type',
-                'description': 'Include a poster with the notifications.',
-                'input_type': 'checkbox'
-            })
 
         return config_option
 

@@ -52,7 +52,6 @@ def required(notifier_id, notify_action='on_play'):
     ("telegram", {"incl_poster": 1}, False),
     ("groupme", {"incl_poster": 1}, False),
     ("facebook", {"incl_card": 1}, False),
-    ("remoteapp", {}, False),
 ])
 def test_agent_setting(app_db, agent_name, config, expected):
     assert required(make_notifier(agent_name, config)) is expected

@@ -16,8 +16,8 @@ def flatpak(monkeypatch):
     monkeypatch.setattr(versioncheck, 'get_version_from_file', lambda: ('abc123', 'nightly'))
 
 
-def test_flatpak_install_type(flatpak):
-    assert versioncheck.get_version() == ('abc123', 'origin', 'nightly')
+def test_flatpak_install_type(flatpak, app_config):
+    assert versioncheck.get_version() == ('abc123', 'origin', 'main')
     assert plexpy.INSTALL_TYPE == 'flatpak'
 
 
@@ -83,7 +83,6 @@ def test_flatpak_skips_ci_commits_on_nightly(github, caplog):
     with caplog.at_level('DEBUG', logger='tautulli'):
         versioncheck.check_github()
 
-    assert 'Flatpak 1 commits behind' in caplog.text
     assert plexpy.COMMITS_BEHIND == 1
     assert plexpy.LATEST_VERSION == 'c1'
 

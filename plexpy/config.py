@@ -104,7 +104,7 @@ _CONFIG_DEFINITIONS = {
     'FREEZE_DB': (int, 'General', 0),
     'GET_FILE_SIZES': (int, 'General', 0),
     'GET_FILE_SIZES_HOLD': (dict, 'General', {'section_ids': [], 'rating_keys': []}),
-    'GIT_BRANCH': (str, 'General', 'master'),
+    'GIT_BRANCH': (str, 'General', 'main'),
     'GIT_PATH': (str, 'General', ''),
     'GIT_REMOTE': (str, 'General', 'origin'),
     'GIT_TOKEN': (str, 'General', ''),
@@ -188,7 +188,6 @@ _CONFIG_DEFINITIONS = {
     'REFRESH_LIBRARIES_ON_STARTUP': (int, 'Monitoring', 1),
     'REFRESH_USERS_INTERVAL': (int, 'Monitoring', 12),
     'REFRESH_USERS_ON_STARTUP': (int, 'Monitoring', 1),
-    'REMOTE_APP_PUSH_URL': (str, 'Advanced', 'https://relay.tautulliremote.com'),
     'SESSION_DB_WRITE_ATTEMPTS': (int, 'Advanced', 5),
     'SHOW_ADVANCED_SETTINGS': (int, 'General', 0),
     'SYNCHRONOUS_MODE': (str, 'Advanced', 'NORMAL'),
@@ -207,7 +206,6 @@ _CONFIG_DEFINITIONS = {
     'WEEK_START_MONDAY': (int, 'General', 0),
     'JWT_SECRET': (str, 'Advanced', ''),
     'JWT_UPDATE_SECRET': (bool_int, 'Advanced', 0),
-    'SYSTEM_ANALYTICS': (int, 'Advanced', 1),
     'SYS_TRAY_ICON': (int, 'General', 1),
     'X_FRAME_OPTIONS': (str, 'Advanced', 'SAMEORIGIN'),
 }
@@ -348,7 +346,6 @@ CHECKED_SETTINGS = [
     'THEMOVIEDB_LOOKUP',
     'TVMAZE_LOOKUP',
     'WEEK_START_MONDAY',
-    'SYSTEM_ANALYTICS',
     'VERBOSE_LOGS',
 ]
 
@@ -582,7 +579,8 @@ class Config(object):
             if key not in new_config:
                 new_config[key] = {}
             for subkey, value in subkeys.items():
-                new_config[key][subkey] = value
+                if (key, subkey) != ('Advanced', 'system_analytics'):
+                    new_config[key][subkey] = value
 
         # next make sure that everything we expect to have defined is so
         for key in _CONFIG_DEFINITIONS:
@@ -665,6 +663,8 @@ class Config(object):
         if self.GIT_USER.lower() == 'tautulli' and self.GIT_REPO.lower() == 'tautulli':
             self.GIT_USER = 'Flawkee'
             self.GIT_REPO = 'Tautullby'
+        if self.GIT_BRANCH in ('master', 'beta') and self.GIT_USER.casefold() == 'flawkee' and self.GIT_REPO.casefold() == 'tautullby':
+            self.GIT_BRANCH = 'main'
         if self.PMS_WEB_URL.rstrip('/') == 'https://app.plex.tv/desktop':
             self.PMS_WEB_URL = ''
 

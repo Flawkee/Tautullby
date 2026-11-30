@@ -295,7 +295,10 @@
                                         </p>
                                     </div>
                                     <div id="newsletter-email-config">
+                                        <input type="hidden" id="newsletter_edit_recipients" name="newsletter_edit_recipients" value="0">
+                                        <input type="hidden" id="newsletter_recipient_baseline" name="newsletter_recipient_baseline">
                                         % for item in newsletter['email_config_options']:
+                                        <div class="${'newsletter-smtp-option' if item['name'] not in ('newsletter_email_to', 'newsletter_email_cc', 'newsletter_email_bcc') else ''}">
                                         % if item['input_type'] == 'help':
                                         <div class="form-group">
                                             <label>${item['label']}</label>
@@ -389,6 +392,7 @@
                                             <p class="help-block">${item['description'] | n}</p>
                                         </div>
                                         % endif
+                                        </div>
                                         % endfor
                                         <input type="hidden" id="newsletter_email_html_support" name="newsletter_email_html_support" value="1">
                                     </div>
@@ -659,11 +663,8 @@
     });
 
     function toggleNewEmailConfig () {
-        if ($('#newsletter_config_formatted_checkbox').is(':checked') && $('#newsletter_email_notifier_id').val() === '0') {
-            $('#newsletter-email-config').show();
-        } else {
-            $('#newsletter-email-config').hide();
-        }
+        $('#newsletter-email-config').toggle($('#newsletter_config_formatted_checkbox').is(':checked'));
+        $('.newsletter-smtp-option').toggle($('#newsletter_email_notifier_id').val() === '0');
     }
     toggleNewEmailConfig();
 
@@ -752,6 +753,12 @@
     email_to.setValue(${json_dumps_for_html(next((c['value'] for c in newsletter['email_config_options'] if c['name'] == 'newsletter_email_to'), [])) | n});
     email_cc.setValue(${json_dumps_for_html(next((c['value'] for c in newsletter['email_config_options'] if c['name'] == 'newsletter_email_cc'), [])) | n});
     email_bcc.setValue(${json_dumps_for_html(next((c['value'] for c in newsletter['email_config_options'] if c['name'] == 'newsletter_email_bcc'), [])) | n});
+    $('#newsletter_recipient_baseline').val(JSON.stringify({
+        to: email_to.items, cc: email_cc.items, bcc: email_bcc.items
+    }));
+    $email_selectors.on('change', function () {
+        $('#newsletter_edit_recipients').val('1');
+    });
 
     function reloadModal() {
         $.ajax({
@@ -791,6 +798,8 @@
         $('#newsletter_id').val(result.newsletter_id);
         // Clear friendly name
         $('#friendly_name').val("");
+        $('#newsletter_edit_recipients').val('1');
+        $('#newsletter_recipient_baseline').val('');
 
         saveNewsletter();
 

@@ -3,8 +3,8 @@ name: Publish Installers
 on:
   workflow_dispatch: ~
   push:
-    branches: [master, beta, nightly]
-    tags: [v*]
+    branches: [main, nightly]
+    tags: ['20*']
 
 env:
   PYTHON_VERSION: '3.14'
@@ -43,10 +43,10 @@ jobs:
         shell: bash
         run: |
           if [[ $GITHUB_REF == refs/tags/* ]]; then
-            echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV
-            VERSION_NSIS=${GITHUB_REF#refs/tags/v}.1
-            echo "VERSION_NSIS=${VERSION_NSIS/%-beta.1/.0}" >> $GITHUB_OUTPUT
-            echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+            echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
+            TAG="${GITHUB_REF#refs/tags/}"
+            echo "VERSION_NSIS=${TAG%-nightly}.0" >> $GITHUB_OUTPUT
+            echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
             echo "RELEASE_VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
           else
             echo "VERSION=0.0.0" >> $GITHUB_ENV
@@ -54,10 +54,10 @@ jobs:
             echo "VERSION=0.0.0" >> $GITHUB_OUTPUT
             echo "RELEASE_VERSION=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
           fi
-          if [[ $GITHUB_REF == refs/tags/*-beta ]]; then
-            echo "beta" > branch.txt
+          if [[ $GITHUB_REF == refs/tags/*-nightly ]]; then
+            echo "nightly" > branch.txt
           elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            echo "master" > branch.txt
+            echo "main" > branch.txt
           else
             echo ${GITHUB_REF#refs/heads/} > branch.txt
           fi
@@ -144,10 +144,10 @@ jobs:
           else
             echo "RELEASE_VERSION=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
           fi
-          if [[ $GITHUB_REF == refs/tags/*-beta ]]; then
-            echo "beta" > branch.txt
+          if [[ $GITHUB_REF == refs/tags/*-nightly ]]; then
+            echo "nightly" > branch.txt
           elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            echo "master" > branch.txt
+            echo "main" > branch.txt
           else
             echo ${GITHUB_REF#refs/heads/} > branch.txt
           fi
@@ -192,41 +192,54 @@ jobs:
     needs: [build-installer, build-flatpak]
     if: always() && startsWith(github.ref, 'refs/tags/') && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Set Release Version
+      - name: Verify release and collect notes
         id: get_version
         run: |
-          echo "RELEASE_VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          tag="${GITHUB_REF#refs/tags/}"
+          [[ "$tag" =~ ^20[0-9]{2}[.][0-9]{4}[.][0-9]{4}(-nightly)?$ ]]
+          version="${tag%-nightly}"
+          branch=main
+          prerelease=false
+          if [[ "$tag" == *-nightly ]]; then
+            branch=nightly
+            prerelease=true
+          fi
+          git merge-base --is-ancestor HEAD "origin/$branch"
+          grep -Fx "PLEXPY_RELEASE_VERSION = \"$version\"" plexpy/version.py
+          awk -v heading="## $version" '
+            /^## / { if (found) exit; found = ($0 == heading); next }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          grep -q '[^[:space:]]' release-notes.md
+          {
+            echo "RELEASE_VERSION=$tag"
+            echo "BRANCH=$branch"
+            echo "PRERELEASE=$prerelease"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Download Installers
         if: needs.build-installer.result == 'success' || needs.build-flatpak.result == 'success'
         uses: actions/download-artifact@v8
 
-      - name: Get Changelog
-        id: get_changelog
-        run: |
-          CHANGELOG="$( sed -n '/^## /{p; :loop n; p; /^## /q; b loop}' CHANGELOG.md \
-            | sed '$d' | sed '$d' | sed '$d' )"
-          EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
-          echo "CHANGELOG<<$EOF" >> $GITHUB_OUTPUT
-          echo "$CHANGELOG" >> $GITHUB_OUTPUT
-          echo "$EOF" >> $GITHUB_OUTPUT
-
       - name: Create Release
         uses: softprops/action-gh-release@v3
         id: create_release
         with:
-          token: ${{ secrets.GHACTIONS_TOKEN }}
+          token: ${{ secrets.GHACTIONS_TOKEN || github.token }}
           tag_name: ${{ steps.get_version.outputs.RELEASE_VERSION }}
+          target_commitish: ${{ steps.get_version.outputs.BRANCH }}
           name: Tautullby ${{ steps.get_version.outputs.RELEASE_VERSION }}
-          body: |
-            ## Changelog
-            
-            ##${{ steps.get_changelog.outputs.CHANGELOG }}
-          prerelease: ${{ endsWith(steps.get_version.outputs.RELEASE_VERSION, '-beta') }}
+          body_path: release-notes.md
+          prerelease: ${{ steps.get_version.outputs.PRERELEASE }}
           files: |
             Tautullby-windows-x64-installer/Tautullby-windows-${{ steps.get_version.outputs.RELEASE_VERSION }}-x64.exe
             Tautullby-macos-x86_64-installer/Tautullby-macos-${{ steps.get_version.outputs.RELEASE_VERSION }}-x86_64.pkg

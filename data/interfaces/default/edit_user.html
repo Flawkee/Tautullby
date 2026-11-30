@@ -48,6 +48,14 @@ DOCUMENTATION :: END
                     </div>
                     <p class="help-block">Replace all occurrences of the username with this name.</p>
                 </div>
+                % if data['user_id'] and not data['deleted_user']:
+                <div class="form-group">
+                    <label for="newsletter_email">Email for Delivery</label>
+                    <input type="email" class="form-control" id="newsletter_email" value="${data.get('newsletter_email') or ''}" placeholder="${data.get('emby_email') or 'name@example.com'}">
+                    <p class="help-block">Use a custom address for this user's mail. Clear it to use their Emby Connect email if available.</p>
+                    <p id="delivery-email-error" class="text-danger" role="alert"></p>
+                </div>
+                % endif
                 <div class="form-group">
                     <label for="profile_url">Profile Picture URL</label>
                     <div class="row">
@@ -105,6 +113,8 @@ DOCUMENTATION :: END
 <script>
     // Set user options
     $("#save_user").on('click', function () {
+        const email = document.getElementById('newsletter_email');
+        if (email && !email.reportValidity()) return;
         var friendly_name = $("input#friendly_name").val();
         var custom_thumb = $("#custom_avatar_url").val();
         var keep_history = 0;
@@ -127,6 +137,7 @@ DOCUMENTATION :: END
                 user_id: '${data["user_id"]}',
                 friendly_name: friendly_name,
                 custom_thumb: custom_thumb,
+                ...(email ? { newsletter_email: email.value } : {}),
                 keep_history: keep_history,
                 allow_guest: allow_guest,
                 is_archived: is_archived
@@ -134,7 +145,14 @@ DOCUMENTATION :: END
             cache: false,
             async: true,
             success: function(data) {
-                location.reload();
+                if (data === 'Successfully updated user.') {
+                    location.reload();
+                } else {
+                    $('#delivery-email-error').text(data || 'Unable to update the user.');
+                }
+            },
+            error: function() {
+                $('#delivery-email-error').text('Unable to save the delivery email.');
             }
         });
     });

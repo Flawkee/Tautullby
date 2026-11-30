@@ -3,8 +3,8 @@ name: Publish Docker
 on:
   workflow_dispatch: ~
   push:
-    branches: [master, beta, nightly]
-    tags: [v*]
+    branches: [main, nightly]
+    tags: ['20*']
 
 jobs:
   build-docker:
@@ -20,15 +20,15 @@ jobs:
         run: |
           if [[ $GITHUB_REF == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-          elif [[ $GITHUB_REF == refs/heads/master ]]; then
+          elif [[ $GITHUB_REF == refs/heads/main ]]; then
             echo "tag=latest" >> $GITHUB_OUTPUT
           else
             echo "tag=${GITHUB_REF#refs/heads/}" >> $GITHUB_OUTPUT
           fi
-          if [[ $GITHUB_REF == refs/tags/*-beta ]]; then
-            echo "branch=beta" >> $GITHUB_OUTPUT
+          if [[ $GITHUB_REF == refs/tags/*-nightly ]]; then
+            echo "branch=nightly" >> $GITHUB_OUTPUT
           elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            echo "branch=master" >> $GITHUB_OUTPUT
+            echo "branch=main" >> $GITHUB_OUTPUT
           else
             echo "branch=${GITHUB_REF#refs/heads/}" >> $GITHUB_OUTPUT
           fi

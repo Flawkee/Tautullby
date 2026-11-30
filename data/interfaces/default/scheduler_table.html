@@ -29,9 +29,7 @@ DOCUMENTATION :: END
         % for job, job_type in common.SCHEDULER_LIST.items():
         <%
             sched_job = plexpy.SCHED.get_job(job)
-            job_label = job.replace('Tautulli', 'Tautullby').replace('Plex', 'Emby')
-            if job == 'Check Tautulli Plex token':
-                job_label = 'Check Emby API key'
+            job_label = job.replace('Tautulli', 'Tautullby')
         %>
         % if sched_job:
         <tr>

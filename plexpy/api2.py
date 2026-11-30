@@ -35,7 +35,6 @@ from plexpy import database
 from plexpy import helpers
 from plexpy import libraries
 from plexpy import logger
-from plexpy import mobile_app
 from plexpy import notification_handler
 from plexpy import notifiers
 from plexpy import newsletter_handler
@@ -64,7 +63,6 @@ class API2(object):
         self._api_response_code = None
         self._api_profileme = None  # For profiling the api call
         self._api_kwargs = None  # Cleaned kwargs
-        self._api_app = False
 
     def _api_docs(self, md=False):
         """ Makes the api docs. """
@@ -123,20 +121,11 @@ class API2(object):
         # Allow override for the api.
         self._api_out_type = kwargs.pop('out_type', 'json')
 
-        if 'app' in kwargs and helpers.bool_true(kwargs.pop('app')):
-            self._api_app = True
+        kwargs.pop('app', None)
 
         if plexpy.CONFIG.API_ENABLED and not self._api_msg or self._api_cmd in ('docs', 'docs_md'):
-            if not self._api_app and isinstance(self._api_apikey, str) and \
+            if isinstance(self._api_apikey, str) and \
                     compare_digest(self._api_apikey.encode('utf-8'), plexpy.CONFIG.API_KEY.encode('utf-8')):
-                self._api_authenticated = True
-
-            elif self._api_app and mobile_app.get_temp_device_token(self._api_apikey) and \
-                    self._api_cmd == 'register_device':
-                self._api_authenticated = True
-
-            elif self._api_app and mobile_app.get_mobile_device_by_token(self._api_apikey):
-                mobile_app.set_last_seen(self._api_apikey)
                 self._api_authenticated = True
 
             else:
@@ -379,93 +368,6 @@ class API2(object):
         self._api_result_type = 'success' if data else 'error'
 
         return data
-
-    def register_device(self, device_id='', device_name='', platform=None, version=None,
-                        friendly_name='', push_token=None, min_version='', **kwargs):
-        """ Registers the Tautulli Remote App.
-
-            ```
-            Required parameters:
-                device_id (str):          The unique device identifier for the mobile device
-                device_name (str):        The device name of the mobile device
-
-            Optional parameters:
-                platform (str):           The platform of the mobile devices
-                version (str):            The version of the app
-                friendly_name (str):      A friendly name to identify the mobile device
-                push_token (str):         The push notification token for the mobile device
-                min_version (str):        The minimum Tautullby version supported by the mobile device, e.g. v2.5.6
-
-            Returns:
-                json:
-                    {"pms_identifier": "08u2phnlkdshf890bhdlksghnljsahgleikjfg9t",
-                     "pms_ip": "10.10.10.1",
-                     "pms_name": "Winterfell-Server",
-                     "pms_platform": "Windows",
-                     "pms_plexpass": 1,
-                     "pms_port": 32400,
-                     "pms_ssl": 0,
-                     "pms_url": "http://10.10.10.1:32400",
-                     "pms_url_manual": 0,
-                     "pms_version": "1.20.0.3133-fede5bdc7"
-                     "server_id": "2ce060c87958445d8399a7a0c5663755",
-                     "tautulli_install_type": "git",
-                     "tautulli_branch": "master",
-                     "tautulli_commit": "14b98a32e085d969f010f0249c3d2f660db50880",
-                     "tautulli_platform": "Windows",
-                     "tautulli_platform_device_name": "Winterfell-PC",
-                     "tautulli_platform_linux_distro": "",
-                     "tautulli_platform_release": "10",
-                     "tautulli_platform_version": "10.0.18362",
-                     "tautulli_python_version": "3.8.3"
-                     "tautulli_version": "v2.5.6",
-                     }
-            ```
-        """
-        if not device_id:
-            self._api_msg = 'Device registration failed: no device id provided.'
-            self._api_result_type = 'error'
-            return
-
-        elif not device_name:
-            self._api_msg = 'Device registration failed: no device name provided.'
-            self._api_result_type = 'error'
-            return
-
-        elif min_version and helpers.version_to_tuple(min_version) > helpers.version_to_tuple(common.RELEASE):
-            self._api_msg = 'Device registration failed: Tautullby version {} ' \
-                            'does not meet the minimum requirement of {}.'.format(common.RELEASE, min_version)
-            self._api_result_type = 'error'
-            return
-
-        result = mobile_app.add_mobile_device(device_id=device_id,
-                                              device_name=device_name,
-                                              device_token=self._api_apikey,
-                                              platform=platform,
-                                              version=version,
-                                              friendly_name=friendly_name,
-                                              push_token=push_token)
-
-        if result:
-            self._api_msg = 'Device registration successful.'
-            self._api_result_type = 'success'
-
-            mobile_app.set_temp_device_token(self._api_apikey, success=True)
-
-            plex_server = plextv.get_server_resources(return_info=True)
-            tautulli = plexpy.get_tautulli_info()
-
-            data = {"server_id": plexpy.CONFIG.PMS_UUID}
-            data.update(plex_server)
-            data.update(tautulli)
-
-            return data
-
-        else:
-            self._api_msg = 'Device registration failed: database error.'
-            self._api_result_type = 'error'
-
-        return
 
     def notify(self, notifier_id='', subject='', body='', **kwargs):
         """ Send a notification using Tautullby.

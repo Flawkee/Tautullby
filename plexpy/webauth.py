@@ -289,8 +289,10 @@ def check_csrf_token():
 
     session_token = cherrypy.session.get('_csrf_token')
     header_token = cherrypy.request.headers.get('X-CSRF-Token')
-    if not session_token or not header_token or not compare_digest(session_token, header_token):
+    if not session_token or not header_token or not header_token.isascii() or not compare_digest(session_token, header_token):
         logger.error("Tautullby WebAuth :: CSRF token validation failed for %s", cherrypy.request.path_info)
+        if cherrypy.request.path_info == '/auth/signin':
+            cherrypy.response.headers['X-CSRF-Token-Invalid'] = '1'
         raise cherrypy.HTTPError(403)
 
 
@@ -337,11 +339,6 @@ class AuthController(object):
 
     def get_loginform(self, redirect_uri=''):
         from plexpy.webserve import serve_template
-        # The lock is released once at request end; never double-acquire
-        # (serve_template's CSRF helper also acquires)
-        if not cherrypy.session.locked:
-            cherrypy.session.acquire_lock()
-        cherrypy.session['_csrf_token'] = generate_csrf_token()
         return serve_template(template_name="login.html", title="Login", redirect_uri=unquote(redirect_uri))
 
     @cherrypy.expose
@@ -351,7 +348,9 @@ class AuthController(object):
     @cherrypy.expose
     def login(self, redirect_uri='', *args, **kwargs):
         self.check_auth_enabled()
-
+        if not plexpy.CONFIG.FIRST_RUN_COMPLETE:
+            cherrypy.response.headers['Cache-Control'] = 'no-store'
+            cherrypy.response.headers['X-Tautullby-Setup-Required'] = '1'
         return self.get_loginform(redirect_uri=redirect_uri)
 
     @cherrypy.expose
@@ -437,6 +436,7 @@ class AuthController(object):
 
             if not cherrypy.session.locked:
                 cherrypy.session.acquire_lock()
+            cherrypy.session.regenerate()
             cherrypy.session['_csrf_token'] = generate_csrf_token()
             cherrypy.request.login = payload
             cherrypy.response.status = 200

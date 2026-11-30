@@ -191,5 +191,5 @@ def test_slash_in_branch_does_not_crash(src):
     plexpy.CONFIG.GIT_BRANCH = 'feature/x'
     src.data = make_tar([('top/new.txt', 'file', 'fresh')])
     versioncheck.update()
-    assert 'feature/x' in src.urls[0]
+    assert src.urls[0].endswith('/tarball/abc')
     assert (src.prog / 'new.txt').read_text() == 'fresh'

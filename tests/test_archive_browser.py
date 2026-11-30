@@ -43,7 +43,6 @@ pms_port = 1
 [Advanced]
 # The tests run without a password, so Tautullby must not generate one
 allow_public_no_password = 1
-system_analytics = 0
 """
 
 

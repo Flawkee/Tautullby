@@ -1,0 +1,80 @@
+<%!
+    from plexpy import process_monitor
+%>
+% if process_monitor.supported():
+<style>
+    #process-monitor .modal-dialog { width: min(1180px, calc(100% - 24px)); margin-inline: auto; }
+    .process-toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
+    .process-toolbar input[type=search] { flex: 1 1 240px; max-width: 440px; }
+    .process-table { max-height: 46vh; overflow: auto; }
+    .process-table thead th { position: sticky; top: 0; z-index: 1; background: #303030; white-space: nowrap; }
+    .process-table th button, .process-name { padding: 0; text-align: left; }
+    .process-table th[aria-sort=ascending] button::after { content: ' ▲'; }
+    .process-table th[aria-sort=descending] button::after { content: ' ▼'; }
+    .process-table .process-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .process-pager { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+    #process-detail { margin-top: 12px; border-top: 1px solid #555; padding-top: 10px; }
+    #process-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin-bottom: 6px; }
+    #process-detail dd { margin: 0; overflow-wrap: anywhere; }
+    #process-monitor [hidden] { display: none !important; }
+</style>
+<div id="process-monitor" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="process-monitor-title"
+     data-snapshot-url="${http_root}get_process_snapshot" data-detail-url="${http_root}get_process_details">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close process monitor">×</button>
+                <h4 id="process-monitor-title" class="modal-title">Server processes</h4>
+            </div>
+            <div class="modal-body">
+                <div class="process-toolbar">
+                    <label for="process-search" class="sr-only">Filter processes</label>
+                    <input type="search" class="form-control" id="process-search" placeholder="Filter by name, PID, account, service, or parent">
+                    <label><input type="checkbox" id="process-active"> CPU or I/O activity only</label>
+                    <button type="button" class="btn btn-dark" id="process-pause">Pause collection</button>
+                </div>
+                <p id="process-sampling-status" class="help-block" role="status"></p>
+                <div class="process-table" tabindex="0" aria-label="Process results">
+                    <table class="table table-condensed table-hover">
+                        <thead>
+                            <tr>
+                                % for field, label in [('name', 'Process'), ('pid', 'PID'), ('cpu', 'CPU'), ('memory', 'Memory'), ('read', 'I/O read'), ('write', 'I/O write'), ('user', 'Account'), ('parent', 'Parent'), ('services', 'Service / unit')]:
+                                <th scope="col"><button type="button" class="btn btn-link" data-sort="${field}">${label}</button></th>
+                                % endfor
+                            </tr>
+                        </thead>
+                        <tbody id="process-rows"></tbody>
+                    </table>
+                </div>
+                <div class="process-pager">
+                    <span id="process-result-count"></span>
+                    <button id="process-prev" type="button" class="btn btn-dark btn-xs">Previous</button>
+                    <button id="process-next" type="button" class="btn btn-dark btn-xs">Next</button>
+                </div>
+                <section id="process-detail" aria-labelledby="process-detail-title" hidden>
+                    <h5 id="process-detail-title"></h5>
+                    <dl>
+                        <dt>Executable</dt><dd data-detail="executable"></dd>
+                        % if process_monitor.sys.platform.startswith('linux'):
+                        <dt>Working directory</dt><dd data-detail="directory"></dd>
+                        % endif
+                        <dt>Account</dt><dd data-detail="user"></dd>
+                        <dt>Service / unit</dt><dd data-detail="services"></dd>
+                        <dt>Parent</dt><dd><span data-detail="parent"></span> <button type="button" class="btn btn-link btn-xs" id="process-open-parent" hidden>Inspect parent</button></dd>
+                        <dt>Started</dt><dd data-detail="started"></dd>
+                        <dt>Threads</dt><dd data-detail="threads"></dd>
+                        <dt>CPU time</dt><dd data-detail="cpu_time"></dd>
+                        % if process_monitor.sys.platform.startswith('linux'):
+                        <dt>State</dt><dd data-detail="state"></dd>
+                        % endif
+                    </dl>
+                </section>
+                <p id="process-io-scope" class="help-block"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-bright" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+% endif

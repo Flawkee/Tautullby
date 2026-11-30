@@ -8,9 +8,7 @@ from plexpy import activity_pinger, config, logger, plextv, webserve, webstart
 
 WELCOME = Path(__file__).resolve().parent.parent / "data/interfaces/default/welcome.html"
 
-# The only named checkbox in the wizard form.
-WIZARD_KEYS = {"SYSTEM_ANALYTICS"}
-UNSHOWN_KEYS = sorted(set(config.CHECKED_SETTINGS) - WIZARD_KEYS)
+UNSHOWN_KEYS = sorted(config.CHECKED_SETTINGS)
 
 
 @pytest.fixture
@@ -23,7 +21,6 @@ def web(app_config, monkeypatch):
             pass
 
     monkeypatch.setattr(logger, "initLogger", lambda **kw: None)
-    monkeypatch.setattr(plexpy, "run_analytics", lambda **kw: None)
     monkeypatch.setattr(plexpy, "initialize_scheduler", lambda: None)
     monkeypatch.setattr(webstart, "restart", lambda: None)
     monkeypatch.setattr(activity_pinger, "connect_server", lambda **kw: None)
@@ -35,12 +32,10 @@ def web(app_config, monkeypatch):
 def test_wizard_renders_only_the_assumed_checkboxes():
     html = WELCOME.read_text()
     names = set(re.findall(r'<input[^>]*name="(\w+)"', html))
-    assert {k.lower() for k in WIZARD_KEYS} <= names
     assert not {k.lower() for k in UNSHOWN_KEYS} & names
 
 
 def test_first_run_keeps_unshown_checked_settings(web, app_config):
-    assert len(UNSHOWN_KEYS) == len(config.CHECKED_SETTINGS) - 1
     before = {k: getattr(app_config, k) for k in UNSHOWN_KEYS}
     assert any(before.values())
 
@@ -48,17 +43,23 @@ def test_first_run_keeps_unshown_checked_settings(web, app_config):
 
     assert {k: getattr(app_config, k) for k in UNSHOWN_KEYS} == before
     assert app_config.FIRST_RUN_COMPLETE == 1
+    assert app_config.NOTIFY_UPLOAD_POSTERS == 2
 
 
-@pytest.mark.parametrize("posted, expected", [(False, 0), (True, 1)])
-def test_first_run_system_analytics_follows_the_box(web, app_config, posted, expected):
-    form = {"first_run": "1", "http_username": "admin", "http_password": "pw"}
-    if posted:
-        form["system_analytics"] = "1"
+def test_first_run_saves_public_newsletter_settings(web, app_config):
+    web.configUpdate(first_run='1', http_username='admin', http_password='pw',
+                     http_base_url=' https://reports.example.org/reports ', notify_upload_posters='4',
+                     pms_web_url='https://emby.example.org/web/index.html')
+    assert app_config.HTTP_BASE_URL == 'https://reports.example.org/reports'
+    assert app_config.PMS_WEB_URL == 'https://emby.example.org/web/index.html'
+    assert app_config.NOTIFY_UPLOAD_POSTERS == 4
 
-    web.configUpdate(**form)
 
-    assert app_config.SYSTEM_ANALYTICS == expected
+def test_first_run_rejects_invalid_public_url(web, app_config):
+    result = web.configUpdate(first_run='1', http_username='admin', http_password='pw',
+                              http_base_url='https://reports.example.org:bad/')
+    assert result['result'] == 'error'
+    assert not app_config.FIRST_RUN_COMPLETE
 
 
 def test_normal_save_zeroes_missing_checked_settings(web, app_config):

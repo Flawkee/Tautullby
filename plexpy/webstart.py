@@ -16,6 +16,7 @@
 #  along with Tautulli.  If not, see <http://www.gnu.org/licenses/>.
 
 import functools
+from hashlib import sha256
 import json
 import os
 import ssl
@@ -238,7 +239,9 @@ def initialize(options):
                                       'text/javascript', 'application/json',
                                       'application/javascript'],
             'tools.sessions.on': True,
-            'tools.sessions.name': f'tautulli_session_{hash_pms_uuid()}',
+            'tools.sessions.name': f"tautullby_session_{hash_pms_uuid()}_{sha256(options['http_root'].encode()).hexdigest()[:12]}",
+            'tools.sessions.path': options['http_root'],
+            'tools.sessions.httponly': True,
             # 'early' locking holds an exclusive per-session lock for the
             # entire duration of every request, serializing all parallel
             # requests from the same browser (graph XHRs, poster images).

@@ -41,6 +41,10 @@ Encryption:      TLS/STARTTLS (587) or SSL/TLS (465)
 
 * **Note:** Outlook.com turned off username and password sign-in for email apps on September 16, 2024. The Tautullby Email agent signs in with a username and password, so it cannot send email through Outlook.com.
 
+## Emby Client
+
+Select Emby users to receive on-screen messages on connected Emby clients that support the Display Message command.
+
 ## Facebook
 
 Facebook has blocked all non-approved applications from posting to a group programmatically. Although Tautullby shouldn't be against their terms, they are refusing to approve any app that can do this.
@@ -148,33 +152,6 @@ Facebook removed the Groups API in April 2024. Tautullby and Zapier can no longe
 1. Fill in the **Topic** where you want the notifications to be sent.
 1. Optional: If your topic requires a login, create an access token in the Account section of the ntfy web app. Copy the **Access Token** and fill in the Tautullby setting.
 
-## Plex Home Theater
-
-**Note:** Plex Home Theater notifications only work with [OpenPHT](https://forums.plex.tv/t/release-openpht-1-8-0/185459) or [RasPlex](https://forums.plex.tv/t/release-rasplex-1-8-0/185458).
-
-1. From within OpenPHT/RasPlex, go to Preferences > System > Services, and make sure "Allow remote control via HTTP" is checked.
-1. Enter in the **Host Address** for the machine running OpenPHT or RasPlex with the port `3005` (e.g. `http://localhost:3005`).
-1. Fill in the **Username** and **Password**, if required, in the Tautullby settings.
-
-## Plex Android / iOS App
-
-**Note:** Plex Pass is required to send notifications to the Plex mobile apps.
-
-1. Open the Plex Android or iOS app, go to Settings > Notifications and enable the following notifications matching the triggers in the Tautullby notification agent:
-    1. **New Content Added to Library** - Tautullby trigger: Recently Added
-        * Note: Make sure to *uncheck* all libraries for the server connected to Tautullby.
-    1. **Playback Started** - Tautullby trigger: Playback Start
-        * Note: Make sure to *uncheck* the server and all users connected to Tautullby.
-    1. **New Devices** - Tautullby trigger: User New Device
-        * Note: Make sure to *uncheck* the server connected to Tautullby.
-1. Send a Test Notification from Tautullby and you should receive one test notification *for each notification* you have enabled in the Plex App.
-
-**Note:** The user(s) receiving the notifications must have notifications enabled for the matching Tautullby triggers in their Plex mobile app.
-
-**Note:** The user(s) must *uncheck* all the servers, libraries, and users connected to Tautullby in the Plex mobile app settings otherwise they may receive duplicate notifications from Plex and Tautullby. Use the [custom notification agent conditions](./custom-notification-conditions.md) in Tautullby to filter the notifications instead.
-
-**Note:** Push notifications do not need to be enabled in your Plex server Settings > General page. However, you may leave it enabled to receive the other notifications types from Plex (new server shared with you, new item on deck, database corruption detected, database backed up, etc.).
-
 ## Prowl
 
 1. Go to [Prowl](https://www.prowl.app/settings/sources), and create a new **API Key** source.
@@ -204,10 +181,6 @@ Facebook removed the Groups API in April 2024. Tautullby and Zapier can no longe
 1. Select the slack channel where you want the notifications to be sent, and click `Add Incoming Webhooks` integration.
 1. Copy your **Webhook URL** and fill in the Tautullby setting.
 1. Scroll down to Integration Settings, and give your integration a **Name** and **Icon**. This can be changed in the Tautullby settings instead if you wish.
-
-## Tautulli Remote App
-
-* Please see the [Tautulli Remote Wiki](https://github.com/Tautulli/Tautulli-Remote/wiki/Registering-a-Tautulli-server) on how to register your Tautulli Remote [Android](https://play.google.com/store/apps/details?id=com.tautulli.tautulli_remote) or [iOS](https://apps.apple.com/us/app/tautulli-remote/id1570909086?platform=iphone) app.
 
 ## Telegram
 

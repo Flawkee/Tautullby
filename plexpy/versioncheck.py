@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+from urllib.parse import quote
 
 import plexpy
 from plexpy import common
@@ -60,10 +61,10 @@ def runGit(args):
         if 'not found' in output or "not recognized as an internal or external command" in output:
             logger.warn('Unable to find git with command: %s', cmd)
             output = None
-        elif 'fatal:' in output or err:
+        elif p.returncode or 'fatal:' in output or err:
             logger.error('Git returned bad info. Are you sure this is a git installation? %s', err or output)
             output = None
-        elif output:
+        else:
             break
 
     return output, err
@@ -87,70 +88,29 @@ def valid_git_refs():
 
 def get_version():
 
-    if plexpy.FROZEN and common.PLATFORM == 'Windows':
-        plexpy.INSTALL_TYPE = 'windows'
-        current_version, current_branch = get_version_from_file()
-        return current_version, 'origin', current_branch
-
-    elif plexpy.FROZEN and common.PLATFORM == 'Darwin':
-        plexpy.INSTALL_TYPE = 'macos'
-        current_version, current_branch = get_version_from_file()
-        return current_version, 'origin', current_branch
-
-    elif os.path.isdir(os.path.join(plexpy.PROG_DIR, '.git')):
+    remote = plexpy.CONFIG.GIT_REMOTE or 'origin'
+    branch = plexpy.CONFIG.GIT_BRANCH or 'main'
+    if plexpy.FROZEN and common.PLATFORM in ('Windows', 'Darwin'):
+        plexpy.INSTALL_TYPE = 'windows' if common.PLATFORM == 'Windows' else 'macos'
+    elif os.path.exists(os.path.join(plexpy.PROG_DIR, '.git')):
         plexpy.INSTALL_TYPE = 'git'
-        output, err = runGit('rev-parse HEAD')
-
-        if not output:
-            logger.error('Could not find latest installed version.')
-            cur_commit_hash = None
-        else:
-            cur_commit_hash = str(output)
-
-            if not re.match('^[a-z0-9]+$', cur_commit_hash):
-                logger.error('Output does not look like a hash, not using it.')
-                cur_commit_hash = None
-
-        if plexpy.CONFIG.DO_NOT_OVERRIDE_GIT_BRANCH and plexpy.CONFIG.GIT_BRANCH:
-            remote_name = None
-            branch_name = plexpy.CONFIG.GIT_BRANCH
-
-        else:
-            remote_branch, err = runGit('rev-parse --abbrev-ref --symbolic-full-name @{u}')
-            remote_branch = remote_branch.rsplit('/', 1) if remote_branch else []
-            if len(remote_branch) == 2:
-                remote_name, branch_name = remote_branch
-            else:
-                remote_name = branch_name = None
-
-            if not remote_name and plexpy.CONFIG.GIT_REMOTE:
-                logger.error('Could not retrieve remote name from git. Falling back to %s.' % plexpy.CONFIG.GIT_REMOTE)
-                remote_name = plexpy.CONFIG.GIT_REMOTE
-            if not remote_name:
-                logger.error('Could not retrieve remote name from git. Defaulting to origin.')
-                branch_name = 'origin'
-
-            if not branch_name and plexpy.CONFIG.GIT_BRANCH:
-                logger.error('Could not retrieve branch name from git. Falling back to %s.' % plexpy.CONFIG.GIT_BRANCH)
-                branch_name = plexpy.CONFIG.GIT_BRANCH
-            if not branch_name:
-                logger.error('Could not retrieve branch name from git. Defaulting to master.')
-                branch_name = 'master'
-
-        return cur_commit_hash, remote_name, branch_name
-
+        commit, _ = runGit('rev-parse HEAD')
+        return commit if commit and re.fullmatch(r'[0-9a-f]{40,64}', commit) else None, remote, branch
+    elif plexpy.DOCKER:
+        plexpy.INSTALL_TYPE = 'docker'
+    elif plexpy.SNAP:
+        plexpy.INSTALL_TYPE = 'snap'
+    elif plexpy.FLATPAK:
+        plexpy.INSTALL_TYPE = 'flatpak'
     else:
-        if plexpy.DOCKER:
-            plexpy.INSTALL_TYPE = 'docker'
-        elif plexpy.SNAP:
-            plexpy.INSTALL_TYPE = 'snap'
-        elif plexpy.FLATPAK:
-            plexpy.INSTALL_TYPE = 'flatpak'
-        else:
-            plexpy.INSTALL_TYPE = 'source'
+        plexpy.INSTALL_TYPE = 'source'
+    commit, _ = get_version_from_file()
+    return commit, remote, branch
 
-        current_version, current_branch = get_version_from_file()
-        return current_version, 'origin', current_branch
+
+def checked_out_branch():
+    branch, _ = runGit('branch --show-current')
+    return branch
 
 
 def get_version_from_file():
@@ -175,16 +135,11 @@ def get_version_from_file():
 def check_update(scheduler=False, notify=False, use_cache=False):
     check_github(scheduler=scheduler, notify=notify, use_cache=use_cache)
 
-    if not plexpy.CURRENT_VERSION:
+    if not plexpy.LATEST_VERSION:
         plexpy.UPDATE_AVAILABLE = None
-    elif plexpy.COMMITS_BEHIND > 0 and \
-            plexpy.LATEST_RELEASE and \
-            (plexpy.common.BRANCH in ('master', 'beta') or plexpy.SNAP or plexpy.FLATPAK or plexpy.FROZEN) and \
-            plexpy.common.RELEASE != plexpy.LATEST_RELEASE:
+    elif plexpy.LATEST_RELEASE and _release_version(plexpy.LATEST_RELEASE) > _release_version(common.RELEASE):
         plexpy.UPDATE_AVAILABLE = 'release'
-    elif plexpy.COMMITS_BEHIND > 0 and \
-            not plexpy.SNAP and not plexpy.FLATPAK and not plexpy.FROZEN and \
-            plexpy.CURRENT_VERSION != plexpy.LATEST_VERSION:
+    elif plexpy.COMMITS_BEHIND > 0 and not plexpy.SNAP and not plexpy.FLATPAK and not plexpy.FROZEN:
         plexpy.UPDATE_AVAILABLE = 'commit'
     else:
         plexpy.UPDATE_AVAILABLE = False
@@ -195,121 +150,88 @@ def check_update(scheduler=False, notify=False, use_cache=False):
         plexpy.MAC_SYS_TRAY_ICON.change_tray_update_icon()
 
 
+def _release_version(tag):
+    return helpers.version_to_tuple(tag.split('-', 1)[0])
+
+
 def check_github(scheduler=False, notify=False, use_cache=False):
     plexpy.COMMITS_BEHIND = 0
-
-    if plexpy.CONFIG.GIT_TOKEN:
-        headers = {'Authorization': 'token {}'.format(plexpy.CONFIG.GIT_TOKEN)}
-    else:
-        headers = {}
-
-    version = github_cache('version', use_cache=use_cache)
-    if not version:
-        # Get the latest version available from github
-        logger.info('Retrieving latest version information from GitHub')
-        url = 'https://api.github.com/repos/%s/%s/commits/%s' % (plexpy.CONFIG.GIT_USER,
-                                                                 plexpy.CONFIG.GIT_REPO,
-                                                                 plexpy.CONFIG.GIT_BRANCH)
-        version = request.request_json(url, headers=headers, timeout=20,
-                                       validator=lambda x: type(x) == dict)
-        github_cache('version', github_data=version)
-
-    if version is None:
-        logger.warn('Could not get the latest version from GitHub. Are you running a local development version?')
+    plexpy.LATEST_RELEASE = None
+    plexpy.LATEST_VERSION = None
+    branch = plexpy.CONFIG.GIT_BRANCH
+    if not GIT_NAME_RE.fullmatch(branch or ''):
+        logger.warning('Choose a valid Git branch to check for updates.')
         return plexpy.CURRENT_VERSION
 
-    plexpy.LATEST_VERSION = version['sha']
-    logger.debug("Latest version is %s", plexpy.LATEST_VERSION)
+    headers = {'Authorization': 'token ' + plexpy.CONFIG.GIT_TOKEN} if plexpy.CONFIG.GIT_TOKEN else {}
+    repository = f'https://api.github.com/repos/{plexpy.CONFIG.GIT_USER}/{plexpy.CONFIG.GIT_REPO}'
+    version = github_cache('version', use_cache=use_cache)
+    if not version:
+        version = request.request_json(f'{repository}/commits/{quote(branch, safe="")}', headers=headers, timeout=20,
+                                       validator=lambda data: isinstance(data, dict))
+        github_cache('version', github_data=version)
+    if not isinstance(version, dict) or not version.get('sha'):
+        logger.warning('Could not check the configured GitHub branch %s.', branch)
+        return plexpy.CURRENT_VERSION
 
-    # See how many commits behind we are
-    if not plexpy.CURRENT_VERSION:
-        logger.info('You are running an unknown version of Tautullby. Run the updater to identify your version')
-        return plexpy.LATEST_VERSION
+    plexpy.LATEST_VERSION = latest = version['sha']
+    current = plexpy.CURRENT_VERSION
+    if current == latest:
+        return latest
 
-    if plexpy.LATEST_VERSION == plexpy.CURRENT_VERSION:
-        logger.info('Tautullby is up to date')
-        return plexpy.LATEST_VERSION
-
-    commits = github_cache('commits', use_cache=use_cache)
-    if not commits:
-        logger.info('Comparing currently installed version with latest GitHub version')
-        # Need to compare CURRENT << LATEST to get a list of commits
-        url = 'https://api.github.com/repos/%s/%s/compare/%s...%s' % (plexpy.CONFIG.GIT_USER,
-                                                                      plexpy.CONFIG.GIT_REPO,
-                                                                      plexpy.CURRENT_VERSION,
-                                                                      plexpy.LATEST_VERSION)
-        commits = request.request_json(url, headers=headers, timeout=20, whitelist_status_code=404,
-                                       validator=lambda x: type(x) == dict)
-        github_cache('commits', github_data=commits)
-
-    if commits is None:
-        logger.warn('Could not get commits behind from GitHub.')
-        return plexpy.LATEST_VERSION
-
-    try:
-        ahead_by = int(commits['ahead_by'])
-        logger.debug("In total, %d commits behind", ahead_by)
-
-        # Do not count [skip ci] commits for Docker, Snap or Flatpak on the nightly branch
-        if (plexpy.DOCKER or plexpy.SNAP or plexpy.FLATPAK) and plexpy.CONFIG.GIT_BRANCH == 'nightly':
-            for commit in reversed(commits['commits']):
+    if current:
+        commits = github_cache('commits', use_cache=use_cache)
+        if not commits:
+            commits = request.request_json(f'{repository}/compare/{current}...{latest}', headers=headers, timeout=20,
+                                           whitelist_status_code=404, validator=lambda data: isinstance(data, dict))
+            github_cache('commits', github_data=commits)
+        if not isinstance(commits, dict) or commits.get('status') not in (None, 'ahead'):
+            logger.info('The configured branch %s cannot be fast-forwarded from the installed commit.', branch)
+            return latest
+        plexpy.COMMITS_BEHIND = int(commits.get('ahead_by', 0))
+        if not plexpy.COMMITS_BEHIND:
+            return latest
+        if branch == 'nightly' and (plexpy.DOCKER or plexpy.SNAP or plexpy.FLATPAK):
+            for commit in reversed(commits.get('commits', [])):
                 if '[skip ci]' not in commit['commit']['message']:
                     plexpy.LATEST_VERSION = commit['sha']
                     break
-                ahead_by -= 1
-            install = 'Docker container' if plexpy.DOCKER else 'Snap package' if plexpy.SNAP else 'Flatpak'
-            logger.debug("%s %d commits behind", install, ahead_by)
+                plexpy.COMMITS_BEHIND = max(0, plexpy.COMMITS_BEHIND - 1)
+            if not plexpy.COMMITS_BEHIND:
+                return latest
 
-        plexpy.COMMITS_BEHIND = ahead_by
-    except KeyError:
-        logger.info('Cannot compare versions. Are you running a local development version?')
-        plexpy.COMMITS_BEHIND = 0
-
-    if plexpy.COMMITS_BEHIND > 0:
-        logger.info('New version is available. You are %s commits behind' % plexpy.COMMITS_BEHIND)
-
-        releases = github_cache('releases', use_cache=use_cache)
-        if not releases:
-            url = 'https://api.github.com/repos/%s/%s/releases' % (plexpy.CONFIG.GIT_USER,
-                                                                   plexpy.CONFIG.GIT_REPO)
-            releases = request.request_json(url, timeout=20, whitelist_status_code=404,
-                                            validator=lambda x: type(x) == list)
-            github_cache('releases', github_data=releases)
-
-        if not releases:
-            logger.warn('Could not get releases from GitHub.')
-            return plexpy.LATEST_VERSION
-
-        if plexpy.CONFIG.GIT_BRANCH == 'master':
-            release = next((r for r in releases if not r['prerelease']), releases[0])
-        elif plexpy.CONFIG.GIT_BRANCH == 'beta':
-            release = next((r for r in releases if not r['tag_name'].endswith('-nightly')), releases[0])
-        elif plexpy.CONFIG.GIT_BRANCH == 'nightly':
-            release = next((r for r in releases), releases[0])
-        else:
-            release = releases[0]
-
+    releases = github_cache('releases', use_cache=use_cache)
+    if releases is None:
+        releases = request.request_json(f'{repository}/releases', headers=headers, timeout=20,
+                                        whitelist_status_code=404, validator=lambda data: isinstance(data, list))
+        github_cache('releases', github_data=releases)
+    candidates = [release for release in releases or []
+                  if not release.get('draft')
+                  and release.get('target_commitish') in (branch, latest)
+                  and bool(release.get('prerelease')) == (branch != 'main')
+                  and release.get('tag_name')]
+    release = max(candidates, key=lambda item: _release_version(item['tag_name']), default=None)
+    if release:
         plexpy.LATEST_RELEASE = release['tag_name']
 
-        if plexpy.CONFIG.GIT_BRANCH in ('master', 'beta') and release['target_commitish'] == plexpy.CURRENT_VERSION:
-            logger.info('Tautullby is up to date')
-            return plexpy.CURRENT_VERSION
+    release_available = bool(release and _release_version(release['tag_name']) > _release_version(common.RELEASE))
+    if notify and (plexpy.COMMITS_BEHIND or release_available):
+        plexpy.NOTIFY_QUEUE.put({'notify_action': 'on_plexpyupdate',
+                                 'plexpy_download_info': release or {
+                                     'tag_name': latest[:12],
+                                     'html_url': f'https://github.com/{plexpy.CONFIG.GIT_USER}/{plexpy.CONFIG.GIT_REPO}/commit/{latest}',
+                                 },
+                                 'plexpy_update_commit': plexpy.LATEST_VERSION,
+                                 'plexpy_update_behind': plexpy.COMMITS_BEHIND})
 
-        if notify:
-            plexpy.NOTIFY_QUEUE.put({'notify_action': 'on_plexpyupdate',
-                                     'plexpy_download_info': release,
-                                     'plexpy_update_commit': plexpy.LATEST_VERSION,
-                                     'plexpy_update_behind': plexpy.COMMITS_BEHIND})
+    if (scheduler and plexpy.CONFIG.PLEXPY_AUTO_UPDATE
+            and (plexpy.COMMITS_BEHIND or release_available)
+            and not (plexpy.DOCKER or plexpy.SNAP or plexpy.FLATPAK or plexpy.FROZEN)
+            and (plexpy.INSTALL_TYPE != 'git' or checked_out_branch() == branch)):
+        logger.info('Running automatic update from %s.', branch)
+        plexpy.shutdown(restart=True, update=True)
 
-        if scheduler and plexpy.CONFIG.PLEXPY_AUTO_UPDATE and \
-                not plexpy.DOCKER and not plexpy.SNAP and not plexpy.FLATPAK and not plexpy.FROZEN:
-            logger.info('Running automatic update.')
-            plexpy.shutdown(restart=True, update=True)
-
-    elif plexpy.COMMITS_BEHIND == 0:
-        logger.info('Tautullby is up to date')
-
-    return plexpy.LATEST_VERSION
+    return latest
 
 
 def update():
@@ -319,6 +241,9 @@ def update():
 
     elif plexpy.INSTALL_TYPE == 'git':
         if not valid_git_refs():
+            return
+        if checked_out_branch() != plexpy.CONFIG.GIT_BRANCH:
+            logger.warning('Check out %s in Settings before applying updates.', plexpy.CONFIG.GIT_BRANCH)
             return
 
         output, err = runGit('pull --ff-only {} {}'.format(plexpy.CONFIG.GIT_REMOTE,
@@ -336,14 +261,16 @@ def update():
                 logger.error('Unable to update from git: ' + line)
                 return
 
-        _, _ = runGit('clean -fd')
         clean_pyc()
         logger.info('Update downloaded from git')
 
     elif plexpy.INSTALL_TYPE == 'source':
+        if not plexpy.LATEST_VERSION:
+            logger.warning('Check for an update before downloading a source archive.')
+            return
         tar_download_url = 'https://github.com/{}/{}/tarball/{}'.format(plexpy.CONFIG.GIT_USER,
                                                                         plexpy.CONFIG.GIT_REPO,
-                                                                        plexpy.CONFIG.GIT_BRANCH)
+                                                                        quote(plexpy.LATEST_VERSION, safe=''))
         update_dir = os.path.join(plexpy.DATA_DIR, 'update')
         version_path = os.path.join(plexpy.PROG_DIR, 'version.txt')
 
@@ -415,76 +342,52 @@ def update():
 
 
 def reset_git_install():
-    if plexpy.INSTALL_TYPE == 'git':
-        if not valid_git_refs():
+    if plexpy.INSTALL_TYPE != 'git' or not valid_git_refs():
+        return False
+
+    owner, repo = plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO
+    if not all(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', field or '') for field in (owner, repo)):
+        logger.error('Invalid GitHub repository name.')
+        return False
+    remote, branch = plexpy.CONFIG.GIT_REMOTE, plexpy.CONFIG.GIT_BRANCH
+    if checked_out_branch() != branch:
+        logger.warning('Check out %s in Settings before repairing the installation.', branch)
+        return False
+
+    for command in (f'remote set-url {remote} https://github.com/{owner}/{repo}.git',
+                    f'fetch {remote}', f'branch -u {remote}/{branch}', f'reset --hard {remote}/{branch}'):
+        output, _ = runGit(command)
+        if output is None:
+            logger.error('Unable to repair the Git installation.')
             return False
-
-        if not all(GIT_NAME_RE.fullmatch(v or '') for v in (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO)):
-            logger.error('Invalid git user or repo name, skipping git command.')
-            return False
-
-        logger.info('Attempting to reset git install to "{}/{}/{}"'.format(plexpy.CONFIG.GIT_REMOTE,
-                                                                           plexpy.CONFIG.GIT_BRANCH,
-                                                                           common.RELEASE))
-
-        output, err = runGit('remote set-url {} https://github.com/{}/{}.git'.format(plexpy.CONFIG.GIT_REMOTE,
-                                                                                     plexpy.CONFIG.GIT_USER,
-                                                                                     plexpy.CONFIG.GIT_REPO))
-        output, err = runGit('fetch {}'.format(plexpy.CONFIG.GIT_REMOTE))
-        output, err = runGit('checkout {}'.format(plexpy.CONFIG.GIT_BRANCH))
-        output, err = runGit('branch -u {}/{}'.format(plexpy.CONFIG.GIT_REMOTE,
-                                                      plexpy.CONFIG.GIT_BRANCH))
-        output, err = runGit('reset --hard {}'.format(common.RELEASE))
-        _, _ = runGit('clean -fd')
-
-        if not output:
-            logger.error('Unable to reset Tautullby installation.')
-            return False
-
-        for line in output.split('\n'):
-            if 'Already up-to-date.' in line or 'Already up to date.' in line:
-                logger.info('Tautullby installation reset successfully.')
-                return True
-            elif line.endswith(('Aborting', 'Aborting.')):
-                logger.error('Unable to reset Tautullby installation: ' + line)
-                return False
-
-        logger.info('Tautullby installation reset.')
+    clean_pyc()
+    logger.info('Tautullby installation restored from %s/%s.', remote, branch)
+    return True
 
 
 def checkout_git_branch():
-    if plexpy.INSTALL_TYPE == 'git':
-        if not valid_git_refs():
-            return
+    if plexpy.INSTALL_TYPE != 'git' or not valid_git_refs():
+        return False
 
-        logger.info('Attempting to checkout git branch "{}/{}"'.format(plexpy.CONFIG.GIT_REMOTE,
-                                                                       plexpy.CONFIG.GIT_BRANCH))
-
-        output, err = runGit('fetch {}'.format(plexpy.CONFIG.GIT_REMOTE))
-        output, err = runGit('checkout {}'.format(plexpy.CONFIG.GIT_BRANCH))
-
-        if not output:
-            logger.error('Unable to change git branch.')
-            return
-
-        for line in output.split('\n'):
-            if line.endswith(('Aborting', 'Aborting.')):
-                logger.error('Unable to checkout from git: ' + line)
-                return
-
-        output, err = runGit('pull {} {}'.format(plexpy.CONFIG.GIT_REMOTE,
-                                                 plexpy.CONFIG.GIT_BRANCH))
-        if output:
-            logger.info('Checked out git branch "{}/{}"'.format(plexpy.CONFIG.GIT_REMOTE,
-                                                               plexpy.CONFIG.GIT_BRANCH))
+    remote, branch = plexpy.CONFIG.GIT_REMOTE, plexpy.CONFIG.GIT_BRANCH
+    commands = [f'fetch {remote}', f'checkout {branch}', f'pull --ff-only {remote} {branch}']
+    for command in commands:
+        output, _ = runGit(command)
+        if output is None:
+            logger.error('Unable to check out %s/%s.', remote, branch)
+            return False
+    return True
 
 
 def github_cache(cache, github_data=None, use_cache=True):
     timestamp = helpers.timestamp()
     cache_filepath = os.path.join(plexpy.CONFIG.CACHE_DIR, 'github_{}.json'.format(cache))
+    source = [plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO, plexpy.CONFIG.GIT_BRANCH]
+    if cache == 'commits':
+        source.extend([plexpy.CURRENT_VERSION, plexpy.LATEST_VERSION])
 
-    if github_data:
-        cache_data = {'github_data': github_data,
+    if github_data is not None:
+        cache_data = {'github_data': github_data, '_source': source,
                       '_cache_time': timestamp,
                       '_release_version': common.RELEASE}
         try:
@@ -500,7 +403,7 @@ def github_cache(cache, github_data=None, use_cache=True):
                 cache_data = json.load(cache_file)
             if (
                 timestamp - cache_data['_cache_time'] < plexpy.CONFIG.CHECK_GITHUB_CACHE_SECONDS and
-                cache_data['_release_version'] == common.RELEASE
+                cache_data['_release_version'] == common.RELEASE and cache_data.get('_source') == source
             ):
                 logger.debug('Using cached GitHub %s data', cache)
                 return cache_data['github_data']
@@ -542,16 +445,16 @@ def read_changelog(latest_only=False, since_prev_release=False):
                         break
                     elif latest_only:
                         latest_version_found = True
-                    # Add a space to the end of the release to match tags
                     elif since_prev_release:
+                        previous_version = header_text.split(maxsplit=1)[0]
                         if prev_release.endswith('-beta') and not beta_release:
-                            if prev_release + ' ' in header_text:
+                            if prev_release == previous_version:
                                 break
-                            elif prev_release.replace('-beta', '') + ' ' in header_text:
+                            elif prev_release.removesuffix('-beta') == previous_version:
                                 beta_release = True
                         elif prev_release.endswith('-beta') and beta_release:
                             break
-                        elif prev_release + ' ' in header_text:
+                        elif prev_release == previous_version:
                             break
 
                     output[-1] += '<h' + header_level + '>' + header_text + '</h' + header_level + '>'

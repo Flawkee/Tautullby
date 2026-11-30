@@ -143,20 +143,39 @@
         $('#sign-in-alert').hide();
         button.html('<i class="fa fa-refresh fa-spin"></i>&nbsp; Sign In');
 
-        $.ajax({
-            url: '${http_root}auth/signin',
-            type: 'POST',
-            data: {
-                username: form.find('[name="username"]').val(),
-                password: form.find('[name="password"]').val(),
-                remember_me: form.find('[name="remember_me"]').is(':checked') ? '1' : '0',
-                emby_login: emby ? '1' : '0'
-            },
-            dataType: 'json',
-            statusCode: {
-                200: function() {
-                    window.location = "redirect?redirect_uri=${redirect_uri}";
-                },
+        const credentials = {
+            username: form.find('[name="username"]').val(),
+            password: form.find('[name="password"]').val(),
+            remember_me: form.find('[name="remember_me"]').is(':checked') ? '1' : '0',
+            emby_login: emby ? '1' : '0'
+        };
+
+        function signIn(retry) {
+            return $.ajax({
+                url: '${http_root}auth/signin',
+                type: 'POST',
+                data: credentials,
+                dataType: 'json'
+            }).then(function () {
+                window.location = "redirect?redirect_uri=${redirect_uri}";
+            }, function (xhr) {
+                if (retry && xhr.status === 403 && xhr.getResponseHeader('X-CSRF-Token-Invalid') === '1') {
+                    return $.ajax({url: '${http_root}auth/login', dataType: 'html', cache: false}).then(function (html) {
+                        const token = new DOMParser().parseFromString(html, 'text/html')
+                            .querySelector('meta[name="csrf-token"]');
+                        if (!token || !token.content) {
+                            return $.Deferred().reject(xhr).promise();
+                        }
+                        $('meta[name="csrf-token"]').attr('content', token.content);
+                        return signIn(false);
+                    });
+                }
+                return $.Deferred().reject(xhr).promise();
+            });
+        }
+
+        signIn(true).fail(function (xhr) {
+            const errors = {
                 401: function() {
                     const message = emby ? 'Invalid Emby credentials or access is disabled.' : 'Incorrect username or password.';
                     $('#sign-in-alert').text(message).show();
@@ -169,11 +188,15 @@
                     var retry = Math.ceil(xhr.getResponseHeader('Retry-After') / 60);
                     $('#sign-in-alert').text('Too many login attempts. Try again in ' + retry + ' minute(s).').show();
                 }
-            },
-            complete: function() {
-                $('.login-container button').prop('disabled', false);
-                button.html('<i class="fa fa-sign-in"></i>&nbsp; Sign In');
+            };
+            if (errors[xhr.status]) {
+                errors[xhr.status](xhr);
+            } else {
+                $('#sign-in-alert').text('Unable to sign in. Try again.').show();
             }
+        }).always(function () {
+            $('.login-container button').prop('disabled', false);
+            button.html('<i class="fa fa-sign-in"></i>&nbsp; Sign In');
         });
     });
 </script>

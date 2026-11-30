@@ -19,9 +19,9 @@ HANDLERS = ["shutdown", "restart", "update", "checkout_git_branch", "reset_git_i
             "restart_import_config"]
 
 
-def request(app, method, path):
+def request(app, method, path, query=""):
     status = []
-    environ = {"REQUEST_METHOD": method, "PATH_INFO": path, "SCRIPT_NAME": "", "QUERY_STRING": "",
+    environ = {"REQUEST_METHOD": method, "PATH_INFO": path, "SCRIPT_NAME": "", "QUERY_STRING": query,
                "SERVER_NAME": "localhost", "SERVER_PORT": "80", "SERVER_PROTOCOL": "HTTP/1.1",
                "HTTP_HOST": "localhost", "HTTP_X_API_KEY": "testkey", "REMOTE_ADDR": "127.0.0.1", "CONTENT_LENGTH": "0",
                "wsgi.url_scheme": "http", "wsgi.input": io.BytesIO(), "wsgi.errors": sys.stderr,
@@ -41,6 +41,8 @@ def app(static_config, app_config, monkeypatch):  # noqa: F811
                         lambda self, signal, title, timer, **kwargs: "state changed")
     monkeypatch.setattr(plexpy, "DOCKER", False)
     monkeypatch.setattr(plexpy, "SNAP", False)
+    monkeypatch.setattr(plexpy, "INSTALL_TYPE", "git")
+    monkeypatch.setattr(webserve.versioncheck, "checked_out_branch", lambda: app_config.GIT_BRANCH)
     monkeypatch.setattr(plexpy.config, "IMPORT_THREAD", None, raising=False)
     return cherrypy.Application(webserve.WebInterface(), "", config=static_config)
 
@@ -55,7 +57,8 @@ def test_get_is_rejected(app, handler):
 
 @pytest.mark.parametrize("handler", HANDLERS)
 def test_post_is_accepted(app, handler):
-    status, body = request(app, "POST", "/" + handler)
+    query = "git_remote=origin&git_branch=nightly" if handler == "checkout_git_branch" else ""
+    status, body = request(app, "POST", "/" + handler, query)
 
     assert status.startswith("200")
     assert body == b"state changed"

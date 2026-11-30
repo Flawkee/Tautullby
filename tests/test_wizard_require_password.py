@@ -14,7 +14,6 @@ def web(app_config, monkeypatch):
             pass
 
     monkeypatch.setattr(logger, "initLogger", lambda **kw: None)
-    monkeypatch.setattr(plexpy, "run_analytics", lambda **kw: None)
     monkeypatch.setattr(plexpy, "initialize_scheduler", lambda: None)
     monkeypatch.setattr(webstart, "restart", lambda: None)
     monkeypatch.setattr(activity_pinger, "connect_server", lambda **kw: None)

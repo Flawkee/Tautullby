@@ -31,7 +31,7 @@ import tempfile
 import threading
 import time
 import zipfile
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import cherrypy
 from cherrypy.lib.static import serve_file, serve_fileobj, serve_download
@@ -57,6 +57,7 @@ from plexpy import config
 from plexpy import database
 from plexpy import datafactory
 from plexpy import exporter
+from plexpy import factory_reset
 from plexpy import graphs
 from plexpy import helpers
 from plexpy import libraries
@@ -64,11 +65,12 @@ from plexpy import log_reader
 from plexpy import logger
 from plexpy import newsletter_handler, newsletter_delivery
 from plexpy import newsletters
-from plexpy import mobile_app
 from plexpy import notification_handler
 from plexpy import notifiers
 from plexpy import plextv
 from plexpy import pmsconnect
+from plexpy import process_monitor
+from plexpy import system_usage
 from plexpy import users
 from plexpy import versioncheck
 from plexpy import web_socket
@@ -122,7 +124,7 @@ def serve_template(template_name, **kwargs):
         TEMPLATE_LOOKUP = TemplateLookup(directories=[template_dir], default_filters=['unicode', 'h'],
                             error_handler=mako_error_handler)
 
-    http_root = plexpy.HTTP_ROOT
+    http_root = plexpy.HTTP_ROOT or '/'
     server_name = helpers.pms_name()
     cache_param = '?' + (plexpy.CURRENT_VERSION or common.RELEASE)
 
@@ -213,7 +215,8 @@ class WebInterface(object):
             "pms_ssl": plexpy.CONFIG.PMS_SSL,
             "pms_name": helpers.pms_name(),
             "logging_ignore_interval": plexpy.CONFIG.LOGGING_IGNORE_INTERVAL,
-            "system_analytics": plexpy.CONFIG.SYSTEM_ANALYTICS,
+            "http_base_url": plexpy.CONFIG.HTTP_BASE_URL,
+            "pms_web_url": plexpy.CONFIG.PMS_WEB_URL,
         }
 
         # The setup wizard just refreshes the page on submit so we must redirect to home if config set.
@@ -289,6 +292,38 @@ class WebInterface(object):
             "first_run_complete": plexpy.CONFIG.FIRST_RUN_COMPLETE
         }
         return serve_template(template_name="index.html", title="Home", config=config)
+
+    @cherrypy.expose
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def get_system_usage(self):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        return system_usage.snapshot()
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def get_process_snapshot(self):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if not process_monitor.supported():
+            raise cherrypy.HTTPError(501, 'Process monitoring is unavailable on this operating system.')
+        return process_monitor.snapshot()
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def get_process_details(self, pid='', identity=''):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if not process_monitor.supported():
+            raise cherrypy.HTTPError(501, 'Process monitoring is unavailable on this operating system.')
+        if not re.fullmatch(r'[0-9]{1,10}', pid) or not re.fullmatch(r'[0-9]{1,20}', identity) or int(pid) > 0xffffffff:
+            raise cherrypy.HTTPError(400, 'Invalid process identity.')
+        detail = process_monitor.details(int(pid), identity)
+        if detail is None:
+            raise cherrypy.HTTPError(404, 'The process exited or its details are unavailable.')
+        return detail
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -1481,18 +1516,42 @@ class WebInterface(object):
         keep_history = kwargs.get('keep_history')
         allow_guest = kwargs.get('allow_guest')
         is_archived = kwargs.get('is_archived')
+        newsletter_email = kwargs.get('newsletter_email')
+        if newsletter_email is not None:
+            newsletter_email = str(newsletter_email).strip()
+            if newsletter_email and not newsletter_delivery.address(newsletter_email):
+                raise cherrypy.HTTPError(400, 'Enter a valid email address.')
 
         if user_id:
             try:
                 user_data = users.Users()
-                user_data.set_config(user_id=user_id,
-                                     friendly_name=friendly_name,
-                                     custom_thumb=custom_thumb,
-                                     keep_history=keep_history,
-                                     allow_guest=allow_guest,
-                                     is_archived=is_archived)
+                db = database.MonitorDatabase()
+                with db.transaction():
+                    if newsletter_email is not None:
+                        user_row = db.select_single('SELECT email, newsletter_email FROM users WHERE user_id = ? AND deleted_user = 0',
+                                                    [user_id])
+                        if not user_row or str(user_id) == '0':
+                            raise cherrypy.HTTPError(404, 'User not found.')
+                        old_email = newsletter_delivery.address(user_row['newsletter_email'] or user_row['email'])
+                        replacement = newsletter_delivery.address(newsletter_email) or user_row['email']
+                        if old_email and not db.select_single(
+                            'SELECT user_id FROM users WHERE user_id != ? AND user_id > 0 AND deleted_user = 0 '
+                            'AND COALESCE(newsletter_email, email) = ? COLLATE NOCASE', [user_id, old_email]
+                        ):
+                            newsletter_delivery.replace_user_email(db, old_email, replacement)
+                        db.action('UPDATE users SET newsletter_email = ? WHERE user_id = ?',
+                                  [newsletter_delivery.address(newsletter_email), user_id])
+                    if any(value is not None for value in (friendly_name, custom_thumb, keep_history, allow_guest, is_archived)):
+                        user_data.set_config(user_id=user_id,
+                                             friendly_name=friendly_name,
+                                             custom_thumb=custom_thumb,
+                                             keep_history=keep_history,
+                                             allow_guest=allow_guest,
+                                             is_archived=is_archived)
                 status_message = "Successfully updated user."
                 return status_message
+            except cherrypy.HTTPError:
+                raise
             except Exception:
                 logger.exception("Unable to update user_id %r." % user_id)
                 status_message = "Failed to update user."
@@ -3482,6 +3541,25 @@ class WebInterface(object):
         if first_run and not (kwargs.get('http_username', '').strip() and kwargs.get('http_password', '').strip()):
             return {'result': 'error', 'message': 'A username and password are required.'}
 
+        if first_run:
+            for field, label in (('http_base_url', 'Public Tautullby Domain'), ('pms_web_url', 'Emby Web URL')):
+                value = str(kwargs.get(field) or '').strip()
+                if value:
+                    try:
+                        url = urlsplit(value)
+                        valid = url.scheme in ('http', 'https') and url.hostname and url.username is None
+                        url.port  # Reject invalid ports.
+                    except ValueError:
+                        valid = False
+                    if not valid or any(char.isspace() for char in value):
+                        return {'result': 'error', 'message': f'Enter a valid HTTP or HTTPS URL for {label}.'}
+                if field in kwargs:
+                    kwargs[field] = value
+            image_host = str(kwargs.get('notify_upload_posters', 2))
+            if image_host not in {'0', '1', '2', '3', '4'}:
+                return {'result': 'error', 'message': 'Choose a valid image host.'}
+            kwargs['notify_upload_posters'] = image_host
+
         submitted_key = str(kwargs.get('pms_token') or '').strip()
         if not submitted_key:
             kwargs.pop('pms_token', None)
@@ -3512,10 +3590,7 @@ class WebInterface(object):
                 kwargs['pms_token'] = submitted_key
                 server_changed |= submitted_key != plexpy.CONFIG.PMS_TOKEN
 
-        if first_run:
-            # The wizard shows only this checkbox. Other checked settings keep their values.
-            kwargs['system_analytics'] = int('system_analytics' in kwargs)
-        else:
+        if not first_run:
             for checked_config in config.CHECKED_SETTINGS:
                 checked_config = checked_config.lower()
                 if checked_config not in kwargs:
@@ -3621,10 +3696,6 @@ class WebInterface(object):
 
         # Write the config
         plexpy.CONFIG.write()
-
-        # Send first run install analytics event
-        if first_run:
-            plexpy.run_analytics(first_run=True)
 
         # Enable or disable system startup
         if startup_changed:
@@ -4116,88 +4187,6 @@ class WebInterface(object):
         else:
             return {'result': 'error', 'msg': 'Failed to send test Zapier webhook.'}
 
-    @cherrypy.expose
-    @requireAuth(member_of("admin"))
-    def get_mobile_devices_table(self, **kwargs):
-        result = mobile_app.get_mobile_devices()
-        return serve_template(template_name="mobile_devices_table.html", devices_list=result)
-
-    @cherrypy.expose
-    @cherrypy.tools.allow(methods=['POST'])
-    @cherrypy.tools.json_out()
-    @requireAuth(member_of("admin"))
-    def verify_mobile_device(self, device_token='', cancel=False, **kwargs):
-        if helpers.bool_true(cancel):
-            mobile_app.set_temp_device_token(device_token, remove=True)
-            return {'result': 'error', 'message': 'Device registration cancelled.'}
-
-        result = mobile_app.get_temp_device_token(device_token)
-        if result is True:
-            mobile_app.set_temp_device_token(device_token, remove=True)
-            return {'result': 'success', 'message': 'Device registered successfully.', 'data': result}
-        else:
-            return {'result': 'error', 'message': 'Device not registered.'}
-
-    @cherrypy.expose
-    @requireAuth(member_of("admin"))
-    def get_mobile_device_config_modal(self, mobile_device_id=None, **kwargs):
-        result = mobile_app.get_mobile_device_config(mobile_device_id=mobile_device_id)
-
-        return serve_template(template_name="mobile_device_config.html", device=result)
-
-    @cherrypy.expose
-    @cherrypy.tools.allow(methods=['POST'])
-    @cherrypy.tools.json_out()
-    @requireAuth(member_of("admin"))
-    @addtoapi()
-    def set_mobile_device_config(self, mobile_device_id=None, **kwargs):
-        """ Configure an existing mobile device.
-
-            ```
-            Required parameters:
-                mobile_device_id (int):        The mobile device config to update
-
-            Optional parameters:
-                friendly_name (str):           A friendly name to identify the mobile device
-
-            Returns:
-                None
-            ```
-        """
-        result = mobile_app.set_mobile_device_config(mobile_device_id=mobile_device_id, **kwargs)
-
-        if result:
-            return {'result': 'success', 'message': 'Saved mobile device.'}
-        else:
-            return {'result': 'error', 'message': 'Failed to save mobile device.'}
-
-    @cherrypy.expose
-    @cherrypy.tools.allow(methods=['POST'])
-    @cherrypy.tools.json_out()
-    @requireAuth(member_of("admin"))
-    @addtoapi()
-    def delete_mobile_device(self, mobile_device_id=None, device_id=None, **kwargs):
-        """ Remove a mobile device from the database.
-
-            ```
-            Required parameters:
-                mobile_device_id (int):        The mobile device database id to delete, OR
-                device_id (str):               The unique device identifier for the mobile device
-
-            Optional parameters:
-                None
-
-            Returns:
-                None
-            ```
-        """
-        result = mobile_app.delete_mobile_device(mobile_device_id=mobile_device_id,
-                                                 device_id=device_id)
-        if result:
-            return {'result': 'success', 'message': 'Deleted mobile device.'}
-        else:
-            return {'result': 'error', 'message': 'Failed to delete device.'}
-
     @cherrypy.config(**{'response.timeout': 3600})
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])
@@ -4453,9 +4442,9 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
-    def generate_api_key(self, device=None, **kwargs):
+    def generate_api_key(self, **kwargs):
         apikey = ''
-        while not apikey or apikey == plexpy.CONFIG.API_KEY or mobile_app.get_mobile_device_by_token(device_token=apikey):
+        while not apikey or apikey == plexpy.CONFIG.API_KEY:
             if sys.version_info >= (3, 6):
                 apikey = secrets.token_urlsafe(24)
             else:
@@ -4463,9 +4452,6 @@ class WebInterface(object):
 
         logger.info("New API key generated.")
         logger._BLACKLIST_WORDS.add(apikey)
-
-        if helpers.bool_true(device):
-            mobile_app.set_temp_device_token(apikey, add=True)
 
         return apikey
 
@@ -4496,7 +4482,7 @@ class WebInterface(object):
         if plexpy.UPDATE_AVAILABLE is None:
             update = {'result': 'error',
                       'update': None,
-                      'message': 'You are running an unknown version of Tautulli.'
+                      'message': 'Could not check the configured Tautullby update branch.'
                       }
 
         elif plexpy.UPDATE_AVAILABLE == 'release':
@@ -4572,6 +4558,8 @@ class WebInterface(object):
     def update(self, **kwargs):
         if plexpy.DOCKER or plexpy.SNAP or plexpy.FLATPAK:
             raise cherrypy.HTTPRedirect(plexpy.HTTP_ROOT + "home")
+        if plexpy.INSTALL_TYPE == 'git' and versioncheck.checked_out_branch() != plexpy.CONFIG.GIT_BRANCH:
+            raise cherrypy.HTTPError(409, 'Use Checkout Branch in Settings before applying updates from that branch.')
 
         # Show changelog after updating
         plexpy.CONFIG.UPDATE_SHOW_CHANGELOG = 1
@@ -4582,9 +4570,9 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @requireAuth(member_of("admin"))
     def checkout_git_branch(self, git_remote=None, git_branch=None, **kwargs):
-        if git_branch == plexpy.CONFIG.GIT_BRANCH:
-            logger.warn("Already on the %s branch" % git_branch)
-            raise cherrypy.HTTPRedirect(plexpy.HTTP_ROOT + "home")
+        if (plexpy.INSTALL_TYPE != 'git' or not versioncheck.GIT_NAME_RE.fullmatch(git_remote or '')
+                or not versioncheck.GIT_NAME_RE.fullmatch(git_branch or '')):
+            raise cherrypy.HTTPError(400, 'Choose a valid Git remote and branch.')
 
         # Set the new git remote and branch
         plexpy.CONFIG.GIT_REMOTE = git_remote
@@ -4596,7 +4584,34 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @requireAuth(member_of("admin"))
     def reset_git_install(self, **kwargs):
-        return self.do_state_change('reset', 'Resetting to {}'.format(common.RELEASE), 120)
+        if plexpy.INSTALL_TYPE != 'git' or versioncheck.checked_out_branch() != plexpy.CONFIG.GIT_BRANCH:
+            raise cherrypy.HTTPError(400, 'Check out the configured Git branch before repairing it.')
+        return self.do_state_change('reset', f'Repairing {plexpy.CONFIG.GIT_BRANCH}', 120)
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def prepare_factory_reset(self, confirmation=''):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if confirmation != 'RESET':
+            raise cherrypy.HTTPError(400, 'Type RESET to confirm.')
+        if not plexpy.CONFIG.FIRST_RUN_COMPLETE or plexpy.SIGNAL:
+            raise cherrypy.HTTPError(409, 'Factory Reset is unavailable right now.')
+        return factory_reset.prepare(get_session_csrf_token())
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def execute_factory_reset(self, token=''):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if not re.fullmatch(r'[a-f0-9]{48}', token):
+            raise cherrypy.HTTPError(400, 'Invalid reset request.')
+        if plexpy.SIGNAL or not factory_reset.queue(plexpy.DATA_DIR, plexpy.CONFIG, get_session_csrf_token(), token):
+            raise cherrypy.HTTPError(409, 'The reset request expired or a restart is already in progress.')
+        plexpy.SIGNAL = 'factory_reset'
+        return {'result': 'success'}
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])

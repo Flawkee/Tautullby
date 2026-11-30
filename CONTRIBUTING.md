@@ -10,6 +10,8 @@ If you think you can contribute code to the Tautullby repository, do not hesitat
 
 Open contributor pull requests against `nightly`. Clone with `git clone --branch nightly https://github.com/Flawkee/Tautullby.git`, then create your feature branch. Production changes reach `main` through a promotion pull request from the repository's own `nightly` branch.
 
+Every pull request into `nightly` must update `RELEASE_VERSION` and add matching release notes at the top of `CHANGELOG.md`. The release check compares these files with the target branch. Follow the [build numbering and release guide](RELEASING.md).
+
 ### Local validation
 
 Install Python 3.11 or later and the development dependencies with `python -m pip install -r requirements-dev.txt`. Install [Node.js](https://nodejs.org/) for JavaScript checks and [actionlint](https://github.com/rhysd/actionlint/blob/main/docs/install.md) for workflow checks.
@@ -20,7 +22,7 @@ Enable the shared hook once per clone.
 git config --local core.hooksPath .githooks
 ```
 
-The hook checks staged whitespace, Python lint, JavaScript syntax, and GitHub Actions workflows. Fix errors and restage the affected files before committing. Run `python scripts/check.py` to check the full source tree. GitHub Actions uses the same checker and runs the test suite. Run `python -m pytest` locally for application changes.
+The hook checks staged whitespace, Python lint, JavaScript syntax, and GitHub Actions workflows. On `nightly` and `main`, it also requires the staged version and changelog update. Fix errors and restage the affected files before committing. Run `python scripts/check.py` to check the full source tree. GitHub Actions uses the same checker and runs the test suite. Run `python -m pytest` locally for application changes.
 
 When `package/requirements-package.txt` changes, regenerate the Flatpak dependency manifest with `python package/flatpak/generate-python-sources.py` and include it in the same change.
 

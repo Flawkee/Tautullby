@@ -3,7 +3,6 @@ name: Publish Installers
 on:
   workflow_dispatch: ~
   push:
-    branches: [main, nightly]
     tags: ['20*']
 
 env:
@@ -199,7 +198,7 @@ jobs:
   release:
     name: Release Installers
     needs: [build-installer, build-flatpak]
-    if: always() && startsWith(github.ref, 'refs/tags/') && !contains(github.event.head_commit.message, '[skip ci]')
+    if: startsWith(github.ref, 'refs/tags/') && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -236,14 +235,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Download Installers
-        if: needs.build-installer.result == 'success' || needs.build-flatpak.result == 'success'
         uses: actions/download-artifact@v8
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
         id: create_release
         with:
-          token: ${{ secrets.GHACTIONS_TOKEN || github.token }}
+          token: ${{ github.token }}
           tag_name: ${{ steps.get_version.outputs.RELEASE_VERSION }}
           target_commitish: ${{ steps.get_version.outputs.BRANCH }}
           name: Tautullby ${{ steps.get_version.outputs.RELEASE_VERSION }}
@@ -255,17 +253,3 @@ jobs:
             Tautullby-macos-arm64-installer/Tautullby-macos-${{ steps.get_version.outputs.RELEASE_VERSION }}-arm64.pkg
             Tautullby-linux-x86_64-flatpak/Tautullby-linux-${{ steps.get_version.outputs.RELEASE_VERSION }}-x86_64.flatpak
             Tautullby-linux-aarch64-flatpak/Tautullby-linux-${{ steps.get_version.outputs.RELEASE_VERSION }}-aarch64.flatpak
-
-  discord:
-    name: Discord Notification
-    needs: [build-installer, build-flatpak, release]
-    if: always() && !contains(github.event.head_commit.message, '[skip ci]')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Post Status to Discord
-        uses: sarisia/actions-status-discord@v1
-        with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
-          status: ${{ needs.build-installer.result == 'success' && needs.build-flatpak.result == 'success' && 'success' || contains(needs.*.result, 'failure') && 'failure' || 'cancelled' }}
-          title: ${{ github.workflow }}
-          nofail: true

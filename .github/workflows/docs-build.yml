@@ -2,6 +2,14 @@ name: Build Docs
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, nightly]
+    paths:
+      - 'website/**'
+      - 'plexpy/api2.py'
+      - 'plexpy/exporter.py'
+      - 'plexpy/webserve.py'
+      - '.github/workflows/docs-build.yml'
   pull_request:
     paths:
       - 'website/**'
@@ -36,9 +44,13 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
 
+      - name: Set Up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
       - name: Install Dependencies
         run: npm ci
 
-      # prebuild runs generate-docs.py with the runner's python3.
       - name: Build Site
         run: npm run build

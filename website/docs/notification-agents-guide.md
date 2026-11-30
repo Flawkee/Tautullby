@@ -102,7 +102,7 @@ Facebook removed the Groups API in April 2024. Tautullby and Zapier can no longe
 1. Click on **Documentation** to get your **Webhook Key** and fill in the Tautullby setting.
 1. Create a [New Applet](https://ifttt.com/create), with "this" as "Webhooks", and the trigger "Receive a web request".
 1. Fill in the **Event Name** with the one that matches the Tautullby setting.
-      * **Tip:** You can create different IFTTT events (e.g. `tautulli_play`, `tautulli_stop`, `tautulli_created`, etc.) by adding `{action}` to the Event Name in Tautullby (e.g. `tautulli_{action}`).
+      * **Tip:** You can create different IFTTT events (e.g. `tautullby_play`, `tautullby_stop`, `tautullby_created`, etc.) by adding `{action}` to the Event Name in Tautullby (e.g. `tautullby_{action}`).
 1. Select "that" as whichever service you want.
 1. Fill in the settings of your service by adding the ingredients `Value1`, `Value2`, and `Value3`.
       * `Value1` will be the subject line in your notification text settings.
@@ -238,7 +238,7 @@ Facebook removed the Groups API in April 2024. Tautullby and Zapier can no longe
 <details>
 <summary>JSON Data Examples:</summary>
 
-* [ntfy](https://github.com/Tautulli/Tautulli/issues/2160#issuecomment-1741240302)
+* [ntfy](https://docs.ntfy.sh/publish/)
 
 </details>
 
@@ -251,5 +251,5 @@ Facebook removed the Groups API in April 2024. Tautullby and Zapier can no longe
 1. Copy the **Custom Webhook URL** and fill in the Tautullby setting, then click `Continue` in Zapier.
 1. Click `Test & Review` in Zapier, then click the `Send Test Data` button in Tautullby. A new hook will show up in Zapier with test data from Tautullby. Once everything is okay, click `Done Editing`.
 1. For "Do this...", Choose App as whichever service you want, and follow the instructions to connect the service.
-1. Set Up Template using the values `Body`, `Subject`, `Action`, `Provider Name`, `Provider Link`, `Plex URL`, and `Poster URL`. These values will all be filled in by Tautullby.
+1. Set Up Template using the values `Body`, `Subject`, `Action`, `Provider Name`, `Provider Link`, `Emby URL`, and `Poster URL`. These values will all be filled in by Tautullby.
 1. Make sure your Zap is turned `on` in the top right.

@@ -170,17 +170,3 @@ jobs:
       - name: Report Docker Hub mirror failure
         if: steps.mirror.outcome == 'failure'
         run: echo '::warning::The release is available in GitHub Container Registry. The optional Docker Hub mirror failed.'
-
-  discord:
-    name: Discord Notification
-    needs: build-docker
-    if: always() && !contains(github.event.head_commit.message, '[skip ci]')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Post Status to Discord
-        uses: sarisia/actions-status-discord@v1
-        with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
-          status: ${{ needs.build-docker.result == 'success' && 'success' || contains(needs.*.result, 'failure') && 'failure' || 'cancelled' }}
-          title: ${{ github.workflow }}
-          nofail: true

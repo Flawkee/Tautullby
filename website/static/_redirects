@@ -1,5 +1,4 @@
-# Cloudflare Pages reads this file from the build output. It maps the paths
-# of the old GitBook site at docs.tautulli.com to the new pages.
+# Cloudflare Pages uses these redirects for older documentation bookmarks.
 /getting-started /installation 301
 /getting-started/installation /installation 301
 /getting-started/installation/install-as-a-daemon /installation 301

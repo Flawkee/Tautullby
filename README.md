@@ -1,6 +1,6 @@
 # Tautullby
 
-Tautullby is a detached fork of [Tautulli](https://github.com/Tautulli/Tautulli) adapted for Emby Server. It keeps the familiar interface and API while tracking Emby playback, watch history, and recently added media. Use it to see who’s watching, review activity by user or library, and send notifications and newsletters.
+Tautullby monitors Emby Server playback, watch history, and recently added media. Use it to see who’s watching, review activity by user or library, and send notifications and newsletters.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y4R82BKJBP)
 
@@ -24,12 +24,12 @@ See the [installation guide](website/docs/installation.md) for existing installa
 
 ## Docker
 
-Save this as `compose.yaml` and run `docker compose up -d`.
+Save this as `compose.yaml` and run `docker compose up -d` in the same folder. The examples use the nightly channel, which is available now.
 
 ```yaml
 services:
   tautullby:
-    image: ghcr.io/flawkee/tautullby:latest
+    image: flawkeee/tautullby:nightly-latest
     restart: unless-stopped
     ports:
       - "8181:8181"
@@ -40,20 +40,27 @@ services:
 
 volumes:
   tautullby-config:
+    name: tautullby-config
 ```
 
-1. Run `docker compose logs tautullby` to find the generated setup username and password.
-2. Open [Tautullby on port 8181](http://localhost:8181) and enter your Emby server URL and API key. Use `http://host.docker.internal:8096` when Emby runs on the Docker host. Use its LAN address or a service name on a shared Docker network when it runs elsewhere.
-3. Keep the `/config` volume. It holds your settings, history, and other app data across container updates.
+To deploy with the Docker CLI, run this command instead.
+
+```sh
+docker run -d --name tautullby --restart unless-stopped -p 8181:8181 --add-host host.docker.internal:host-gateway --mount source=tautullby-config,target=/config flawkeee/tautullby:nightly-latest
+```
+
+1. Run `docker compose logs tautullby` or `docker logs tautullby` to find the generated setup credentials.
+2. Open [Tautullby on port 8181](http://localhost:8181) and enter your Emby URL and API key. Use `http://host.docker.internal:8096` when Emby runs on the Docker host. For another container on the same network, use its service name. For a separate server, use its reachable address.
+3. Keep the `/config` volume when you update. It holds your settings and history.
 
 Environment variables are optional. Set `TZ` to your time zone, such as `Asia/Jerusalem`. If you replace the named volume with a bind mount like `./config:/config`, set `PUID` and `PGID` to the directory owner's UID and GID as needed. Both default to `1000`.
 
 | Channel | Latest image tag | Pin to a release |
 | --- | --- | --- |
-| Stable | `latest` | `<full-version>` |
-| Nightly | `nightly-latest` | `<full-version>-nightly` |
+| Stable (`main`) | `latest` | `YYYY.MMDD.BBBB` |
+| Nightly (`nightly`) | `nightly-latest` | `YYYY.MMDD.BBBB-nightly` |
 
-Run `docker compose pull` and then `docker compose up -d` to update. If GitHub Container Registry requires authentication, run `docker login ghcr.io` with a GitHub token that can read the package.
+The first release on each channel creates its moving tag. See [Docker Hub tags](https://hub.docker.com/r/flawkeee/tautullby/tags) for published versions. Run `docker compose pull` and then `docker compose up -d` to update a Compose deployment. The [Docker installation guide](website/docs/installation.md#docker) covers CLI updates, ports, networking, and bind mounts.
 
 ## Newsletters
 
@@ -80,6 +87,6 @@ See [API.md](API.md) for the API reference, or [open an issue](https://github.co
 
 See [Releasing Tautullby](RELEASING.md) for the staging and production release process.
 
-## License and attribution
+## License
 
-Credit for the original project goes to the Tautulli contributors. Tautullby is distributed under the [GNU General Public License v3.0](LICENSE).
+Tautullby is distributed under the [GNU General Public License v3.0](LICENSE).

@@ -15,3 +15,5 @@ Use **Settings → General → Git Remote / Branch** to select the update channe
 Docker release tags publish to GitHub Container Registry. Set the `DOCKER_USERNAME`, `DOCKER_TOKEN`, and `DOCKER_REPO` repository secrets to mirror them to Docker Hub. `DOCKER_REPO` accepts `namespace/repository` or `namespace`, which uses `tautullby` as the repository name.
 
 To republish Docker images, open **Actions → Publish Docker → Run workflow** and select `nightly` or `main`. A manual run builds the latest release tag on that branch with the current Dockerfile and publishes both Docker tags for that channel.
+
+Installer and Snap workflows build packages for version tags. Use **Run workflow** on a branch to test packaging and download the build artifacts. The installer workflow publishes a release when both package build matrices pass. Set `VT_API_KEY` to enable VirusTotal scans. Set `SNAP_LOGIN` only if you want tagged packages uploaded to the Snap Store.

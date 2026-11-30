@@ -2,9 +2,9 @@
   "name": "tautullby-docs",
   "private": true,
   "scripts": {
-    "prestart": "python3 generate-docs.py",
+    "prestart": "node generate-docs.cjs",
     "start": "docusaurus start",
-    "prebuild": "python3 generate-docs.py",
+    "prebuild": "node generate-docs.cjs",
     "build": "docusaurus build",
     "serve": "docusaurus serve",
     "clear": "docusaurus clear"

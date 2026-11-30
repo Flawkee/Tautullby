@@ -19,9 +19,9 @@ Tautullby can run anywhere with network access to the Emby server. When it runs 
 
 Tautullby associates playback with the user's Emby ID. The Users page shows the local Emby account. If the Emby server exposes an email address for a link to Emby Connect, the account can also show that email. Some linked accounts return a Connect username alone.
 
-## Can I keep my existing Tautulli settings or watch history?
+## Can I move my settings and watch history to another installation?
 
-See [Using an existing configuration](./installation.md#using-an-existing-configuration). History can be retained, but Plex and Emby use separate media and user identifiers.
+Use the same app data directory or restore your configuration and database backups. Playback links use Emby user and item IDs. See [Using an existing configuration](./installation.md#using-an-existing-configuration).
 
 ## Where can I get help?
 

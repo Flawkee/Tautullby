@@ -3,60 +3,24 @@ title: Custom Notification Conditions
 sidebar_position: 8
 ---
 
-## Overview
+Open a notification agent, select **Conditions**, and add a rule for the event you want to allow. A notification is sent when the condition logic evaluates to true.
 
-Tautullby allows you to define conditions that determine whether or not your Notifications will actually be sent.
+## Filter by user or library
 
-The conditions are used to _**allow**_ notifications through. For example:
-  * Allow notifications through if the `Username` `is` `alice`.
-  * Allow notifications through if the `Library Name` `is not` `4K Movies`
+| Goal | Property | Operator | Value |
+| --- | --- | --- | --- |
+| Allow playback notifications for one viewer | Username | is | `alice` |
+| Exclude a viewer from playback notifications | Username | is not | `alice` |
+| Exclude a library from Recently Added notifications | Library Name | is not | `4K Movies` |
 
-## Single conditions
+Use the exact account and library names shown in Tautullby.
 
-The simplest use case is a single condition, allowing you to do things like not show Recently Added notifications for a specific library, or watched notifications for a specific user.
+## Combine conditions
 
-### Excluding a specific user
-![image](./images/excluding_specific_user.png)
+The default uses `AND` between rules. Use **Condition Logic** when you need a different combination, such as `{1} and ({2} or {3})`.
 
-### Excluding a specific Library
+To exclude multiple values for one property, put the values in a single **is not** condition. Two separate exclusions joined by `OR` allow each value through because the other exclusion is true.
 
-![image](./images/excluding_specific_library.png)
+## Apply conditions to different triggers
 
-### Custom Condition Logic
-
-By default Tautullby uses `AND` to combine multiple conditions together, meaning that all conditions must evaluate to true in order for the notification to send. If you need more complex logic than that you can customize this in the _Condition Logic_ setting.
-
-### Warning on `is not`
-
-Don't try to use multiple `is not` clauses for the same parameter and join them together with an `OR`! This will simply end up with the combination evaluating to `True` every single time.
-
-For example let's say you have this setup:
-![image](https://user-images.githubusercontent.com/427137/41248058-a358bde4-6d64-11e8-8c5f-d2153bdf4998.png)
-
-* Play a song from `Music A`:
-    ```
-    {1} Library Name is not Music A = False
-    {2} Library Name is not Music B = True
-    Condition Logic = {False} or {True} = True = Notification is sent
-    ```
-* Play a song from `Music B`:
-    ```
-    {1} Library Name is not Music A = True
-    {2} Library Name is not Music B = False
-    Condition Logic = {True} or {False} = True = Notification is sent
-    ```
-
-If you want to use `is not` for multiple values simply put both values in the same value list within Tautullby:
-![image](https://user-images.githubusercontent.com/427137/41247785-fa722e4a-6d63-11e8-9eae-cc0d07e6b2ad.png)
-
-## Conditions and Triggers
-
-Conditions apply to the entire notification agent, this means that if you want to have some Triggers have one condition (Recently Added limited by library) and other Triggers limited by a different condition (Watched wasn't a specific user) you need to add different Notification Agents for the different triggers. Tautullby makes this simple to setup by providing a <kbd>Duplicate</kbd> button on each Notification Agent's dialog.
-
-### ⚠️ Available properties
-
-Note: Not all properties apply to all triggers!
-
-If you open the list of parameter descriptions the sections will tell you when the properties are available for conditions, but there is nothing in the interface that will prevent you from setting things up incorrectly!
-
-For example, the `{username}` property is only available for things related to a Stream such as the Watched or Playback triggers. It is _not_ available for things that have no stream details, such as the Recently Added trigger. If you set up a condition using a property that isn't available it's likely your notifications won't ever send!
+Conditions apply to every trigger on the agent. Duplicate the agent when playback and Recently Added notifications need different rules. Use properties available for the trigger. For example, **Username** is available for playback events. A Recently Added event has library and item details.

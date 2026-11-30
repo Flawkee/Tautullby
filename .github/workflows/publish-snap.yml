@@ -3,7 +3,6 @@ name: Publish Snap
 on:
   workflow_dispatch: ~
   push:
-    branches: [main, nightly]
     tags: ['20*']
 
 jobs:
@@ -30,12 +29,14 @@ jobs:
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAP_LOGIN }}
         run: |
-          if [[ $GITHUB_REF == refs/tags/*-nightly || $GITHUB_REF == refs/heads/nightly ]]; then
-            echo "RELEASE=edge" >> $GITHUB_OUTPUT
-          elif [[ $GITHUB_REF == refs/tags/* || $GITHUB_REF == refs/heads/main ]]; then
-            echo "RELEASE=stable" >> $GITHUB_OUTPUT
-          else
-            echo "RELEASE=edge" >> $GITHUB_OUTPUT
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            if [[ ! $GITHUB_REF_NAME =~ ^20[0-9]{2}\.[0-9]{4}\.[0-9]{4}(-nightly)?$ ]]; then
+              echo '::error::Invalid Snap release tag.'
+              exit 1
+            fi
+            channel=stable
+            if [[ $GITHUB_REF_NAME == *-nightly ]]; then channel=edge; fi
+            echo "channel=$channel" >> "$GITHUB_OUTPUT"
           fi
           if [[ -n "$SNAPCRAFT_STORE_CREDENTIALS" ]]; then
             echo "store_configured=true" >> "$GITHUB_OUTPUT"
@@ -63,23 +64,9 @@ jobs:
 
       - name: Publish Snap Package
         uses: snapcore/action-publish@v1
-        if: steps.prepare.outputs.store_configured == 'true' && (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/nightly')
+        if: steps.prepare.outputs.store_configured == 'true' && steps.prepare.outputs.channel != ''
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAP_LOGIN }}
         with:
           snap: ${{ steps.build.outputs.snap }}
-          release: ${{ steps.prepare.outputs.RELEASE }}
-
-  discord:
-    name: Discord Notification
-    needs: build-snap
-    if: always() && !contains(github.event.head_commit.message, '[skip ci]')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Post Status to Discord
-        uses: sarisia/actions-status-discord@v1
-        with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
-          status: ${{ needs.build-snap.result == 'success' && 'success' || contains(needs.*.result, 'failure') && 'failure' || 'cancelled' }}
-          title: ${{ github.workflow }}
-          nofail: true
+          release: ${{ steps.prepare.outputs.channel }}

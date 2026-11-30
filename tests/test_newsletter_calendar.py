@@ -1,8 +1,10 @@
 from datetime import timezone
 from pathlib import Path
+from queue import Queue
 
 import arrow
 import pytest
+from apscheduler.schedulers.background import BackgroundScheduler
 
 import plexpy
 from plexpy import newsletter_delivery as delivery
@@ -88,6 +90,57 @@ def test_most_watched_and_recap_show_series_episodes_and_time(setup):
     assert recap.data['comparison']['series'] == 0.5
     assert 'Popular on the server' in html and 'Active-viewer average' in html
     assert 'Private name A' not in html and 'Private name B' not in html
+
+
+@pytest.mark.parametrize('kind, content', [
+    ('most_watched', 'Most watched movies'),
+    ('viewing_recap', 'Hi Avery'),
+    ('catch_up', 'New unwatched episode'),
+])
+def test_calendar_test_and_scheduled_delivery(setup, monkeypatch, kind, content):
+    monkeypatch.setattr(arrow, 'utcnow', lambda: ANCHOR.to('UTC'))
+    scheduler = BackgroundScheduler(timezone=timezone.utc)
+    queue = Queue()
+    monkeypatch.setattr(handler, 'NEWSLETTER_SCHED', scheduler)
+    monkeypatch.setattr(handler, 'NEWSLETTER_QUEUE', queue)
+    newsletter_id = newsletters.add_newsletter_config(newsletters.AGENT_IDS[kind])
+    assert newsletters.set_newsletter_config(
+        newsletter_id, active='1', newsletter_config_send_timezone='Asia/Jerusalem',
+        newsletter_config_test_recipient='avery@example.test',
+        newsletter_email_smtp_server='mail.example.test', newsletter_email_to=['avery@example.test'],
+    )
+    start = int(ANCHOR.shift(days=-3).timestamp())
+    add_play(setup, 1, VIEWER, 90, 'movie', start, 1800)
+    add_play(setup, 2, VIEWER, 19, 'episode', start, 1800, series=9)
+
+    def emby_response(client, path, **params):
+        if path == '/Users':
+            return [{'Id': NATIVE}]
+        if path == '/Items':
+            return {'Items': [{'Id': '20', 'SeriesId': '9', 'SeriesName': 'Bright Harbor',
+                               'Name': 'New unwatched episode', 'DateCreated': ANCHOR.shift(days=-2).isoformat()}]}
+        assert path == f'/Users/{NATIVE}/Items'
+        return {'Items': [{'Id': key, 'UserData': {'Played': False}} for key in params['Ids'].split(',')]}
+
+    monkeypatch.setattr(newsletters.pmsconnect.PmsConnect, '_get', emby_response)
+    sent = []
+
+    def notify(emailer, subject, body, **kwargs):
+        assert emailer.config['to'] == ['avery@example.test']
+        assert not emailer.config['cc'] and not emailer.config['bcc']
+        assert content in body
+        sent.append(subject)
+        return True
+
+    monkeypatch.setattr(delivery.notifiers.EMAIL, 'notify', notify)
+    assert handler.notify(newsletter_id=newsletter_id, notify_action='test')
+    job = scheduler.get_job(f'newsletter-{newsletter_id}')
+    assert job is not None
+    run_at = job.trigger.get_next_fire_time(None, ANCHOR.shift(days=-1).datetime)
+    assert run_at == ANCHOR.floor('day').shift(hours=9).datetime
+    job.func(*job.args)
+    assert handler.notify(**queue.get_nowait())
+    assert len(sent) == 2
 
 
 def test_catch_up_uses_emby_watched_status_and_sends_each_episode_once(setup, monkeypatch):

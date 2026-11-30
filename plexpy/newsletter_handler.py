@@ -214,11 +214,13 @@ def send_calendar_newsletter(agent, config, notify_action):
             return False
         recipients = {destination: recipients.get(destination)}
     if not recipients:
+        logger.info("Newsletter %s has no eligible recipients.", agent.newsletter_id)
         return False
 
     agent.prepare_source()
     sent = False
     attempted = False
+    has_report = False
     for email, recipient in recipients.items():
         subscriber = newsletter_delivery.subscriber_for(email)
         if not test and not newsletter_delivery.subscribed(subscriber, agent.newsletter_id):
@@ -227,6 +229,7 @@ def send_calendar_newsletter(agent, config, notify_action):
         agent.retrieve_data_and_build_text()
         if not agent._has_data():
             continue
+        has_report = True
         html = agent._generate_newsletter()
         if agent.template_error:
             continue
@@ -261,6 +264,10 @@ def send_calendar_newsletter(agent, config, notify_action):
         )
         if sent:
             set_notify_success(log_id)
+    elif not has_report:
+        logger.info("Newsletter %s has no eligible data for %s to %s.",
+                    agent.newsletter_id, agent.start_date.format('YYYY-MM-DD'),
+                    agent.end_date.format('YYYY-MM-DD'))
     return sent
 
 

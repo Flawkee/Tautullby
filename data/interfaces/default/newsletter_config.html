@@ -487,6 +487,7 @@
                             <p class="help-block">
                                 % if calendar:
                                 This sends one email to the Test Recipient or the first configured email address.
+                                Preview and tests use the last completed reporting period. A test email requires eligible data in that period.
                                 % else:
                                 This sends a newsletter to your configured notification agent.
                                 % endif
@@ -632,8 +633,9 @@
             }
         }
     });
-    var incl_libraries = $incl_libraries[0].selectize;
-    incl_libraries.setValue(${json_dumps_for_html(next((c['value'] for c in newsletter['config_options'] if c['name'] == 'newsletter_config_incl_libraries'), [])) | n});
+    if ($incl_libraries.length) {
+        $incl_libraries[0].selectize.setValue(${json_dumps_for_html(next((c['value'] for c in newsletter['config_options'] if c['name'] == 'newsletter_config_incl_libraries'), [])) | n});
+    }
 
     initConfigCheckbox('#newsletter_config_save_only_checkbox', '#newsletter_agent_options', true);
 
@@ -832,19 +834,40 @@
     });
 
     $('#preview_newsletter').click(function () {
-        doAjaxCall('set_newsletter_config', $(this), 'tabs', true, false, previewNewsletter);
+        var preview = window.open('about:blank');
+        if (!preview) {
+            showMsg('<i class="fa fa-exclamation-circle"></i> Allow pop-ups for Tautullby to open the preview.', false, true, 5000, true);
+            return;
+        }
+        var previewUrl = 'newsletter_preview?' + $.param({
+            newsletter_id: $('#newsletter_id').val(),
+            user_id: $('#newsletter_preview_user').val() || ''
+        });
+        doAjaxCall('set_newsletter_config', $(this), 'tabs', true, false, function (jqXHR) {
+            if (newsletterSaved(jqXHR)) {
+                preview.location.href = previewUrl;
+            } else {
+                preview.close();
+            }
+        });
     });
 
     $('#test_newsletter').click(function () {
-        doAjaxCall('set_newsletter_config', $(this), 'tabs', true, false, sendTestNewsletter);
+        doAjaxCall('set_newsletter_config', $(this), 'tabs', true, false, function (jqXHR) {
+            if (newsletterSaved(jqXHR)) {
+                sendTestNewsletter();
+            }
+        });
     });
 
-    function previewNewsletter() {
-        showMsg('<i class="fa fa-check"></i>&nbsp; Check pop-up blocker if no response.', false, true, 2000);
-        window.open('newsletter_preview?' + $.param({
-            newsletter_id: $('#newsletter_id').val(),
-            user_id: $('#newsletter_preview_user').val() || ''
-        }));
+    function newsletterSaved(jqXHR) {
+        var result = jqXHR.responseJSON || {};
+        if (result.result === 'success') {
+            return true;
+        }
+        showMsg('<i class="fa fa-exclamation-circle"></i> ' + (result.message || 'Failed to save newsletter.'),
+                false, true, 5000, true);
+        return false;
     }
 
     function sendTestNewsletter() {
@@ -858,6 +881,9 @@
             },
             cache: false,
             async: true,
+            error: function () {
+                showMsg('<i class="fa fa-exclamation-circle"></i> Could not queue the test newsletter.', false, true, 5000, true);
+            },
             success: function (data) {
                 if (data.result === 'success') {
                     showMsg('<i class="fa fa-check"></i> ' + data.message, false, true, 5000);

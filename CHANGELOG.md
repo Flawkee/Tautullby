@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.1130.2242
+
+- Standardized Tautullby and Emby names across the app, installation files, and documentation. Exports, collections, and playlists now use an Emby-backed media reader.
+- Existing installs migrate automatically on first start. The upgrade renames the database, logs, and backups while preserving history, users, and newsletter settings. Recovery copies of the previous database and configuration are saved in `.upgrade-backup`.
+- Existing API integrations and configured notification scripts can keep using their previous commands and settings.
+- Added hosted documentation and Docker installation instructions, including Compose examples and release channel tags.
+
 ## 2026.1130.2019
 
 - Fixed the update dialog and Settings changelog so release notes display paragraphs, bullet lists, and inline formatting under their headings.

@@ -26,9 +26,8 @@ module.exports = {
     (nightly && nightlyUrl) || (preview && process.env.CF_PAGES_URL) || releasedUrl,
   baseUrl: process.env.DOCS_BASE_URL || '/',
   noIndex: preview,
-  // Pages build to installation.html. Cloudflare Pages serves it at
-  // /installation and redirects /installation.html there.
-  trailingSlash: false,
+  // GitHub Pages serves directory indexes. Existing Cloudflare builds use .html files.
+  trailingSlash: process.env.DOCS_TRAILING_SLASH === 'true',
 
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',

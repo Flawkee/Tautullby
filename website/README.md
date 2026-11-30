@@ -15,7 +15,10 @@ The site opens at http://localhost:3000. Search works only in a production build
 ## Build and publish
 
 Run `npm run build`, then `npm run serve` to preview it. `build/` holds the static site. `DOCS_URL` and `DOCS_BASE_URL` set the site URL and base path. Give `serve` the same values as `build`.
-For Cloudflare Pages deployments, set DOCS_URL and NIGHTLY_DOCS_URL to the deployed sites. Preview branches use noindex. The existing redirects keep older documentation paths available.
+
+The **Build Docs** workflow validates changes on `nightly` and pull requests. When documentation changes land on `main`, a successful build publishes to GitHub Pages at `https://flawkee.github.io/Tautullby/`. The workflow reads the production URL and base path from Pages settings. Choose **GitHub Actions** as the source under **Settings → Pages**.
+
+For Cloudflare Pages deployments, set `DOCS_URL` and `NIGHTLY_DOCS_URL` to the deployed sites. Preview branches use noindex. The existing redirects keep older documentation paths available.
 
 ## Generated pages
 

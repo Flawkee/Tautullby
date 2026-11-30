@@ -2,8 +2,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from plexpy import notification_handler
-from plexpy.notifiers import PrettyMetadata
+from tautullby import notification_handler
+from tautullby.notifiers import PrettyMetadata
 
 
 # PrettyMetadata.get_title builds the card title for Discord, Slack, Teams, and

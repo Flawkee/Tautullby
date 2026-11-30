@@ -8,12 +8,12 @@ import json
 
 import pytest
 
-from plexpy import helpers, newsletter_handler, newsletters
+from tautullby import helpers, newsletter_handler, newsletters
 
 
 @pytest.fixture
 def agent(app_db, monkeypatch):
-    monkeypatch.setattr(helpers, "get_plexpy_url", lambda: "http://localhost:8181")
+    monkeypatch.setattr(helpers, "get_tautullby_url", lambda: "http://localhost:8181")
     agent = newsletters.RecentlyAdded(config={"incl_libraries": ["1"]})
     monkeypatch.setattr(agent, "_get_sections", lambda: [{"section_id": 1, "section_name": "Films"}])
     return agent
@@ -47,7 +47,7 @@ def test_build_params_counts_each_media_type(agent):
 def test_empty_result_has_no_data_after_build_params(agent, monkeypatch):
     # A library with no new items. retrieve_data builds the real result.
     monkeypatch.setattr(agent, "_get_sections", lambda: [
-        {"section_id": 1, "section_name": "Films", "section_type": "movie", "agent": "tv.plex.agents.movie"}])
+        {"section_id": 1, "section_name": "Films", "section_type": "movie", "agent": "tv.emby.agents.movie"}])
     monkeypatch.setattr(agent, "_get_recently_added", lambda media_type: [])
     agent.retrieve_data()
 
@@ -81,7 +81,7 @@ def test_notify_formats_the_subject_before_it_logs(app_db, app_config, tmp_path,
     newsletter_id = newsletters.add_newsletter_config(agent_id=0)
     app_db.action("UPDATE newsletters SET subject = ? WHERE id = ?", ["Weekly {movie_count}", newsletter_id])
     monkeypatch.setattr(newsletters.RecentlyAdded, "_get_sections", lambda self: [
-        {"section_id": 1, "section_name": "Films", "section_type": "movie", "agent": "tv.plex.agents.movie"}])
+        {"section_id": 1, "section_name": "Films", "section_type": "movie", "agent": "tv.emby.agents.movie"}])
     monkeypatch.setattr(newsletters.RecentlyAdded, "_get_recently_added", lambda self, media_type: [])
     monkeypatch.setattr(newsletters.RecentlyAdded, "send", lambda self: True)
     config = newsletters.get_newsletter_config(newsletter_id)["config"]

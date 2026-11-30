@@ -29,14 +29,14 @@ DOCUMENTATION :: END
 <%def name="headIncludes()">
 <link rel="stylesheet" href="${http_root}css/dataTables.bootstrap.min.css">
 <link rel="stylesheet" href="${http_root}css/dataTables.colVis.css">
-<link rel="stylesheet" href="${http_root}css/tautulli-dataTables.css">
+<link rel="stylesheet" href="${http_root}css/tautullby-dataTables.css">
 </%def>
 
 <%def name="body()">
 % if data:
 <%
-    from plexpy.common import LIVE_TV_SECTION_ID
-    from plexpy.helpers import page
+    from tautullby.common import LIVE_TV_SECTION_ID
+    from tautullby.helpers import page
 %>
 <div class="container-fluid">
     <div class="row">
@@ -551,7 +551,7 @@ DOCUMENTATION :: END
 <script src="${http_root}js/dataTables.bootstrap.min.js"></script>
 <script src="${http_root}js/dataTables.bootstrap.pagination.js"></script>
 % if data:
-<% from plexpy.common import LIVE_TV_SECTION_ID %>
+<% from tautullby.common import LIVE_TV_SECTION_ID %>
 <%
     history_user_id = '' if _session['user_group'] == 'admin' else _session['user_id']
 %>

@@ -7,9 +7,9 @@ import json
 
 import pytest
 
-from plexpy import helpers
-from plexpy import webserve  # noqa: F401  (registers the handlers on API2)
-from plexpy.api2 import API2
+from tautullby import helpers
+from tautullby import webserve  # noqa: F401  (registers the handlers on API2)
+from tautullby.api2 import API2
 
 
 @pytest.fixture

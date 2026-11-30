@@ -1,8 +1,8 @@
 % if newsletter:
 <%!
     import json
-    from plexpy import notifiers, newsletters, newsletter_delivery
-    from plexpy.helpers import anon_url, checked, json_dumps_for_html
+    from tautullby import notifiers, newsletters, newsletter_delivery
+    from tautullby.helpers import anon_url, checked, json_dumps_for_html
 
     all_notifiers = sorted(notifiers.get_notifiers(), key=lambda k: (k['agent_label'].lower(), k['friendly_name'], k['id']))
     email_notifiers = [n for n in all_notifiers if n['agent_name'] == 'email']
@@ -529,7 +529,7 @@
         var textarea = $('#message').hide();
         $('#message-editor-container').show();
         var editor = ace.edit('message-editor');
-        editor.setTheme('ace/theme/tautulli');
+        editor.setTheme('ace/theme/tautullby');
         editor.session.setMode('ace/mode/html');
         editor.setOptions({ showPrintMargin: false, fontSize: '14px', tabSize: 2, wrap: true });
         editor.session.setValue(textarea.val());

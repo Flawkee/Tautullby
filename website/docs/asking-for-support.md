@@ -9,7 +9,7 @@ Check the [installation guide](./installation.md) and [FAQ](./frequently-asked-q
 
 ## Find and share logs
 
-Open the gear menu, select **View Logs**, and use **Download logs** on the **Tautullby Logs** tab. If the app cannot start, find `logs/tautulli.log` inside its data directory.
+Open the gear menu, select **View Logs**, and use **Download logs** on the **Tautullby Logs** tab. If the app cannot start, find `logs/tautullby.log` inside its data directory.
 
 - **Docker**. Run `docker compose logs tautullby` or `docker logs tautullby` to see startup output. App logs are under `/config/logs` in the container.
 - **Source install**. The default data directory is the checkout. A launch with `--datadir` uses that directory.

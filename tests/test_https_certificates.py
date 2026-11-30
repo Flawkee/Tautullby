@@ -8,12 +8,12 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509.oid import NameOID
 
-import plexpy
-from plexpy import common, helpers
+import tautullby
+from tautullby import common, helpers
 
 
 def _create(monkeypatch, tmp_path, domains, ips):
-    monkeypatch.setattr(plexpy, "CONFIG", SimpleNamespace(HTTPS_DOMAIN=domains, HTTPS_IP=ips))
+    monkeypatch.setattr(tautullby, "CONFIG", SimpleNamespace(HTTPS_DOMAIN=domains, HTTPS_IP=ips))
     cert_path, key_path = tmp_path / "server.crt", tmp_path / "server.key"
     ok = helpers.create_https_certificates(str(cert_path), str(key_path))
     return ok, cert_path, key_path
@@ -53,7 +53,7 @@ def test_no_names_gives_no_san(monkeypatch, tmp_path):
 
 
 def test_unwritable_path_returns_false(monkeypatch, tmp_path):
-    monkeypatch.setattr(plexpy, "CONFIG", SimpleNamespace(HTTPS_DOMAIN="localhost", HTTPS_IP=""))
+    monkeypatch.setattr(tautullby, "CONFIG", SimpleNamespace(HTTPS_DOMAIN="localhost", HTTPS_IP=""))
     assert helpers.create_https_certificates(str(tmp_path / "no" / "c.crt"), str(tmp_path / "k")) is False
 
 

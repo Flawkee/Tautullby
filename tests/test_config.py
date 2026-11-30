@@ -8,8 +8,8 @@ import threading
 import pytest
 from hashing_passwords import check_hash
 
-import plexpy.config
-from plexpy import logger
+import tautullby.config
+from tautullby import logger
 
 
 # ---------------------------------------------------------------------------
@@ -41,11 +41,11 @@ def test_defaults_from_empty_ini(app_config, name, expected, expected_type):
 ])
 def test_round_trip_setting(tmp_path, name, value):
     ini_path = str(tmp_path / "config.ini")
-    config = plexpy.config.Config(ini_path)
+    config = tautullby.config.Config(ini_path)
     setattr(config, name, value)
     config.write()
 
-    reloaded = plexpy.config.Config(ini_path)
+    reloaded = tautullby.config.Config(ini_path)
     assert getattr(reloaded, name) == value
     assert type(getattr(reloaded, name)) is type(value)
 
@@ -59,7 +59,7 @@ def test_quoted_int_in_ini_is_cast_to_int(tmp_path):
     ini_path = tmp_path / "config.ini"
     ini_path.write_text('[PMS]\npms_port = "12345"\n')
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
     assert config.PMS_PORT == 12345
     assert type(config.PMS_PORT) is int
 
@@ -75,7 +75,7 @@ def test_bool_int_setting_coerces_string_values(tmp_path, raw, expected):
     ini_path = tmp_path / "config.ini"
     ini_path.write_text(f'[Advanced]\nverify_ssl_cert = {raw}\n')
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
     assert config.VERIFY_SSL_CERT == expected
     assert type(config.VERIFY_SSL_CERT) is int
 
@@ -87,7 +87,7 @@ def test_unparseable_int_falls_back_to_default(tmp_path):
     ini_path = tmp_path / "config.ini"
     ini_path.write_text("[PMS]\npms_port = 12345, 6\n")
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
     assert config.PMS_PORT == 8096
     assert type(config.PMS_PORT) is int
 
@@ -103,7 +103,7 @@ def test_upgrade_migrates_fresh_config_to_latest_version(tmp_path):
     ini_path = tmp_path / "config.ini"
     ini_path.write_text("")
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert config.CONFIG_VERSION == 23
     assert config.GIT_USER == "Flawkee"
@@ -112,12 +112,12 @@ def test_upgrade_migrates_fresh_config_to_latest_version(tmp_path):
     assert config.HTTP_HASH_PASSWORD == 1
     assert config.ANON_REDIRECT == ""
     assert config.ANON_REDIRECT_DYNAMIC == 1
-    assert config.PMS_UPDATE_CHANNEL == "plex"
+    assert config.PMS_UPDATE_CHANNEL == "emby"
     assert config.CHECK_GITHUB_INTERVAL == 6
 
 
 def test_upgrade_migrates_old_style_values(tmp_path):
-    # config_version 9: a 'plexpass' update channel is renamed to 'beta'.
+    # config_version 9: a 'emby_premiere' update channel is renamed to 'beta'.
     # config_version 15: a non-root, non-empty HTTP_ROOT forces a JWT secret
     # rotation. Starting below both versions exercises the walk through them.
     ini_path = tmp_path / "config.ini"
@@ -126,17 +126,17 @@ def test_upgrade_migrates_old_style_values(tmp_path):
         "config_version = 3\n"
         "\n"
         "[PMS]\n"
-        "pms_update_channel = plexpass\n"
+        "pms_update_channel = emby_premiere\n"
         "\n"
         "[General]\n"
-        "http_root = /tautulli/\n"
+        "http_root = /tautullby/\n"
     )
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert config.CONFIG_VERSION == 23
     assert config.PMS_UPDATE_CHANNEL == "beta"
-    assert config.HTTP_ROOT == "/tautulli/"
+    assert config.HTTP_ROOT == "/tautullby/"
     assert config.JWT_UPDATE_SECRET == 1
 
 
@@ -147,7 +147,7 @@ def test_upgrade_does_not_duplicate_top_libraries(tmp_path):
     ini_path = tmp_path / "config.ini"
     ini_path.write_text("[Advanced]\nconfig_version = 17\n")
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert config.HOME_STATS_CARDS.count("top_libraries") == 1
 
@@ -184,7 +184,7 @@ def test_upgrade_migrates_more_old_style_values(tmp_path, monkeypatch):
         "buffer_threshold = 3\n"
     )
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert config.CONFIG_VERSION == 23
     assert config.HTTP_ROOT == ""
@@ -208,21 +208,21 @@ def test_upgrade_renames_git_user_from_drzoidberg33(tmp_path, monkeypatch):
     # observable as a value GIT_USER passes through, not in the end state,
     # so record every value it's set to instead of only checking the end.
     seen_git_users = []
-    original_set_setting = plexpy.config.Config.set_setting
+    original_set_setting = tautullby.config.Config.set_setting
 
     def recording_set_setting(self, name, value):
         if name == "GIT_USER":
             seen_git_users.append(value)
         return original_set_setting(self, name, value)
 
-    monkeypatch.setattr(plexpy.config.Config, "set_setting", recording_set_setting)
+    monkeypatch.setattr(tautullby.config.Config, "set_setting", recording_set_setting)
 
     ini_path = tmp_path / "config.ini"
     ini_path.write_text(
         "[Advanced]\nconfig_version = 3\n\n[General]\ngit_user = drzoidberg33\n"
     )
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert "JonnyWong16" in seen_git_users
     assert config.GIT_USER == "Flawkee"
@@ -243,7 +243,7 @@ def test_blacklist_redacts_tokens_and_passwords(tmp_path, monkeypatch):
         "[General]\ndate_format = MM/DD/YYYY\n"
     )
 
-    plexpy.config.Config(str(ini_path))
+    tautullby.config.Config(str(ini_path))
 
     assert "supersecrettoken123" in logger._BLACKLIST_WORDS
     assert "MM/DD/YYYY" not in logger._BLACKLIST_WORDS
@@ -259,30 +259,30 @@ def test_blacklist_length_boundary(tmp_path, monkeypatch, length, expect_blackli
     ini_path = tmp_path / "config.ini"
     ini_path.write_text(f"[PMS]\npms_token = {value}\n")
 
-    plexpy.config.Config(str(ini_path))
+    tautullby.config.Config(str(ini_path))
 
     assert (value in logger._BLACKLIST_WORDS) is expect_blacklisted
 
 
 # ---------------------------------------------------------------------------
-# TAUTULLI_* environment overrides (documented Docker feature): an env var
+# TAUTULLBY_* environment overrides (documented Docker feature): an env var
 # wins over both the ini default and a later in-process setattr.
 # ---------------------------------------------------------------------------
 
 def test_env_override_wins_over_ini_default(tmp_path, monkeypatch):
-    monkeypatch.setenv("TAUTULLI_PMS_PORT", "9999")
+    monkeypatch.setenv("TAUTULLBY_PMS_PORT", "9999")
     ini_path = tmp_path / "config.ini"
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert config.PMS_PORT == 9999
     assert type(config.PMS_PORT) is int
 
 
 def test_env_override_wins_over_setattr(tmp_path, monkeypatch):
-    monkeypatch.setenv("TAUTULLI_PMS_PORT", "9999")
+    monkeypatch.setenv("TAUTULLBY_PMS_PORT", "9999")
     ini_path = tmp_path / "config.ini"
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     # set_setting() refuses to write when the env var is present, so the
     # ini stays untouched and the env value keeps winning on read.
@@ -298,7 +298,7 @@ def test_env_override_wins_over_setattr(tmp_path, monkeypatch):
 
 def _saved_config(tmp_path, port):
     ini_path = os.path.realpath(tmp_path / "config.ini")
-    config = plexpy.config.Config(ini_path)
+    config = tautullby.config.Config(ini_path)
     config.PMS_PORT = port
     config.write()
     return config, ini_path
@@ -309,9 +309,9 @@ def _lock_held_by_another_thread():
     result = []
 
     def probe():
-        acquired = plexpy.config.WRITE_LOCK.acquire(blocking=False)
+        acquired = tautullby.config.WRITE_LOCK.acquire(blocking=False)
         if acquired:
-            plexpy.config.WRITE_LOCK.release()
+            tautullby.config.WRITE_LOCK.release()
         result.append(not acquired)
     thread = threading.Thread(target=probe)
     thread.start()
@@ -330,7 +330,7 @@ def test_write_crash_before_replace_keeps_old_config(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         config.write()
 
-    assert plexpy.config.Config(ini_path).PMS_PORT == 1111
+    assert tautullby.config.Config(ini_path).PMS_PORT == 1111
 
 
 def test_write_syncs_whole_temp_file_before_replace(tmp_path, monkeypatch):
@@ -355,7 +355,7 @@ def test_write_syncs_whole_temp_file_before_replace(tmp_path, monkeypatch):
         events.append(("replace", src, dst, _lock_held_by_another_thread(), opened[-1].closed))
         real_replace(src, dst)
 
-    monkeypatch.setattr(plexpy.config, "open", zfs_open, raising=False)
+    monkeypatch.setattr(tautullby.config, "open", zfs_open, raising=False)
     monkeypatch.setattr(os, "fsync", fsync)
     monkeypatch.setattr(os, "replace", replace)
     config.write()
@@ -366,7 +366,7 @@ def test_write_syncs_whole_temp_file_before_replace(tmp_path, monkeypatch):
         ("replace", ini_path + ".tmp", ini_path, True, True),
     ]
     assert not _lock_held_by_another_thread()
-    assert plexpy.config.Config(ini_path).PMS_PORT == 2222
+    assert tautullby.config.Config(ini_path).PMS_PORT == 2222
 
 
 def test_first_write_replaces_and_leaves_no_temp_file(tmp_path, monkeypatch):
@@ -390,7 +390,7 @@ def test_write_overwrites_temp_file_left_by_a_crash(tmp_path):
     config.PMS_PORT = 2222
     config.write()
 
-    assert plexpy.config.Config(ini_path).PMS_PORT == 2222
+    assert tautullby.config.Config(ini_path).PMS_PORT == 2222
 
 
 def test_write_from_signal_handler_during_write(tmp_path, monkeypatch):
@@ -403,15 +403,15 @@ def test_write_from_signal_handler_during_write(tmp_path, monkeypatch):
     def fsync(fd):
         real_fsync(fd)
         if not reentered:
-            reentered.append(plexpy.config.WRITE_LOCK.acquire(timeout=1))
+            reentered.append(tautullby.config.WRITE_LOCK.acquire(timeout=1))
             if reentered[0]:
-                plexpy.config.WRITE_LOCK.release()
+                tautullby.config.WRITE_LOCK.release()
                 config.write()
     monkeypatch.setattr(os, "fsync", fsync)
     config.write()
 
     assert reentered == [True]
-    assert plexpy.config.Config(ini_path).PMS_PORT == 2222
+    assert tautullby.config.Config(ini_path).PMS_PORT == 2222
 
 
 def test_write_falls_back_to_in_place_when_replace_fails(tmp_path, monkeypatch):
@@ -424,7 +424,7 @@ def test_write_falls_back_to_in_place_when_replace_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "replace", busy)
     config.write()
 
-    assert plexpy.config.Config(ini_path).PMS_PORT == 2222
+    assert tautullby.config.Config(ini_path).PMS_PORT == 2222
 
 
 def test_write_logs_error_when_both_writes_fail(tmp_path, monkeypatch):
@@ -433,8 +433,8 @@ def test_write_logs_error_when_both_writes_fail(tmp_path, monkeypatch):
 
     def read_only(*args, **kwargs):
         raise OSError(errno.EROFS, "Read-only file system")
-    monkeypatch.setattr(plexpy.config, "open", read_only, raising=False)
-    monkeypatch.setattr(plexpy.config.ConfigObj, "write", read_only)
+    monkeypatch.setattr(tautullby.config, "open", read_only, raising=False)
+    monkeypatch.setattr(tautullby.config.ConfigObj, "write", read_only)
     monkeypatch.setattr(logger, "error", lambda *args: errors.append(args))
     config.write()
 
@@ -445,13 +445,13 @@ def test_write_logs_error_when_both_writes_fail(tmp_path, monkeypatch):
 def test_write_does_not_hide_other_errors(tmp_path, monkeypatch):
     # Only file system errors fall back to the in-place write.
     config, _ = _saved_config(tmp_path, 1111)
-    real_write = plexpy.config.ConfigObj.write
+    real_write = tautullby.config.ConfigObj.write
 
     def write(self, outfile=None, section=None):
         if outfile is not None:
             raise ValueError("bad value")
         return real_write(self, outfile, section)
-    monkeypatch.setattr(plexpy.config.ConfigObj, "write", write)
+    monkeypatch.setattr(tautullby.config.ConfigObj, "write", write)
 
     with pytest.raises(ValueError):
         config.write()
@@ -462,13 +462,13 @@ def test_write_keeps_file_mode(tmp_path, monkeypatch):
     config, ini_path = _saved_config(tmp_path, 1111)
     os.chmod(ini_path, 0o600)
     modes = []
-    real_write = plexpy.config.ConfigObj.write
+    real_write = tautullby.config.ConfigObj.write
 
     def write(self, outfile=None, section=None):
         if outfile is not None:
             modes.append(stat.S_IMODE(os.fstat(outfile.fileno()).st_mode))
         return real_write(self, outfile, section)
-    monkeypatch.setattr(plexpy.config.ConfigObj, "write", write)
+    monkeypatch.setattr(tautullby.config.ConfigObj, "write", write)
     config.write()
 
     # The temp file holds the tokens, so it must be 0600 before any data goes in.
@@ -483,7 +483,12 @@ def test_write_keeps_symlinked_config(tmp_path, monkeypatch):
     real_path = tmp_path / "data" / "real.ini"
     link_path = tmp_path / "config.ini"
     real_path.write_text("")
-    link_path.symlink_to(real_path)
+    try:
+        link_path.symlink_to(real_path)
+    except OSError as error:
+        if getattr(error, "winerror", None) != 1314:
+            raise
+        pytest.skip("Creating a symbolic link requires permission on this Windows host")
     sources = []
     real_replace = os.replace
 
@@ -492,13 +497,13 @@ def test_write_keeps_symlinked_config(tmp_path, monkeypatch):
         real_replace(src, dst)
     monkeypatch.setattr(os, "replace", replace)
 
-    config = plexpy.config.Config(str(link_path))
+    config = tautullby.config.Config(str(link_path))
     config.PMS_PORT = 2222
     config.write()
 
     assert sources == [os.path.realpath(real_path) + ".tmp"]
     assert link_path.is_symlink()
-    assert plexpy.config.Config(str(real_path)).PMS_PORT == 2222
+    assert tautullby.config.Config(str(real_path)).PMS_PORT == 2222
 
 
 # ---------------------------------------------------------------------------
@@ -508,11 +513,11 @@ def test_write_keeps_symlinked_config(tmp_path, monkeypatch):
 
 def _full_config(tmp_path):
     ini_path = tmp_path / "config.ini"
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
     config.FIRST_RUN_COMPLETE = 1
     config.HTTP_USERNAME = "admin"
     config.HTTP_PASSWORD = "hashedpw"
-    config.PMS_TOKEN = "plextoken123"
+    config.PMS_TOKEN = "emby-test-token"
     config.write()
     return ini_path, ini_path.read_bytes()
 
@@ -530,14 +535,14 @@ def _cut_before(data, marker):
     lambda data: _cut_before(data, b"http_port = 8181") + b"http_port = 81",
     lambda data: _cut_before(data, b"pms_token"),
     # an install created under Python 2 has its sections in another order
-    lambda data: b"[PMS]\npms_token = plextoken123\n[Monitoring]\n[Advanced]\nconfig_version = 22\n",
+    lambda data: b"[PMS]\npms_token = emby-test-token\n[Monitoring]\n[Advanced]\nconfig_version = 22\n",
 ])
 def test_damaged_config_is_copied_aside(tmp_path, damage):
     ini_path, data = _full_config(tmp_path)
     damaged = damage(data)
     ini_path.write_bytes(damaged)
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert os.path.dirname(config.damaged_copy) == str(tmp_path)
     assert os.path.basename(config.damaged_copy).startswith("config.ini.damaged-")
@@ -549,12 +554,12 @@ def test_damaged_config_is_copied_aside(tmp_path, damage):
 def test_valid_config_is_not_copied(tmp_path):
     ini_path, _ = _full_config(tmp_path)
 
-    assert plexpy.config.Config(str(ini_path)).damaged_copy is None
+    assert tautullby.config.Config(str(ini_path)).damaged_copy is None
     assert os.listdir(tmp_path) == ["config.ini"]
 
 
 def test_older_config_without_newer_keys_is_not_copied(tmp_path):
-    # Cloudinary and Newsletter arrived in 2018. Email is a section from PlexPy.
+    # Cloudinary and Newsletter arrived in 2018. Email is a section from Tautullby.
     ini_path = tmp_path / "config.ini"
     ini_path.write_text(
         "[General]\nhttp_port = 8282\n"
@@ -564,7 +569,7 @@ def test_older_config_without_newer_keys_is_not_copied(tmp_path):
         "[Email]\nemail_enabled = 0\n"
     )
 
-    config = plexpy.config.Config(str(ini_path))
+    config = tautullby.config.Config(str(ini_path))
 
     assert config.damaged_copy is None
     assert config.HTTP_PORT == 8282
@@ -572,7 +577,7 @@ def test_older_config_without_newer_keys_is_not_copied(tmp_path):
 
 
 def test_fresh_install_is_not_copied(tmp_path):
-    assert plexpy.config.Config(str(tmp_path / "config.ini")).damaged_copy is None
+    assert tautullby.config.Config(str(tmp_path / "config.ini")).damaged_copy is None
     assert os.listdir(tmp_path) == []
 
 
@@ -580,7 +585,7 @@ def test_config_import_is_not_copied(tmp_path):
     ini_path = tmp_path / "import.ini"
     ini_path.write_text("[PMS]\npms_port = 12345\n")
 
-    assert plexpy.config.Config(str(ini_path), is_import=True).damaged_copy is None
+    assert tautullby.config.Config(str(ini_path), is_import=True).damaged_copy is None
     assert os.listdir(tmp_path) == ["import.ini"]
 
 
@@ -595,17 +600,17 @@ def test_config_without_one_section_is_copied_aside(tmp_path, section):
     del cfg[section]
     cfg.write()
 
-    assert plexpy.config.Config(str(ini_path)).damaged_copy is not None
+    assert tautullby.config.Config(str(ini_path)).damaged_copy is not None
 
 
 def test_each_damaged_start_keeps_its_own_copy(tmp_path, monkeypatch):
     ini_path = tmp_path / "config.ini"
     ini_path.write_bytes(b"")
     times = iter(["20261107000001", "20261107000002"])
-    monkeypatch.setattr(plexpy.config.helpers, "now", lambda: next(times))
+    monkeypatch.setattr(tautullby.config.helpers, "now", lambda: next(times))
 
-    plexpy.config.Config(str(ini_path))
-    plexpy.config.Config(str(ini_path))
+    tautullby.config.Config(str(ini_path))
+    tautullby.config.Config(str(ini_path))
 
     assert sorted(os.listdir(tmp_path)) == [
         "config.ini", "config.ini.damaged-20261107000001", "config.ini.damaged-20261107000002"]
@@ -617,10 +622,10 @@ def test_failed_copy_stops_the_load(tmp_path, monkeypatch):
 
     def fail(*args, **kwargs):
         raise PermissionError("read only")
-    monkeypatch.setattr(plexpy.config.shutil, "copy2", fail)
+    monkeypatch.setattr(tautullby.config.shutil, "copy2", fail)
 
     with pytest.raises(OSError):
-        plexpy.config.Config(str(ini_path))
+        tautullby.config.Config(str(ini_path))
 
 
 class _StopInit(BaseException):
@@ -633,24 +638,20 @@ def test_initialize_logs_the_damaged_copy_to_the_log_file(tmp_path, monkeypatch)
     # The cut kept the backup settings, so the message must use them.
     ini_path.write_text("[General]\nbackup_days = 17\nbackup_dir = %s\n" % backup_dir)
     events = []
-    monkeypatch.setattr(plexpy, "DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(plexpy, "CONFIG", None)
-    monkeypatch.setattr(plexpy, "CONFIG_FILE", None)
-    monkeypatch.setattr(plexpy, "VERBOSE", False)
-    monkeypatch.setattr(plexpy, "_INITIALIZED", False)
-    monkeypatch.setenv("PLEXAPI_CONFIG_PATH", "")
-    monkeypatch.setenv("PLEXAPI_LOG_PATH", "")
-    monkeypatch.setenv("PLEXAPI_LOG_LEVEL", "")
-    monkeypatch.setattr(plexpy.plex, "initialize_plexapi", lambda: None)
+    monkeypatch.setattr(tautullby, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(tautullby, "CONFIG", None)
+    monkeypatch.setattr(tautullby, "CONFIG_FILE", None)
+    monkeypatch.setattr(tautullby, "VERBOSE", False)
+    monkeypatch.setattr(tautullby, "_INITIALIZED", False)
     monkeypatch.setattr(logger, "initLogger", lambda **kw: events.append("initLogger"))
     monkeypatch.setattr(logger, "error", lambda msg, *args: events.append(msg % args))
     # Stop initialize() right after the damage log line.
-    monkeypatch.setattr(plexpy, "dbcheck", lambda: (_ for _ in ()).throw(_StopInit()))
+    monkeypatch.setattr(tautullby, "dbcheck", lambda: (_ for _ in ()).throw(_StopInit()))
 
     with pytest.raises(_StopInit):
-        plexpy.initialize(str(ini_path))
+        tautullby.initialize(str(ini_path))
 
-    copy = plexpy.CONFIG.damaged_copy
+    copy = tautullby.CONFIG.damaged_copy
     assert copy is not None
     errors = [e for e in events if "damaged" in e]
     assert len(errors) == 1

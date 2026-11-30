@@ -3,12 +3,12 @@
     import os
     import sys
 
-    import plexpy
-    from plexpy import common, notifiers, newsletters
-    from plexpy.helpers import anon_url, checked, json_dumps_for_html
+    import tautullby
+    from tautullby import common, notifiers, newsletters
+    from tautullby.helpers import anon_url, checked, json_dumps_for_html
 
-    docker_setting = 'disabled' if plexpy.DOCKER else ''
-    docker_msg = '<span class="setting-message small">(Controlled by Docker Container)</span>' if plexpy.DOCKER else ''
+    docker_setting = 'disabled' if tautullby.DOCKER else ''
+    docker_msg = '<span class="setting-message small">(Controlled by Docker Container)</span>' if tautullby.DOCKER else ''
 
     available_notification_agents = sorted(notifiers.available_notification_agents(), key=lambda k: k['label'].lower())
     available_newsletter_agents = sorted(newsletters.available_newsletter_agents(), key=lambda k: k['label'].lower())
@@ -21,7 +21,7 @@
 
 <%def name="body()">
 <div class="container">
-    % if plexpy.CONFIG.CHECK_DOCKER_MOUNT and plexpy.DOCKER and not plexpy.DOCKER_MOUNT:
+    % if tautullby.CONFIG.CHECK_DOCKER_MOUNT and tautullby.DOCKER and not tautullby.DOCKER_MOUNT:
     <div class="row">
         <div class="col-md-12">
             <div class="alert alert-danger docker-mount" role="alert">
@@ -60,7 +60,7 @@
                 <li role="presentation"><a id="nav-tabs-general" href="#tabs-general" aria-controls="tabs-general" role="tab" data-toggle="tab">General</a></li>
                 <li role="presentation"><a id="nav-tabs-homepage" href="#tabs-homepage" aria-controls="tabs-homepage" role="tab" data-toggle="tab">Homepage</a></li>
                 <li role="presentation"><a id="nav-tabs-web_interface" href="#tabs-web_interface" aria-controls="tabs-web_interface" role="tab" data-toggle="tab">Web Interface</a></li>
-                <li role="presentation"><a id="nav-tabs-plex_media_server" href="#tabs-plex_media_server" aria-controls="tabs-plex_media_server" role="tab" data-toggle="tab">Emby Server</a></li>
+                <li role="presentation"><a id="nav-tabs-emby_media_server" href="#tabs-emby_media_server" aria-controls="tabs-emby_media_server" role="tab" data-toggle="tab">Emby Server</a></li>
                 <li role="presentation"><a id="nav-tabs-notifications" href="#tabs-notifications" aria-controls="tabs-notifications" role="tab" data-toggle="tab">Notifications & Newsletters</a></li>
                 <li role="presentation"><a id="nav-tabs-notification_agents" href="#tabs-notification_agents" aria-controls="tabs-notification_agents" role="tab" data-toggle="tab">Notification Agents</a></li>
                 <li role="presentation"><a id="nav-tabs-newsletter_agents" href="#tabs-newsletter_agents" aria-controls="tabs-newsletter_agents" role="tab" data-toggle="tab">Newsletter Agents</a></li>
@@ -81,21 +81,21 @@
                         <div class="padded-header">
                             <h3>Tautullby News</h3>
                         </div>
-                        <div id="tautulli-news">
-                            <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading news...</div>
+                        <div>
+                            <a href="https://github.com/Flawkee/Tautullby/releases" target="_blank" rel="noreferrer">View release notes on GitHub</a>
                             <br>
                         </div>
                         <div class="padded-header">
                             <h3>Tautullby Configuration</h3>
                         </div>
-                        <div id="plexpy-configuration-table">
+                        <div id="tautullby-configuration-table">
                             <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading configuration table...</div>
                             <br>
                         </div>
                         <div class="padded-header">
                             <h3>Tautullby Scheduled Tasks</h3>
                         </div>
-                        <div id="plexpy-scheduler-table">
+                        <div id="tautullby-scheduler-table">
                             <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading scheduler table...</div>
                             <br>
                         </div>
@@ -264,17 +264,17 @@
                                     The interval (in hours) Tautullby will check for a new update. Minimum 1, default 6.
                                 </p>
                             </div>
-                            % if not plexpy.SNAP and not plexpy.FLATPAK and not plexpy.FROZEN:
+                            % if not tautullby.SNAP and not tautullby.FLATPAK and not tautullby.FROZEN:
                             <div class="checkbox">
                                 <label>
-                                    <input type="checkbox" id="plexpy_auto_update" name="plexpy_auto_update" value="1" ${config['plexpy_auto_update']} ${docker_setting}> Update Automatically ${docker_msg | n}
+                                    <input type="checkbox" id="tautullby_auto_update" name="tautullby_auto_update" value="1" ${config['tautullby_auto_update']} ${docker_setting}> Update Automatically ${docker_msg | n}
                                 </label>
                                 <p class="help-block">Update Tautullby automatically if an update is available.</p>
                             </div>
                             % endif
                             <div class="checkbox advanced-setting">
                                 <label>
-                                    <input type="checkbox" name="notify_plexpy_update_repeat" id="notify_plexpy_update_repeat" value="1" ${config['notify_plexpy_update_repeat']}> Repeat Tautullby Update Notifications
+                                    <input type="checkbox" name="notify_tautullby_update_repeat" id="notify_tautullby_update_repeat" value="1" ${config['notify_tautullby_update_repeat']}> Repeat Tautullby Update Notifications
                                 </label>
                                 <p class="help-block">
                                     Enable to allow Tautullby to send repeat update notifications everytime it checks for updates.
@@ -302,7 +302,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="input-group git-group">
-                                        % if plexpy.INSTALL_TYPE == 'git':
+                                        % if tautullby.INSTALL_TYPE == 'git':
                                         <input type="text" class="form-control" aria-label="Git remote" id="git_remote" name="git_remote" value="${config['git_remote']}" data-parsley-trigger="change" ${docker_setting}>
                                         % endif
                                         <select class="form-control" id="git_branch" name="git_branch" ${docker_setting}>
@@ -314,7 +314,7 @@
                                             <option value="${config['git_branch']}" selected>${config['git_branch']}</option>
                                             % endif
                                         </select>
-                                        % if plexpy.INSTALL_TYPE == 'git':
+                                        % if tautullby.INSTALL_TYPE == 'git':
                                         <span class="input-group-btn">
                                             <button class="btn btn-form" type="button" id="switch_git_branch" ${docker_setting}>Checkout Branch</button>
                                         </span>
@@ -324,7 +324,7 @@
                             </div>
                             <p class="help-block"><a href="https://github.com/Flawkee/Tautullby" target="_blank" rel="noreferrer">Flawkee/Tautullby</a> uses <strong>main</strong> for production updates and <strong>nightly</strong> for staging. Git installs default to <strong>origin</strong>. Use Checkout Branch to switch the local checkout and restart.</p>
                         </div>
-                        % if plexpy.INSTALL_TYPE == 'git':
+                        % if tautullby.INSTALL_TYPE == 'git':
                         <div class="form-group">
                             <label for="git_path">Git Path</label> ${docker_msg | n}
                             <div class="row">
@@ -563,7 +563,7 @@
                             tray = {'Windows': 'System Tray', 'Darwin': 'Menu Bar'}
                             tray_disabled = tray_disabled_msg = ''
                             if common.PLATFORM == 'Darwin':
-                                from plexpy.macos import HAS_PYOBJC
+                                from tautullby.macos import HAS_PYOBJC
                                 if not HAS_PYOBJC:
                                     tray_disabled = 'disabled'
                                     tray_disabled_msg = '<span class="setting-message small">(Missing pyobjc module)</span>'
@@ -742,14 +742,14 @@
 
                         <div class="checkbox">
                             <label>
-                                <input type="checkbox" class="auth-settings" name="http_plex_admin" id="http_plex_admin" value="1" ${config['http_plex_admin']} data-parsley-trigger="change"> Allow Emby Admin Login
+                                <input type="checkbox" class="auth-settings" name="http_emby_admin" id="http_emby_admin" value="1" ${config['http_emby_admin']} data-parsley-trigger="change"> Allow Emby Admin Login
                             </label>
-                            <span id="allowPlexCheck" class="settings-warning"></span>
+                            <span id="allowEmbyCheck" class="settings-warning"></span>
                             <p class="help-block">Allow the Emby server admin to login as a Tautullby admin using their Emby Server account.</p>
                         </div>
                         <div class="checkbox">
                             <label>
-                                <input type="checkbox" id="allow_tautulli_login" name="allow_tautulli_login" value="1" ${config['allow_tautulli_login']}> Allow Tautullby Login
+                                <input type="checkbox" id="allow_tautullby_login" name="allow_tautullby_login" value="1" ${config['allow_tautullby_login']}> Allow Tautullby Login
                             </label>
                             <p class="help-block">Allow the Tautullby admin to login using the username and password. If unchecked, only Sign In with Emby works and Allow Emby Admin Login must be enabled.</p>
                         </div>
@@ -795,7 +795,7 @@
 
                     </div>
 
-                    <div role="tabpanel" class="tab-pane" id="tabs-plex_media_server">
+                    <div role="tabpanel" class="tab-pane" id="tabs-emby_media_server">
 
                         <div class="padded-header">
                             <h3 id="resources-xml">Emby Server <small style="color: #fff;">Version <span id="pms_version">${config['pms_version']}</span></small></h3>
@@ -940,7 +940,7 @@
                                     <div class="col-md-3">
                                         <label for="pms_update_channel">Update Channel</label>
                                         <select class="form-control" id="pms_update_channel" name="pms_update_channel">
-                                            <option value="plex">Use Server Setting</option>
+                                            <option value="emby">Use Server Setting</option>
                                             <option value="public">Public</option>
                                         </select>
                                     </div>
@@ -1026,7 +1026,7 @@
                                     <div class="input-group">
                                         <input type="password" class="form-control pms-settings" id="pms_token" name="pms_token" autocomplete="new-password">
                                         <span class="input-group-btn">
-                                            <button id="sign-in-plex" class="btn btn-form" type="button">Verify API Key</button>
+                                            <button id="sign-in-emby" class="btn btn-form" type="button">Verify API Key</button>
                                         </span>
                                     </div>
                                 </div>
@@ -1309,7 +1309,7 @@
                             Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/notification-agents-guide.md')}" target="_blank" rel="noreferrer">Notification Agents Guide</a> for instructions on setting up each notification agent.
                         </p>
                         <br />
-                        <div id="plexpy-notifiers-table">
+                        <div id="tautullby-notifiers-table">
                             <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading notification agents...</div>
                             <br>
                         </div>
@@ -1329,7 +1329,7 @@
                             Choose how to deliver newsletter posters under Image Hosting.
                         </p>
                         <br/>
-                        <div id="plexpy-newsletters-table">
+                        <div id="tautullby-newsletters-table">
                             <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading newsletter agents...</div>
                             <br>
                         </div>
@@ -1619,7 +1619,7 @@
 
                         <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
 
-                        % if plexpy.CONFIG.FIRST_RUN_COMPLETE:
+                        % if tautullby.CONFIG.FIRST_RUN_COMPLETE:
                         <div class="padded-header"><h3>Factory Reset</h3></div>
                         <p class="help-block">Erase this installation’s data and return to the setup wizard.</p>
                         <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#factory-reset-modal">Factory Reset</button>
@@ -1635,7 +1635,7 @@
 </%def>
 
 <%def name="modalIncludes()">
-% if plexpy.CONFIG.FIRST_RUN_COMPLETE:
+% if tautullby.CONFIG.FIRST_RUN_COMPLETE:
 <%include file="factory_reset.html"/>
 % endif
 <div id="queue-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="queue-modal"></div>
@@ -1648,7 +1648,7 @@
             </div>
             <div class="modal-body">
                 <div style="text-align: center; margin-top: 20px; margin-bottom: 20px;">
-                    <strong>Please read the <a href="${anon_url('https://github.com/%s/%s/blob/master/README.md' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO))}" target="_blank" rel="noreferrer">guidelines</a>
+                    <strong>Please read the <a href="${anon_url('https://github.com/%s/%s/blob/master/README.md' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO))}" target="_blank" rel="noreferrer">guidelines</a>
                         in the README document <br />before submitting a new <span id="guidelines-type"></span>!</strong>
                     <br /><br />
                     Your post may be removed for failure to follow the guidelines.
@@ -2134,7 +2134,7 @@ Rating: {rating}/10   --> Rating: /10
 </%def>
 
 <%def name="javascriptIncludes()">
-% if plexpy.CONFIG.FIRST_RUN_COMPLETE:
+% if tautullby.CONFIG.FIRST_RUN_COMPLETE:
 <script src="${http_root}js/factory_reset.js${cache_param}"></script>
 % endif
 <script src="${http_root}js/parsley.min.js"></script>
@@ -2148,7 +2148,7 @@ Rating: {rating}/10   --> Rating: /10
             cache: false,
             async: true,
             complete: function(xhr, status) {
-                $("#plexpy-configuration-table").html(xhr.responseText);
+                $("#tautullby-configuration-table").html(xhr.responseText);
             }
         });
     }
@@ -2159,7 +2159,7 @@ Rating: {rating}/10   --> Rating: /10
             cache: false,
             async: true,
             complete: function(xhr, status) {
-                $("#plexpy-scheduler-table").html(xhr.responseText);
+                $("#tautullby-scheduler-table").html(xhr.responseText);
             }
         });
     }
@@ -2170,7 +2170,7 @@ Rating: {rating}/10   --> Rating: /10
             cache: false,
             async: true,
             complete: function(xhr, status) {
-                $("#plexpy-notifiers-table").html(xhr.responseText);
+                $("#tautullby-notifiers-table").html(xhr.responseText);
             }
         });
     }
@@ -2195,7 +2195,7 @@ Rating: {rating}/10   --> Rating: /10
             cache: false,
             async: true,
             complete: function(xhr, status) {
-                $("#plexpy-newsletters-table").html(xhr.responseText);
+                $("#tautullby-newsletters-table").html(xhr.responseText);
             }
         });
     }
@@ -2711,7 +2711,7 @@ $(document).ready(function() {
         }
     });
 
-    $('#sign-in-plex').on('click', function() {
+    $('#sign-in-emby').on('click', function() {
         verifyServer();
     });
 
@@ -2842,19 +2842,19 @@ $(document).ready(function() {
         }
     });
 
-    function allowPlexAdminCheck () {
+    function allowEmbyAdminCheck () {
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
-            $("#http_plex_admin").attr("checked", false).attr("disabled", true);
-            $("#allowPlexCheck").html("You must set an admin username and password above to allow Emby admin login.");
+            $("#http_emby_admin").attr("checked", false).attr("disabled", true);
+            $("#allowEmbyCheck").html("You must set an admin username and password above to allow Emby admin login.");
         } else {
-            $("#http_plex_admin").attr("disabled", false);
-            $("#allowPlexCheck").html("");
+            $("#http_emby_admin").attr("disabled", false);
+            $("#allowEmbyCheck").html("");
         }
     }
-    allowPlexAdminCheck();
+    allowEmbyAdminCheck();
 
     $('#http_username, #http_password').change(function () {
-        allowPlexAdminCheck();
+        allowEmbyAdminCheck();
     });
 
     function allowGuestAccessCheck () {
@@ -2874,15 +2874,15 @@ $(document).ready(function() {
     });
 
     function allowTautullbyLoginCheck() {
-        if ($('#http_plex_admin').is(':checked')) {
-            $("#allow_tautulli_login").attr("disabled", false);
+        if ($('#http_emby_admin').is(':checked')) {
+            $("#allow_tautullby_login").attr("disabled", false);
         } else {
-            $("#allow_tautulli_login").attr("checked", false).attr("disabled", true);
+            $("#allow_tautullby_login").attr("checked", false).attr("disabled", true);
         }
     }
     allowTautullbyLoginCheck();
 
-    $('#http_plex_admin').change(function () {
+    $('#http_emby_admin').change(function () {
         allowTautullbyLoginCheck();
     });
 
@@ -2906,14 +2906,14 @@ $(document).ready(function() {
         $.when(update_params_ajax).done(function() {
             var update_params = update_params_ajax.responseJSON;
 
-            var plexpass = update_params.plexpass;
+            var emby_premiere = update_params.emby_premiere;
             var platform = update_params.pms_platform;
             var update_channel = update_params.pms_update_channel;
             var update_distro = update_params.pms_update_distro;
             var update_distro_build = update_params.pms_update_distro_build;
 
             $('#pms_update_channel option[value=beta]').remove();
-            if (plexpass) {
+            if (emby_premiere) {
                 $('#pms_update_channel').append($('<option></option>').text('Beta').val('beta'))
             }
             $('#pms_update_channel option[value=' + update_channel + ']').prop('selected', true);
@@ -3126,49 +3126,7 @@ $(document).ready(function() {
     });
 
     $('#resources-xml').on('tripleclick', function () {
-        openPlexXML('/api/resources', true, {includeHttps: 1});
-    });
-
-    var tautulli_news = $('#tautulli-news')
-    $.ajax({
-        url: 'https://tautulli.com/news/tautulli-news.json',
-        type: 'GET',
-        dataType: 'json',
-        cache: false,
-        async: true,
-        success: function (data) {
-            if (data) {
-                var now = moment().endOf('day');
-                var news = $('<ul/>').addClass('accordion list-unstyled')
-                $.each(data, function (index, news_item) {
-                    var date = moment(news_item.date, "YYYY-MM-DD");
-                    if (index >= 5) { return false; }
-                    var header = $('<div/>').addClass('link').html(
-                        '<span class="toggle-left"><i class="fa fa-newspaper fa-fw"></i></span>' +
-                        '<span class="news-title">' + news_item.title + '</span>' +
-                        '<span class="toggle-right"><i class="fa fa-chevron-down fa-fw"></i></span>' +
-                        '<span class="news-date toggle-right">' + date.format($('#date_format').val()) + '</span>');
-                    var subtitle = $('<span/>').addClass('news-subtitle').html(news_item.subtitle);
-                    var body = $('<span/>').addClass('news-body').html(news_item.body);
-                    var content = $('<div/>').addClass('submenu');
-                    if (news_item.subtitle) { content.append(subtitle); }
-                    content.append(body);
-                    var li = $('<li/>').append(header).append(content)
-                    if (index === 0 && Math.abs(now.diff(date, 'days')) <= 30) {
-                        li.addClass('open');
-                        content.css('display', 'block');
-                    }
-                    news.append(li)
-                });
-                tautulli_news.html(news);
-                var accordion_news = new Accordion(news, false);
-            } else {
-                tautulli_news.html('<p class="help-block"><i class="fa fa-check"></i>&nbsp; No news available.</p>')
-            }
-        },
-        error: function () {
-            tautulli_news.html('<p class="help-block"><i class="fa fa-exclamation-triangle"></i>&nbsp; Failed to retrieve news.</p>')
-        }
+        openEmbyXML('/api/resources', true, {includeHttps: 1});
     });
 
     $('body').on('click', '[data-toggle=browse]', function () {

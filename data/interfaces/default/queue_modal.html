@@ -1,7 +1,7 @@
 <%
     import datetime
-    import plexpy
-    from plexpy import activity_handler, helpers
+    import tautullby
+    from tautullby import activity_handler, helpers
 
     if queue == 'active sessions':
         filter_key = 'session_key-'
@@ -50,7 +50,7 @@
                     <tr>
                         <td><strong>${title_format.format(*sched_job.args)}</strong></td>
                         <td>${helpers.format_timedelta_Hms(sched_job.next_run_time - now)}</td>
-                        <td>${sched_job.next_run_time.astimezone(plexpy.SYS_TIMEZONE).strftime('%Y-%m-%d %H:%M:%S')}</td>
+                        <td>${sched_job.next_run_time.astimezone(tautullby.SYS_TIMEZONE).strftime('%Y-%m-%d %H:%M:%S')}</td>
                     </tr>
                     % endfor
                     % else:

@@ -28,7 +28,7 @@
 
 <%def name="javascriptIncludes()">
 <%
-    from plexpy.helpers import json_dumps_for_html
+    from tautullby.helpers import json_dumps_for_html
 %>
 <script>
     var query_string = ${json_dumps_for_html(query) | n};

@@ -24,5 +24,5 @@ For Cloudflare Pages deployments, set `DOCS_URL` and `NIGHTLY_DOCS_URL` to the d
 
 `generate-docs.py` writes two pages before every start and build. Git ignores both.
 
-- `docs/api-reference.md` comes from the docstrings in `plexpy/api2.py` and `plexpy/webserve.py`.
-- `docs/exporter-guide.md` is `docs/_exporter-guide.md` with the field tables from `build_export_docs()` in `plexpy/exporter.py`. Edit the prose in `docs/_exporter-guide.md`.
+- `docs/api-reference.md` comes from the docstrings in `tautullby/api2.py` and `tautullby/webserve.py`.
+- `docs/exporter-guide.md` is `docs/_exporter-guide.md` with the field tables from `build_export_docs()` in `tautullby/exporter.py`. Edit the prose in `docs/_exporter-guide.md`.

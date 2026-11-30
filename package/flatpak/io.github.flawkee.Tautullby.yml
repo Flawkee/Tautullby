@@ -12,7 +12,7 @@ modules:
     buildsystem: simple
     build-commands:
       - mkdir -p /app/share/tautullby
-      - cp -r Tautullby.py CHANGELOG.md LICENSE data lib plexpy version.txt branch.txt /app/share/tautullby/
+      - cp -r Tautullby.py CHANGELOG.md LICENSE data lib tautullby version.txt branch.txt /app/share/tautullby/
       - install -Dm755 package/flatpak/tautullby.sh /app/bin/tautullby
       - install -Dm644 package/flatpak/io.github.flawkee.Tautullby.desktop -t /app/share/applications
       - install -Dm644 package/flatpak/io.github.flawkee.Tautullby.metainfo.xml -t /app/share/metainfo

@@ -74,7 +74,7 @@ jobs:
           fi
           git merge-base --is-ancestor HEAD "refs/remotes/origin/$branch"
           version=${tag%-nightly}
-          grep -Fxq "PLEXPY_RELEASE_VERSION = \"$version\"" plexpy/version.py
+          git grep -qE "^([A-Z]+_)?RELEASE_VERSION = \"$version\"$" HEAD -- ':(glob)*/version.py'
           {
             echo 'release=true'
             echo "branch=$branch"

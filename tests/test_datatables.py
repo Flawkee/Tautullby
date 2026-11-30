@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from plexpy.datatables import (
+from tautullby.datatables import (
     DataTables,
     build_custom_where,
     build_grouping,

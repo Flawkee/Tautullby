@@ -13,8 +13,8 @@ import re
 
 import pytest
 
-import plexpy
-from plexpy import datafactory, graphs, libraries, plextv, pmsconnect, users, webauth, webserve
+import tautullby
+from tautullby import datafactory, graphs, libraries, emby_accounts, pmsconnect, users, webauth, webserve
 
 from tests.test_history_table import build_draw, call_history, insert_history_row, seed_history
 
@@ -35,7 +35,7 @@ def late_bob(seeded):
 
 @pytest.fixture
 def library(seeded):
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     seeded.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type) "
                   "VALUES ('server', 1, 'Mixed', 'movie')")
     return seeded
@@ -200,7 +200,7 @@ def test_user_names_return_the_archive_flag(late_bob):
 
 
 def test_guest_history_is_unchanged_by_another_users_archive(seeded, monkeypatch):
-    monkeypatch.setattr(plexpy.session, "get_session_user_id", lambda: "1")
+    monkeypatch.setattr(tautullby.session, "get_session_user_id", lambda: "1")
     archive_bob()
 
     result = call_history(grouping=False)
@@ -273,7 +273,7 @@ def test_library_stats_skip_archived(library):
     assert [row["user_id"] for row in user_stats] == [1]
 
 
-class FakePlexTV:
+class FakeEmbyAccounts:
     def __init__(self, user_ids):
         self.user_ids = user_ids
 
@@ -290,10 +290,10 @@ class FakePlexTV:
 ])
 def test_refresh_users_unarchives_returning_users(seeded, monkeypatch, was_active,
                                                   auto_unarchive, is_archived):
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
-    plexpy.CONFIG.AUTO_UNARCHIVE_USERS = auto_unarchive
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.AUTO_UNARCHIVE_USERS = auto_unarchive
     seeded.action("UPDATE users SET is_archived = 1, is_active = ? WHERE user_id = 2", [was_active])
-    monkeypatch.setattr(plextv, "PlexTV", lambda: FakePlexTV([1, 2]))
+    monkeypatch.setattr(emby_accounts, "EmbyAccounts", lambda: FakeEmbyAccounts([1, 2]))
 
     assert users.refresh_users() is True
 
@@ -303,9 +303,9 @@ def test_refresh_users_unarchives_returning_users(seeded, monkeypatch, was_activ
 
 
 def test_refresh_users_keeps_a_user_that_is_still_gone_archived(seeded, monkeypatch):
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     seeded.action("UPDATE users SET is_archived = 1, is_active = 0 WHERE user_id = 2")
-    monkeypatch.setattr(plextv, "PlexTV", lambda: FakePlexTV([1]))
+    monkeypatch.setattr(emby_accounts, "EmbyAccounts", lambda: FakeEmbyAccounts([1]))
 
     users.refresh_users()
 
@@ -348,7 +348,7 @@ def test_delete_logs_out_the_guest_and_purge_does_not(logins):
     assert live_tokens() == {"tok-alice", "tok-bob-admin"}
 
 
-class FakeGuestPlexTV:
+class FakeGuestEmbyAccounts:
     def __init__(self, token=None, headers=None):
         pass
 
@@ -358,9 +358,9 @@ class FakeGuestPlexTV:
 
 
 def test_archived_guest_cannot_log_in_until_unarchived(seeded, monkeypatch):
-    plexpy.CONFIG.ALLOW_GUEST_ACCESS = 1
+    tautullby.CONFIG.ALLOW_GUEST_ACCESS = 1
     seeded.action("UPDATE users SET allow_guest = 1 WHERE user_id = 2")
-    monkeypatch.setattr(webauth, "PlexTV", FakeGuestPlexTV)
+    monkeypatch.setattr(webauth, "EmbyAccounts", FakeGuestEmbyAccounts)
     monkeypatch.setattr(webauth, "refresh_users", lambda: True)
 
     archive_bob()
@@ -425,7 +425,7 @@ def test_item_watch_time_skips_archived(late_bob):
 
 
 def test_media_info_play_count_skips_archived(library, monkeypatch):
-    # A stub media info cache stands in for the Plex server.
+    # A stub media info cache stands in for the Emby server.
     rows = [{"rating_key": "202", "sort_title": "Beta Movie", "file_size": "", "media_index": ""}]
     monkeypatch.setattr(libraries.Libraries, "_load_media_info_cache",
                         lambda self, section_id=None, rating_key=None: (0, rows, 1))
@@ -440,7 +440,7 @@ def test_media_info_play_count_skips_archived(library, monkeypatch):
 def test_upgrade_adds_the_archive_column(app_db):
     app_db.action("ALTER TABLE users DROP COLUMN is_archived")
 
-    plexpy.dbcheck()
+    tautullby.dbcheck()
 
     assert app_db.select_single("SELECT is_archived FROM users WHERE user_id = 0") == {"is_archived": 0}
 
@@ -453,8 +453,8 @@ ARCHIVED_INDICATOR = 'id="nav-archived-indicator"'
 def web_pages(library, monkeypatch):
     # Render the real templates. serve_template needs the repo root and a
     # CSRF token from the CherryPy session. The info page falls back to
-    # history metadata when the Plex server has no match.
-    monkeypatch.setattr(plexpy, "PROG_DIR", os.path.dirname(os.path.dirname(plexpy.__file__)))
+    # history metadata when the Emby server has no match.
+    monkeypatch.setattr(tautullby, "PROG_DIR", os.path.dirname(os.path.dirname(tautullby.__file__)))
     monkeypatch.setattr(webserve, "TEMPLATE_LOOKUP", None)
     monkeypatch.setattr(webserve, "_activity_cache", {})
     monkeypatch.setattr(webserve, "get_session_csrf_token", lambda: "")
@@ -626,7 +626,7 @@ def test_collection_history_total_duration(collection):
 def test_guest_collection_history_shows_only_their_rows(collection, monkeypatch):
     # alice's session filter came after the rating key clauses too, so a
     # guest saw bob's row 3.
-    monkeypatch.setattr(plexpy.session, "get_session_user_id", lambda: "1")
+    monkeypatch.setattr(tautullby.session, "get_session_user_id", lambda: "1")
 
     assert {row["row_id"] for row in collection_history()["data"]} == {4, 6}
 
@@ -649,7 +649,7 @@ def test_history_returns_an_archived_user_asked_for_by_name_or_id(seeded, kwargs
 def test_archived_guest_history_shows_their_own_rows(seeded, monkeypatch):
     # The guest session names its own user, so the archived filter does
     # not apply to it.
-    monkeypatch.setattr(plexpy.session, "get_session_user_id", lambda: "2")
+    monkeypatch.setattr(tautullby.session, "get_session_user_id", lambda: "2")
     archive_bob()
 
     assert {row["row_id"] for row in call_history(grouping=False)["data"]} == {3, 5}
@@ -798,8 +798,8 @@ def test_home_page_stats_take_include_archived(late_bob, web_pages):
     # The home page sends include_archived as 0 or 1. A library card shows
     # the thumb of the library's last play. Row 7 is bob's last play.
     late_bob.action("UPDATE session_history_metadata SET thumb = '/thumb/' || id")
-    plexpy.CONFIG.HOME_STATS_CARDS = ["top_users"]
-    plexpy.CONFIG.HOME_LIBRARY_CARDS = ["1"]
+    tautullby.CONFIG.HOME_STATS_CARDS = ["top_users"]
+    tautullby.CONFIG.HOME_LIBRARY_CARDS = ["1"]
     archive_bob()
 
     # 36500 days reaches the 1970 seed rows.

@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from plexpy import newsletter_handler, newsletters
-from plexpy.api2 import API2
+from tautullby import newsletter_handler, newsletters
+from tautullby.api2 import API2
 
 
 @pytest.fixture

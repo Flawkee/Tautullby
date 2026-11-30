@@ -8,14 +8,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from plexpy import exporter, helpers
+from tautullby import exporter, helpers
 
 ALBUM = "The Boy Bands Have Won, and All the Copyists \u2019 " * 20
 
 
 def item(type_, rating_key, title, sync_title):
     obj = SimpleNamespace(type=type_, ratingKey=rating_key, title=title, thumbUrl="http://pms/thumb", fields=[])
-    obj._defaultSyncTitle = lambda: sync_title
+    obj.display_title = lambda: sync_title
     return obj
 
 
@@ -56,7 +56,7 @@ def library_albums():
 
 
 def single_album():
-    return make_export("album", ALBUM_ITEM._defaultSyncTitle(), rating_key=266527)
+    return make_export("album", ALBUM_ITEM.display_title(), rating_key=266527)
 
 
 @pytest.mark.parametrize("make", [library_all, library_albums, single_album])

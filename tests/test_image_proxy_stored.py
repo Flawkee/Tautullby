@@ -1,9 +1,9 @@
-"""The image proxy fetches an http image only when Tautulli stored its URL."""
+"""The image proxy fetches an http image only when Tautullby stored its URL."""
 
 import pytest
 
-from plexpy import pmsconnect
-from plexpy import webserve
+from tautullby import pmsconnect
+from tautullby import webserve
 
 IMG = "http://img.invalid/a.png"
 OTHER = "http://img.invalid/b.png"
@@ -129,7 +129,7 @@ def test_hash_route_serves_an_http_image_stored_in_the_hash_table(proxy, app_db)
 
 
 def test_unstored_url_with_a_default_fallback_serves_the_default_image(proxy, monkeypatch):
-    monkeypatch.setattr(webserve.plexpy, "PROG_DIR", "/prog")
+    monkeypatch.setattr(webserve.tautullby, "PROG_DIR", "/prog")
     served = []
     monkeypatch.setattr(webserve, "serve_file", lambda **kwargs: served.append(kwargs["path"]) or "default")
     assert get(img=IMG, fallback="cover") == "default"

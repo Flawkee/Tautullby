@@ -5,8 +5,8 @@ Images go to the image hosting service only when the newsletter is sent.
 
 import pytest
 
-import plexpy
-from plexpy import newsletter_delivery, newsletters, notification_handler, webserve
+import tautullby
+from tautullby import newsletter_delivery, newsletters, notification_handler, webserve
 
 MOVIE = {'media_type': 'movie', 'rating_key': '10', 'title': 'Movie', 'thumb': '/thumb/10', 'art': '/art/10'}
 
@@ -85,7 +85,7 @@ def test_public_links_use_the_configured_path(app_config, app_db, monkeypatch, b
     app_config.HTTP_BASE_URL = base_url
     app_config.NOTIFY_UPLOAD_POSTERS = 2
     app_config.NEWSLETTER_SELF_HOSTED = 1
-    monkeypatch.setattr(plexpy, 'HTTP_ROOT', '/tautullby/')
+    monkeypatch.setattr(tautullby, 'HTTP_ROOT', '/tautullby/')
 
     expected = 'https://reports.example.test' + path
     assert newsletter_delivery.image_base() == expected + 'image/'

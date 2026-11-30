@@ -62,7 +62,7 @@ def test_the_editor_shows_the_saved_text(page, notifier):
 def test_the_editor_looks_like_the_newsletter_editor(page, notifier):
     editor = page.locator(".editor-container .ace_editor")
 
-    assert "ace-tautulli" in editor.get_attribute("class")
+    assert "ace-tautullby" in editor.get_attribute("class")
     assert editor.evaluate("el => getComputedStyle(el).fontSize") == "14px"
     assert page.locator(".editor-container .ace_print-margin").is_hidden()
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-if [[ "${TAUTULLBY_DOCKER:-$TAUTULLI_DOCKER}" == "True" ]]; then
+if [[ "${TAUTULLBY_DOCKER:-}" == "True" ]]; then
     PUID=${PUID:-1000}
     PGID=${PGID:-1000}
 

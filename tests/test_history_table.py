@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-import plexpy
-from plexpy import common
-from plexpy import datafactory
-from plexpy import pmsconnect
-from plexpy import webserve
-from plexpy.api2 import API2
+import tautullby
+from tautullby import common
+from tautullby import datafactory
+from tautullby import pmsconnect
+from tautullby import webserve
+from tautullby.api2 import API2
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ def seed_history(app_db):
             "machine_id, location, secure, relayed, media_type, section_id, live, transcode_decision) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [row_id, ref_id, started, stopped, rating_key, user_id, user,
-             "10.0.0.%d" % user_id, paused, player, "Plex", player,
+             "10.0.0.%d" % user_id, paused, player, "Emby", player,
              "mach%d" % row_id, "lan", 1, 0, media_type, 1, live, transcode],
         )
         app_db.action(
@@ -135,7 +135,7 @@ def insert_history_row(app_db, row_id, ref_id, user_id, user, started, stopped,
         "live, transcode_decision) "
         "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [row_id, ref_id, started, stopped, rating_key, user_id, user,
-         "10.0.0.%d" % user_id, 0, platform, "Plex", platform,
+         "10.0.0.%d" % user_id, 0, platform, "Emby", platform,
          "mach%d" % row_id, "lan", 1, 0, media_type, 1, view_offset, 0, "direct play"],
     )
     app_db.action(
@@ -423,7 +423,7 @@ def test_duration_totals_match_seeded_play_durations(app_db):
 
 def test_watched_status_tiers(app_db):
     seed_history(app_db)
-    plexpy.CONFIG.MOVIE_WATCHED_PERCENT = 80
+    tautullby.CONFIG.MOVIE_WATCHED_PERCENT = 80
 
     # (row_id, view_offset out of duration=1000, expected watched_status)
     tiers = [
@@ -479,7 +479,7 @@ def test_platform_name_override_is_applied(app_db):
 
 def test_history_renders_a_sessions_row_with_no_media_type(app_db):
     seed_history(app_db)
-    app_db.action("UPDATE users SET thumb = 'plex-thumb-2' WHERE user_id = 2")
+    app_db.action("UPDATE users SET thumb = 'emby-thumb-2' WHERE user_id = 2")
     app_db.action(
         "INSERT INTO sessions (session_key, state, view_offset, stopped, user_id) "
         "VALUES (42, 'playing', 0, 5000, 2)")
@@ -499,7 +499,7 @@ def test_history_renders_a_sessions_row_with_no_media_type(app_db):
     assert session_row["media_type"] is None
     # Active rows resolve the user thumb from the users table, because the
     # sessions union selects NULL for it.
-    assert session_row["user_thumb"] == "plex-thumb-2"
+    assert session_row["user_thumb"] == "emby-thumb-2"
     # No media_type means a watched threshold of 0, and a 0 threshold puts
     # any percent_complete in the >= 3 * base tier.
     assert session_row["watched_status"] == 0.75
@@ -521,7 +521,7 @@ def test_episode_thumb_falls_back_to_parent_thumb(app_db):
 
 @pytest.mark.parametrize("include_activity", [0, 1])
 def test_empty_collection_history_is_empty(app_db, monkeypatch, include_activity):
-    # A collection with no items gives no rating keys. So does a Plex server
+    # A collection with no items gives no rating keys. So does a Emby server
     # that cannot be reached. The history must be empty, and the query must run.
     seed_history(app_db)
     monkeypatch.setattr(pmsconnect.PmsConnect, "get_item_children",
@@ -548,7 +548,7 @@ def insert_row_without_metadata(app_db, row_id, ref_id, started, stopped,
         "live, transcode_decision) "
         "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [row_id, ref_id, started, stopped, 201, 1, "alice", "10.0.0.1", 0, player,
-         "Plex", player, "mach%d" % row_id, "lan", 1, 0, "episode", 1, view_offset,
+         "Emby", player, "mach%d" % row_id, "lan", 1, 0, "episode", 1, view_offset,
          0, "direct play"],
     )
 

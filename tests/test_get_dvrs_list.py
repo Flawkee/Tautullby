@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from plexpy import pmsconnect
+from tautullby import pmsconnect
 
 
 def test_get_dvrs_list_returns_empty_when_pms_is_unreachable(app_config):

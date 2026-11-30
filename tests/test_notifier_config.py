@@ -1,8 +1,8 @@
 import pytest
 
-from plexpy import newsletter_handler
-from plexpy import newsletters
-from plexpy import notifiers
+from tautullby import newsletter_handler
+from tautullby import newsletters
+from tautullby import notifiers
 
 
 # The settings form posts four spaces in place of a saved password, so the
@@ -54,7 +54,7 @@ def test_an_empty_password_clears_the_saved_notifier_password(email_notifier):
 def newsletter(app_db, app_config, monkeypatch):
     monkeypatch.setattr(newsletter_handler, 'schedule_newsletters', lambda **kwargs: None)
     # A newsletter agent builds its parameters on load, which resolves the
-    # Tautulli URL. A bound HTTP_HOST keeps that off the network.
+    # Tautullby URL. A bound HTTP_HOST keeps that off the network.
     app_config.HTTP_HOST = '127.0.0.1'
     newsletter_id = newsletters.add_newsletter_config(agent_id=0)
     newsletters.set_newsletter_config(newsletter_id=newsletter_id, newsletter_email_smtp_password='hunter2')

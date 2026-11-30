@@ -11,8 +11,8 @@ import sys
 import cherrypy
 import pytest
 
-import plexpy
-from plexpy import webserve, webstart
+import tautullby
+from tautullby import webserve, webstart
 from tests.test_static_files import static_config  # noqa: F401
 
 HANDLERS = ["shutdown", "restart", "update", "checkout_git_branch", "reset_git_install",
@@ -39,11 +39,11 @@ def app(static_config, app_config, monkeypatch):  # noqa: F811
         config["tools.csrf.on"] = False
     monkeypatch.setattr(webserve.WebInterface, "do_state_change",
                         lambda self, signal, title, timer, **kwargs: "state changed")
-    monkeypatch.setattr(plexpy, "DOCKER", False)
-    monkeypatch.setattr(plexpy, "SNAP", False)
-    monkeypatch.setattr(plexpy, "INSTALL_TYPE", "git")
+    monkeypatch.setattr(tautullby, "DOCKER", False)
+    monkeypatch.setattr(tautullby, "SNAP", False)
+    monkeypatch.setattr(tautullby, "INSTALL_TYPE", "git")
     monkeypatch.setattr(webserve.versioncheck, "checked_out_branch", lambda: app_config.GIT_BRANCH)
-    monkeypatch.setattr(plexpy.config, "IMPORT_THREAD", None, raising=False)
+    monkeypatch.setattr(tautullby.config, "IMPORT_THREAD", None, raising=False)
     return cherrypy.Application(webserve.WebInterface(), "", config=static_config)
 
 
@@ -68,7 +68,7 @@ def test_post_is_accepted(app, handler):
 
 def run_csrf_check(monkeypatch, headers, path="/restart"):
     from types import SimpleNamespace
-    from plexpy import webauth
+    from tautullby import webauth
     monkeypatch.setattr(cherrypy, "request", SimpleNamespace(
         path_info=path, method="POST", headers=headers, params={}))
     monkeypatch.setattr(cherrypy, "session", {"_csrf_token": "s3ssion"}, raising=False)

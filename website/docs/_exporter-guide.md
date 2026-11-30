@@ -163,4 +163,4 @@ When downloading an export from the **metadata exports table**, the resources wi
 
 ## Media Type Fields
 
-<!-- generate-docs.py replaces this line with the field tables from build_export_docs() in plexpy/exporter.py. -->
+<!-- generate-docs.py replaces this line with the field tables from build_export_docs() in tautullby/exporter.py. -->

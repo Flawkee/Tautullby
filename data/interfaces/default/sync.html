@@ -2,7 +2,7 @@
 
 <%def name="headIncludes()">
 <link rel="stylesheet" href="${http_root}css/dataTables.bootstrap.min.css">
-<link rel="stylesheet" href="${http_root}css/tautulli-dataTables.css">
+<link rel="stylesheet" href="${http_root}css/tautullby-dataTables.css">
 <link rel="stylesheet" href="${http_root}css/dataTables.colVis.css">
 <style>
     td {word-wrap: break-word}
@@ -194,7 +194,7 @@
     });
 
     $('#sync-xml').on('tripleclick', function () {
-        openPlexXML('/servers/{machine_id}/sync_lists', true);
+        openEmbyXML('/servers/{machine_id}/sync_lists', true);
     });
 </script>
 </%def>

@@ -1,11 +1,11 @@
 <%inherit file="base.html"/>
 <%!
-    from plexpy import helpers
+    from tautullby import helpers
 %>
 
 <%def name="headIncludes()">
 <link rel="stylesheet" href="${http_root}css/dataTables.bootstrap.min.css">
-<link rel="stylesheet" href="${http_root}css/tautulli-dataTables.css">
+<link rel="stylesheet" href="${http_root}css/tautullby-dataTables.css">
 <style>
     td {word-break: break-all;}
 </style>
@@ -21,9 +21,9 @@
             <span><i class="fa fa-list-alt"></i> Logs</span>
         </div>
         <div class="button-bar">
-            <div class="btn-group" id="tautulli-log-levels">
+            <div class="btn-group" id="tautullby-log-levels">
                 <label>
-                    <select name="tautulli-log-level-filter" id="tautulli-log-level-filter" class="btn" style="color: inherit;">
+                    <select name="tautullby-log-level-filter" id="tautullby-log-level-filter" class="btn" style="color: inherit;">
                         <option value="">All log levels</option>
                         <option disabled>&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;</option>
                         <option value="DEBUG">Debug</option>
@@ -33,22 +33,22 @@
                     </select>
                 </label>
             </div>
-            % if plex_log_files:
-            <div class="btn-group" id="plex-log-files" style="display: none;">
+            % if emby_log_files:
+            <div class="btn-group" id="emby-log-files" style="display: none;">
                 <label>
-                    <select name="plex-log-files-filter" id="plex-log-files-filter" class="btn" style="color: inherit;">
+                    <select name="emby-log-files-filter" id="emby-log-files-filter" class="btn" style="color: inherit;">
                         <option value="">Select Emby Server log file</option>
                         <option disabled>&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;</option>
-                        % for file in plex_log_files:
+                        % for file in emby_log_files:
                         <option value="${file}">${file}</option>
                         % endfor
                     </select>
                 </label>
             </div>
             % endif
-            <div class="btn-group" id="plex-log-levels" style="display: none;">
+            <div class="btn-group" id="emby-log-levels" style="display: none;">
                 <label>
-                    <select name="plex-log-level-filter" id="plex-log-level-filter" class="btn" style="color: inherit;">
+                    <select name="emby-log-level-filter" id="emby-log-level-filter" class="btn" style="color: inherit;">
                         <option value="">All log levels</option>
                         <option disabled>&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;</option>
                         <option value="DEBUG">Debug</option>
@@ -58,8 +58,8 @@
                     </select>
                 </label>
             </div>
-            <button class="btn btn-dark" id="download-tautullilog"><i class="fa fa-download"></i> Download logs</button>
-            <button class="btn btn-dark" id="download-plexserverlog" style="display: none;"><i class="fa fa-download"></i> Download logs</button>
+            <button class="btn btn-dark" id="download-tautullbylog"><i class="fa fa-download"></i> Download logs</button>
+            <button class="btn btn-dark" id="download-embyserverlog" style="display: none;"><i class="fa fa-download"></i> Download logs</button>
             <button class="btn btn-dark" id="clear-notify-logs" style="display: none;"><i class="fa fa-trash-o"></i> Clear logs</button>
             <button class="btn btn-dark" id="clear-newsletter-logs" style="display: none;"><i class="fa fa-trash-o"></i> Clear logs</button>
             <button class="btn btn-dark" id="clear-login-logs" style="display: none;"><i class="fa fa-trash-o"></i> Clear logs</button>
@@ -68,17 +68,17 @@
     <div class='table-card-back'>
         <div>
             <ul id="log_tabs" class="nav nav-pills" role="tablist">
-                <li role="presentation" class="active"><a id="tautulli-logs-btn" href="#tabs-tautulli_log" aria-controls="tabs-tautulli_log" role="tab" data-toggle="tab">Tautullby Logs</a></li>
-                <li role="presentation"><a id="tautulli-api-logs-btn" href="#tabs-tautulli_api_log" aria-controls="tabs-tautulli_api_log" role="tab" data-toggle="tab">Tautullby API Logs</a></li>
-                <li role="presentation"><a id="plex-logs-btn" href="#tabs-plex_log" aria-controls="tabs-plex_log" role="tab" data-toggle="tab">Emby Server Logs</a></li>
-                <li role="presentation"><a id="plex-websocket-logs-btn" href="#tabs-plex_websocket_log" aria-controls="tabs-plex_websocket_log" role="tab" data-toggle="tab">Emby Websocket Logs</a></li>
+                <li role="presentation" class="active"><a id="tautullby-logs-btn" href="#tabs-tautullby_log" aria-controls="tabs-tautullby_log" role="tab" data-toggle="tab">Tautullby Logs</a></li>
+                <li role="presentation"><a id="tautullby-api-logs-btn" href="#tabs-tautullby_api_log" aria-controls="tabs-tautullby_api_log" role="tab" data-toggle="tab">Tautullby API Logs</a></li>
+                <li role="presentation"><a id="emby-logs-btn" href="#tabs-emby_log" aria-controls="tabs-emby_log" role="tab" data-toggle="tab">Emby Server Logs</a></li>
+                <li role="presentation"><a id="emby-websocket-logs-btn" href="#tabs-emby_websocket_log" aria-controls="tabs-emby_websocket_log" role="tab" data-toggle="tab">Emby Websocket Logs</a></li>
                 <li role="presentation"><a id="notification-logs-btn" href="#tabs-notification_log" aria-controls="tabs-notification_log" role="tab" data-toggle="tab">Notification Logs</a></li>
                 <li role="presentation"><a id="newsletter-logs-btn" href="#tabs-newsletter_log" aria-controls="tabs-newsletter_log" role="tab" data-toggle="tab">Newsletter Logs</a></li>
                 <li role="presentation"><a id="login-logs-btn" href="#tabs-login_log" aria-controls="tabs-login_log" role="tab" data-toggle="tab">Login Logs</a></li>
             </ul>
             <div class="tab-content">
-                <div role="tabpanel" class="tab-pane active" id="tabs-tautulli_log" data-logfile="tautulli">
-                    <table class="display" id="tautulli_log_table" width="100%">
+                <div role="tabpanel" class="tab-pane active" id="tabs-tautullby_log" data-logfile="tautullby">
+                    <table class="display" id="tautullby_log_table" width="100%">
                         <thead>
                             <tr>
                                 <th class="min-tablet" align="left" id="timestamp">Timestamp</th>
@@ -89,8 +89,8 @@
                         <tbody></tbody>
                     </table>
                 </div>
-                <div role="tabpanel" class="tab-pane" id="tabs-tautulli_api_log" data-logfile="tautulli_api">
-                    <table class="display" id="tautulli_api_log_table" width="100%">
+                <div role="tabpanel" class="tab-pane" id="tabs-tautullby_api_log" data-logfile="tautullby_api">
+                    <table class="display" id="tautullby_api_log_table" width="100%">
                         <thead>
                             <tr>
                                 <th class="min-tablet" align="left" id="timestamp">Timestamp</th>
@@ -101,8 +101,8 @@
                         <tbody></tbody>
                     </table>
                 </div>
-                <div role="tabpanel" class="tab-pane" id="tabs-plex_websocket_log" data-logfile="plex_websocket">
-                    <table class="display" id="plex_websocket_log_table" width="100%">
+                <div role="tabpanel" class="tab-pane" id="tabs-emby_websocket_log" data-logfile="emby_websocket">
+                    <table class="display" id="emby_websocket_log_table" width="100%">
                         <thead>
                             <tr>
                                 <th class="min-tablet" align="left" id="timestamp">Timestamp</th>
@@ -113,13 +113,13 @@
                         <tbody></tbody>
                     </table>
                 </div>
-                <div role="tabpanel" class="tab-pane" id="tabs-plex_log">
-                    <table class="display" id="plex_log_table" width="100%">
+                <div role="tabpanel" class="tab-pane" id="tabs-emby_log">
+                    <table class="display" id="emby_log_table" width="100%">
                         <thead>
                             <tr>
-                                <th align="left" id="plex_timestamp">Timestamp</th>
-                                <th align="left" id="plex_level">Level</th>
-                                <th align="left" id="plex_message">Message</th>
+                                <th align="left" id="emby_timestamp">Timestamp</th>
+                                <th align="left" id="emby_level">Level</th>
+                                <th align="left" id="emby_message">Message</th>
                             </tr>
                         </thead>
                         <tbody></tbody>
@@ -208,15 +208,15 @@
 <script src="${http_root}js/dataTables.bootstrap.min.js"></script>
 <script src="${http_root}js/dataTables.bootstrap.pagination.js"></script>
 <script src="${http_root}js/tables/logs.js${cache_param}"></script>
-<script src="${http_root}js/tables/plex_logs.js${cache_param}"></script>
+<script src="${http_root}js/tables/emby_logs.js${cache_param}"></script>
 <script src="${http_root}js/tables/notification_logs.js${cache_param}"></script>
 <script src="${http_root}js/tables/newsletter_logs.js${cache_param}"></script>
 <script src="${http_root}js/tables/login_logs.js${cache_param}"></script>
 <script>
 
         $(document).ready(function() {
-            loadtautullilogs('tautulli', selected_log_level);
-            clearSearchButton('tautulli_log_table', log_table);
+            loadtautullbylogs('tautullby', selected_log_level);
+            clearSearchButton('tautullby_log_table', log_table);
         });
 
         var log_levels = ['DEBUG', 'INFO', 'WARN', 'ERROR'];
@@ -224,7 +224,7 @@
         function bindLogLevelFilter() {
             clearLogLevelFilter();
             var log_level_column = this.api().column(1);
-            var select = $('#plex-log-level-filter');
+            var select = $('#emby-log-level-filter');
             select.on('change', function () {
                 var val = $.fn.dataTable.util.escapeRegex(
                     $(this).val()
@@ -243,11 +243,11 @@
         }
 
         function clearLogLevelFilter() {
-            $('#plex-log-level-filter').off('change');
+            $('#emby-log-level-filter').off('change');
         }
 
         var selected_log_level = null;
-        function loadtautullilogs(logfile, selected_log_level) {
+        function loadtautullbylogs(logfile, selected_log_level) {
             log_table_options.ajax = {
                 url: 'get_log',
                 type: 'POST',
@@ -264,15 +264,15 @@
             };
             log_table = $('#' + logfile + '_log_table').DataTable(log_table_options);
 
-            $('#tautulli-log-level-filter').on('change', function () {
+            $('#tautullby-log-level-filter').on('change', function () {
                 selected_log_level = $(this).val() || null;
                 log_table.draw();
             });
         }
 
-        function loadPlexLogs(logfile) {
-            plex_log_table_options.ajax = {
-                url: 'get_plex_log',
+        function loadEmbyLogs(logfile) {
+            emby_log_table_options.ajax = {
+                url: 'get_emby_log',
                 type: 'POST',
                 data: {
                     logfile: logfile
@@ -281,8 +281,8 @@
                     showMsg('<i class="fa fa-exclamation-triangle"></i> An error occurred while loading table.<br>Please check the logs.', false, false, null, true);
                 }
             };
-            plex_log_table_options.initComplete = bindLogLevelFilter;
-            plex_log_table = $('#plex_log_table').DataTable(plex_log_table_options);
+            emby_log_table_options.initComplete = bindLogLevelFilter;
+            emby_log_table = $('#emby_log_table').DataTable(emby_log_table_options);
         }
 
         function loadNotificationLogs() {
@@ -333,69 +333,69 @@
             login_log_table = $('#login_log_table').DataTable(login_log_table_options);
         }
 
-        $("#tautulli-logs-btn").click(function () {
-            $("#tautulli-log-levels").show();
-            $("#plex-log-files").hide();
-            $("#plex-log-levels").hide();
+        $("#tautullby-logs-btn").click(function () {
+            $("#tautullby-log-levels").show();
+            $("#emby-log-files").hide();
+            $("#emby-log-levels").hide();
             $("#clear-logs").show();
-            $("#download-tautullilog").show();
-            $("#download-plexserverlog").hide();
+            $("#download-tautullbylog").show();
+            $("#download-embyserverlog").hide();
             $("#clear-notify-logs").hide();
             $("#clear-newsletter-logs").hide();
             $("#clear-login-logs").hide();
-            loadtautullilogs('tautulli', selected_log_level);
-            clearSearchButton('tautulli_log_table', log_table);
+            loadtautullbylogs('tautullby', selected_log_level);
+            clearSearchButton('tautullby_log_table', log_table);
         });
 
-        $("#tautulli-api-logs-btn").click(function () {
-            $("#tautulli-log-levels").show();
-            $("#plex-log-files").hide();
-            $("#plex-log-levels").hide();
+        $("#tautullby-api-logs-btn").click(function () {
+            $("#tautullby-log-levels").show();
+            $("#emby-log-files").hide();
+            $("#emby-log-levels").hide();
             $("#clear-logs").show();
-            $("#download-tautullilog").show();
-            $("#download-plexserverlog").hide();
+            $("#download-tautullbylog").show();
+            $("#download-embyserverlog").hide();
             $("#clear-notify-logs").hide();
              $("#clear-newsletter-logs").hide();
            $("#clear-login-logs").hide();
-            loadtautullilogs('tautulli_api', selected_log_level);
-            clearSearchButton('tautulli_api_log_table', log_table);
+            loadtautullbylogs('tautullby_api', selected_log_level);
+            clearSearchButton('tautullby_api_log_table', log_table);
         });
 
-        $("#plex-websocket-logs-btn").click(function () {
-            $("#tautulli-log-levels").show();
-            $("#plex-log-files").hide();
-            $("#plex-log-levels").hide();
+        $("#emby-websocket-logs-btn").click(function () {
+            $("#tautullby-log-levels").show();
+            $("#emby-log-files").hide();
+            $("#emby-log-levels").hide();
             $("#clear-logs").show();
-            $("#download-tautullilog").show();
-            $("#download-plexserverlog").hide();
+            $("#download-tautullbylog").show();
+            $("#download-embyserverlog").hide();
             $("#clear-notify-logs").hide();
             $("#clear-newsletter-logs").hide();
             $("#clear-login-logs").hide();
-            loadtautullilogs('plex_websocket', selected_log_level);
-            clearSearchButton('plex_websocket_log_table', log_table);
+            loadtautullbylogs('emby_websocket', selected_log_level);
+            clearSearchButton('emby_websocket_log_table', log_table);
         });
 
-        $("#plex-logs-btn").click(function () {
-            $("#tautulli-log-levels").hide();
-            $("#plex-log-files").show();
-            $("#plex-log-levels").show();
+        $("#emby-logs-btn").click(function () {
+            $("#tautullby-log-levels").hide();
+            $("#emby-log-files").show();
+            $("#emby-log-levels").show();
             $("#clear-logs").hide();
-            $("#download-tautullilog").hide();
-            $("#download-plexserverlog").show();
+            $("#download-tautullbylog").hide();
+            $("#download-embyserverlog").show();
             $("#clear-notify-logs").hide();
             $("#clear-newsletter-logs").hide();
             $("#clear-login-logs").hide();
-            loadPlexLogs();
-            clearSearchButton('plex_log_table', plex_log_table);
+            loadEmbyLogs();
+            clearSearchButton('emby_log_table', emby_log_table);
         });
 
         $("#notification-logs-btn").click(function () {
-            $("#tautulli-log-levels").hide();
-            $("#plex-log-files").hide();
-            $("#plex-log-levels").hide();
+            $("#tautullby-log-levels").hide();
+            $("#emby-log-files").hide();
+            $("#emby-log-levels").hide();
             $("#clear-logs").hide();
-            $("#download-tautullilog").hide();
-            $("#download-plexserverlog").hide();
+            $("#download-tautullbylog").hide();
+            $("#download-embyserverlog").hide();
             $("#clear-notify-logs").show();
             $("#clear-newsletter-logs").hide();
             $("#clear-login-logs").hide();
@@ -404,12 +404,12 @@
         });
 
         $("#newsletter-logs-btn").click(function () {
-            $("#tautulli-log-levels").hide();
-            $("#plex-log-files").hide();
-            $("#plex-log-levels").hide();
+            $("#tautullby-log-levels").hide();
+            $("#emby-log-files").hide();
+            $("#emby-log-levels").hide();
             $("#clear-logs").hide();
-            $("#download-tautullilog").hide();
-            $("#download-plexserverlog").hide();
+            $("#download-tautullbylog").hide();
+            $("#download-embyserverlog").hide();
             $("#clear-notify-logs").hide();
             $("#clear-newsletter-logs").show();
             $("#clear-login-logs").hide();
@@ -418,12 +418,12 @@
         });
 
         $("#login-logs-btn").click(function () {
-            $("#tautulli-log-levels").hide();
-            $("#plex-log-files").hide();
-            $("#plex-log-levels").hide();
+            $("#tautullby-log-levels").hide();
+            $("#emby-log-files").hide();
+            $("#emby-log-levels").hide();
             $("#clear-logs").hide();
-            $("#download-tautullilog").hide();
-            $("#download-plexserverlog").hide();
+            $("#download-tautullbylog").hide();
+            $("#download-embyserverlog").hide();
             $("#clear-notify-logs").hide();
             $("#clear-newsletter-logs").hide();
             $("#clear-login-logs").show();
@@ -431,10 +431,10 @@
             clearSearchButton('login_log_table', notification_log_table);
         });
 
-        $("#plex-log-files").on('change', function () {
+        $("#emby-log-files").on('change', function () {
             var logfile = $("option:selected", this).val();
-            loadPlexLogs(logfile);
-            clearSearchButton('plex_log_table', plex_log_table);
+            loadEmbyLogs(logfile);
+            clearSearchButton('emby_log_table', emby_log_table);
         });
 
         $('a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
@@ -466,14 +466,14 @@
             });
         });
 
-        $("#download-tautullilog").click(function () {
+        $("#download-tautullbylog").click(function () {
             var logfile = $(".tab-pane.active").data('logfile');
             window.location.href = "download_log?logfile=" + window.encodeURIComponent(logfile);
         });
 
-        $("#download-plexserverlog").click(function () {
-            var logfile = $("option:selected", "#plex-log-files").val();
-            window.location.href = "download_plex_log?logfile=" + window.encodeURIComponent(logfile);
+        $("#download-embyserverlog").click(function () {
+            var logfile = $("option:selected", "#emby-log-files").val();
+            window.location.href = "download_emby_log?logfile=" + window.encodeURIComponent(logfile);
         });
 
         $("#clear-notify-logs").click(function () {
@@ -552,10 +552,10 @@
                 if(refreshrate.value !== 0)
                 {
                     timer = setInterval(function() {
-                        if ($("#tabs-tautulli_log").hasClass("active") || $("#tabs-tautulli_api_log").hasClass("active") || $("#tabs-plex_websocket_log").hasClass("active")) {
+                        if ($("#tabs-tautullby_log").hasClass("active") || $("#tabs-tautullby_api_log").hasClass("active") || $("#tabs-emby_websocket_log").hasClass("active")) {
                             log_table.ajax.reload();
-                        } else if ($("#tabs-plex_log").hasClass("active")) {
-                            plex_log_table.ajax.reload();
+                        } else if ($("#tabs-emby_log").hasClass("active")) {
+                            emby_log_table.ajax.reload();
                         } else if ($("#tabs-notificaiton_log").hasClass("active")) {
                             notification_log_table.ajax.reload();
                         } else if ($("#tabs-login_log").hasClass("active")) {

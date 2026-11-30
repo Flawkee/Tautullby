@@ -4,7 +4,7 @@ import warnings
 import distro
 import pytest
 
-import plexpy.common
+import tautullby.common
 
 
 OS_RELEASE = {
@@ -28,7 +28,7 @@ OS_RELEASE = {
 @pytest.fixture
 def reload_common():
     yield
-    importlib.reload(plexpy.common)
+    importlib.reload(tautullby.common)
 
 
 @pytest.mark.parametrize('name', OS_RELEASE)
@@ -44,6 +44,6 @@ def test_linux_distro_string(name, tmp_path, monkeypatch, reload_common):
 
     with warnings.catch_warnings():
         warnings.simplefilter('error', DeprecationWarning)
-        importlib.reload(plexpy.common)
+        importlib.reload(tautullby.common)
 
-    assert plexpy.common.PLATFORM_LINUX_DISTRO == expected
+    assert tautullby.common.PLATFORM_LINUX_DISTRO == expected

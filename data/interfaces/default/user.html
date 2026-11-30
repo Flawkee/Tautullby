@@ -25,13 +25,13 @@ DOCUMENTATION :: END
 
 <%inherit file="base.html"/>
 <%!
-    from plexpy.helpers import page
+    from tautullby.helpers import page
 %>
 
 <%def name="headIncludes()">
 <link rel="stylesheet" href="${http_root}css/dataTables.bootstrap.min.css">
 <link rel="stylesheet" href="${http_root}css/dataTables.colVis.css">
-<link rel="stylesheet" href="${http_root}css/tautulli-dataTables.css">
+<link rel="stylesheet" href="${http_root}css/tautullby-dataTables.css">
 </%def>
 
 <%def name="body()">
@@ -92,7 +92,7 @@ DOCUMENTATION :: END
                                     <li><a id="nav-tabs-export" href="#tabs-export" role="tab" data-toggle="tab">Export</a></li>
                                     % endif
                                     <li><a id="nav-tabs-ipaddresses" href="#tabs-ipaddresses" role="tab" data-toggle="tab">IP Addresses</a></li>
-                                    <li><a id="nav-tabs-tautullilogins" href="#tabs-tautullilogins" role="tab" data-toggle="tab">Tautullby Logins</a></li>
+                                    <li><a id="nav-tabs-tautullbylogins" href="#tabs-tautullbylogins" role="tab" data-toggle="tab">Tautullby Logins</a></li>
                                 </ul>
                             </div>
                         </div>
@@ -368,7 +368,7 @@ DOCUMENTATION :: END
                             </div>
                         </div>
                     </div>
-                    <div role="tabpanel" class="tab-pane" id="tabs-tautullilogins">
+                    <div role="tabpanel" class="tab-pane" id="tabs-tautullbylogins">
                         <div class="container-fluid">
                             <div class="row">
                                 <div class="col-md-12">
@@ -654,7 +654,7 @@ DOCUMENTATION :: END
         clearSearchButton('login_log_table-UID-${data["user_id"]}', login_log_table);
     }
 
-    $('#nav-tabs-tautullilogins').on('shown.bs.tab', function() {
+    $('#nav-tabs-tautullbylogins').on('shown.bs.tab', function() {
         if (typeof(login_log_table) === 'undefined') {
             loadLoginTable(user_id);
         }

@@ -12,8 +12,8 @@ import sys
 import cherrypy
 import pytest
 
-import plexpy
-from plexpy import webserve, webstart
+import tautullby
+from tautullby import webserve, webstart
 
 
 class Mounted(Exception):
@@ -27,9 +27,9 @@ def build_conf(app_config, monkeypatch, password=""):
         _captured.update(config)
         raise Mounted
 
-    monkeypatch.setattr(plexpy, "PROG_DIR", os.path.dirname(os.path.dirname(plexpy.__file__)))
-    monkeypatch.setattr(plexpy, "HTTP_ROOT", plexpy.HTTP_ROOT)
-    monkeypatch.setattr(plexpy, "AUTH_ENABLED", plexpy.AUTH_ENABLED)
+    monkeypatch.setattr(tautullby, "PROG_DIR", os.path.dirname(os.path.dirname(tautullby.__file__)))
+    monkeypatch.setattr(tautullby, "HTTP_ROOT", tautullby.HTTP_ROOT)
+    monkeypatch.setattr(tautullby, "AUTH_ENABLED", tautullby.AUTH_ENABLED)
     monkeypatch.setattr(cherrypy.tree, "mount", mount)
     monkeypatch.setattr(cherrypy.config, "update", lambda *args, **kwargs: None)
     webstart._log_refused.cache_clear()
@@ -177,7 +177,7 @@ def test_the_api_is_gated(conf):
 
 
 @pytest.mark.parametrize("path", ["/status", "/image", "/newsletter", "/favicon.ico",
-                                  "/css/tautulli.css", "/js/script.js", "/images/logo.png",
+                                  "/css/tautullby.css", "/js/script.js", "/images/logo.png",
                                   "/fonts/fontawesome-webfont.woff"])
 def test_exempt_routes_stay_open(conf, path):
     status, _ = get(conf, path, "8.8.8.8")

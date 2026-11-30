@@ -4,8 +4,8 @@ import tarfile
 
 import pytest
 
-import plexpy
-from plexpy import versioncheck
+import tautullby
+from tautullby import versioncheck
 
 
 def make_tar(members):
@@ -37,8 +37,8 @@ def src(monkeypatch, tmp_path):
     """Source install rooted in tmp_path. request_content returns src.data."""
     class Config:
         GIT_BRANCH = 'nightly'
-        GIT_USER = 'Tautulli'
-        GIT_REPO = 'Tautulli'
+        GIT_USER = 'Tautullby'
+        GIT_REPO = 'Tautullby'
 
     class Src:
         data = b''
@@ -56,11 +56,11 @@ def src(monkeypatch, tmp_path):
         s.urls.append(url)
         return s.data
 
-    monkeypatch.setattr(plexpy, 'CONFIG', Config(), raising=False)
-    monkeypatch.setattr(plexpy, 'INSTALL_TYPE', 'source', raising=False)
-    monkeypatch.setattr(plexpy, 'PROG_DIR', str(s.prog), raising=False)
-    monkeypatch.setattr(plexpy, 'DATA_DIR', str(s.data_dir), raising=False)
-    monkeypatch.setattr(plexpy, 'LATEST_VERSION', 'abc', raising=False)
+    monkeypatch.setattr(tautullby, 'CONFIG', Config(), raising=False)
+    monkeypatch.setattr(tautullby, 'INSTALL_TYPE', 'source', raising=False)
+    monkeypatch.setattr(tautullby, 'PROG_DIR', str(s.prog), raising=False)
+    monkeypatch.setattr(tautullby, 'DATA_DIR', str(s.data_dir), raising=False)
+    monkeypatch.setattr(tautullby, 'LATEST_VERSION', 'abc', raising=False)
     monkeypatch.setattr(versioncheck.request, 'request_content', fake_request)
     monkeypatch.setattr(versioncheck, 'clean_pyc', lambda: None)
     s.urls = []
@@ -109,7 +109,9 @@ def test_in_tree_relative_symlink_extracts(src, tmp_path):
     dest = tmp_path / 'dest'
     extract(data, dest)
     link = dest / 'top' / 'init-scripts' / 'init.freenas'
-    assert link.is_symlink()
+    if os.name != 'nt':
+        assert link.is_symlink()
+    # tarfile copies the target when Windows disallows creating symlinks.
     assert link.read_text() == 'rc'
 
 
@@ -188,7 +190,7 @@ def test_stale_update_dir_does_not_block_update(src, monkeypatch, tmp_path):
 
 
 def test_slash_in_branch_does_not_crash(src):
-    plexpy.CONFIG.GIT_BRANCH = 'feature/x'
+    tautullby.CONFIG.GIT_BRANCH = 'feature/x'
     src.data = make_tar([('top/new.txt', 'file', 'fresh')])
     versioncheck.update()
     assert src.urls[0].endswith('/tarball/abc')

@@ -1,6 +1,6 @@
 """Tests for the eval sandbox used by notification template expressions.
 
-str_eval() / _check_names() (plexpy/notification_handler.py) let a user embed
+str_eval() / _check_names() (tautullby/notification_handler.py) let a user embed
 a Python expression in a notification template, e.g. `` `season_num00 if
 episode_num00 else 'N/A'` ``. _check_names() walks the compiled code's
 co_names (recursing into any nested code objects, e.g. comprehensions and
@@ -12,7 +12,7 @@ the caller passes in as kwargs.
 
 import pytest
 
-from plexpy.notification_handler import _check_names, str_eval
+from tautullby.notification_handler import _check_names, str_eval
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def test_eval_builtins_stripped_independent_of_check_names(monkeypatch):
     # _check_names is the first defense layer. Disable it to prove the
     # second layer holds on its own: eval runs with __builtins__ stripped,
     # so a name _check_names missed still cannot resolve.
-    monkeypatch.setattr("plexpy.notification_handler._check_names", lambda *a, **k: None)
+    monkeypatch.setattr("tautullby.notification_handler._check_names", lambda *a, **k: None)
     with pytest.raises(NameError):
         str_eval("open('/etc/passwd')", {})
 

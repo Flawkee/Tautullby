@@ -2,8 +2,8 @@ from pathlib import Path
 
 from hashing_passwords import check_hash
 
-from plexpy import factory_reset
-from plexpy.config import Config
+from tautullby import factory_reset
+from tautullby.config import Config
 
 
 def test_factory_reset_requires_matching_session_and_recreates_setup(tmp_path, app_config):
@@ -12,9 +12,9 @@ def test_factory_reset_requires_matching_session_and_recreates_setup(tmp_path, a
     app_config.HTTP_PASSWORD = 'previous-password'
     app_config.PMS_TOKEN = 'previous-emby-key'
     app_config.write()
-    database = tmp_path / 'tautulli.db'
+    database = tmp_path / 'tautullby.db'
     database.touch()
-    journal = tmp_path / 'tautulli.db-wal'
+    journal = tmp_path / 'tautullby.db-wal'
     journal.touch()
     (tmp_path / 'newsletters').mkdir()
     (tmp_path / 'newsletters' / 'report.html').touch()
@@ -50,7 +50,7 @@ def test_factory_reset_restores_files_if_replacing_config_fails(tmp_path, app_co
     app_config.write()
     config_path = Path(app_config._config_file)
     old_config = config_path.read_bytes()
-    original = tmp_path / 'tautulli.db'
+    original = tmp_path / 'tautullby.db'
     original.write_bytes(b'old database')
     token = factory_reset.prepare('owner')['token']
     assert factory_reset.queue(tmp_path, app_config, 'owner', token)

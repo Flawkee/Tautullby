@@ -6,8 +6,8 @@ import sys
 import cherrypy
 import pytest
 
-import plexpy
-from plexpy import webserve
+import tautullby
+from tautullby import webserve
 from tests.test_static_files import static_config  # noqa: F401
 
 

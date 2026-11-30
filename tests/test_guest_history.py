@@ -18,8 +18,8 @@ Admin sessions return None (the app_db fixture default).
 
 import pytest
 
-import plexpy.session
-from plexpy import webserve
+import tautullby.session
+from tautullby import webserve
 
 from tests.test_history_table import seed_history, call_history
 
@@ -27,7 +27,7 @@ from tests.test_history_table import seed_history, call_history
 @pytest.fixture
 def guest_bob(app_db, monkeypatch):
     seed_history(app_db)
-    monkeypatch.setattr(plexpy.session, "get_session_user_id", lambda: "2")
+    monkeypatch.setattr(tautullby.session, "get_session_user_id", lambda: "2")
     return app_db
 
 

@@ -4,13 +4,13 @@ import logging
 
 import pytest
 
-from plexpy import logger
+from tautullby import logger
 
-PLEX_DIRECT_URL = "https://{}.0123456789abcdef0123456789abcdef.plex.direct:32400"
+EMBY_DIRECT_URL = "https://{}.0123456789abcdef0123456789abcdef.media.example:32400"
 
 
 def masked(log_filter, msg):
-    record = logging.LogRecord("tautulli", logging.INFO, __file__, 0, msg, (), None)
+    record = logging.LogRecord("tautullby", logging.INFO, __file__, 0, msg, (), None)
     log_filter.filter(record)
     return record.getMessage()
 
@@ -28,13 +28,13 @@ def test_public_ip_filter(app_config, ip, expected):
     ("8-8-8-8", "***-***-***-***"),
     ("192-168-1-5", "192-168-1-5"),
 ])
-def test_plex_direct_ip_filter(app_config, ip, expected):
+def test_emby_direct_ip_filter(app_config, ip, expected):
     app_config.LOG_BLACKLIST = 1
-    assert masked(logger.PlexDirectIPFilter(), PLEX_DIRECT_URL.format(ip)) == PLEX_DIRECT_URL.format(expected)
+    assert masked(logger.EncodedIPAddressFilter(), EMBY_DIRECT_URL.format(ip)) == EMBY_DIRECT_URL.format(expected)
 
 
 def keep_ip_record(msg, keep_ip=None):
-    record = logging.LogRecord("tautulli", logging.WARNING, __file__, 0, msg, (), None)
+    record = logging.LogRecord("tautullby", logging.WARNING, __file__, 0, msg, (), None)
     if keep_ip is not None:
         record.keep_ip = keep_ip
     return record
@@ -64,7 +64,7 @@ def test_public_ip_filter_respects_blacklist_and_login_ip_settings(
 def test_failed_login_lines_send_the_keep_ip_mark(
     monkeypatch, caplog, app_config, log_blacklist, log_login_ip, expected_keep_ips
 ):
-    from plexpy import webauth
+    from tautullby import webauth
 
     app_config.LOG_BLACKLIST = log_blacklist
     app_config.LOG_LOGIN_IP = log_login_ip
@@ -78,7 +78,7 @@ def test_failed_login_lines_send_the_keep_ip_mark(
         dict(token="t"),
     ]
 
-    with caplog.at_level("DEBUG", logger="tautulli"):
+    with caplog.at_level("DEBUG", logger="tautullby"):
         monkeypatch.setattr(webauth, "check_rate_limit", lambda ip: None)
         for kwargs in calls:
             controller.signin(**kwargs)
@@ -90,13 +90,13 @@ def test_failed_login_lines_send_the_keep_ip_mark(
 
 
 def test_failed_login_line_masks_the_ip_by_default(monkeypatch, caplog, app_config):
-    from plexpy import webauth
+    from tautullby import webauth
 
     app_config.LOG_BLACKLIST = 1
     monkeypatch.setattr(webauth.cherrypy.request.remote, "ip", "8.8.8.8", raising=False)
     monkeypatch.setattr(webauth, "check_rate_limit", lambda ip: 30)
 
-    with caplog.at_level("DEBUG", logger="tautulli"):
+    with caplog.at_level("DEBUG", logger="tautullby"):
         webauth.AuthController().signin(username="bob", password="x")
 
     assert [r.keep_ip for r in caplog.records] == [False]

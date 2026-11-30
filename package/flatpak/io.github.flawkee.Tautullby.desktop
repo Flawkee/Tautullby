@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Tautullby
-Comment=Monitor and track your Plex Media Server
+Comment=Monitor and track your Emby Media Server
 Exec=tautullby
 Icon=io.github.flawkee.Tautullby
 Terminal=false
 Categories=Network;
-Keywords=Plex;Monitoring;Statistics;
+Keywords=Emby;Monitoring;Statistics;

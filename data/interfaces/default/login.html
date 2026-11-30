@@ -1,8 +1,8 @@
 <%
-    import plexpy
-    from plexpy.helpers import anon_url
-    from plexpy.webauth import tautulli_login_disabled
-    emby_login = (plexpy.CONFIG.HTTP_PLEX_ADMIN or plexpy.CONFIG.ALLOW_GUEST_ACCESS) and plexpy.CONFIG.FIRST_RUN_COMPLETE
+    import tautullby
+    from tautullby.helpers import anon_url
+    from tautullby.webauth import tautullby_login_disabled
+    emby_login = (tautullby.CONFIG.HTTP_EMBY_ADMIN or tautullby.CONFIG.ALLOW_GUEST_ACCESS) and tautullby.CONFIG.FIRST_RUN_COMPLETE
 %>
 <!doctype html>
 
@@ -16,7 +16,7 @@
     <meta name="referrer" content="no-referrer">
     <meta name="csrf-token" content="${_csrf_token}">
     <link href="${http_root}css/bootstrap3/bootstrap.min.css" rel="stylesheet">
-    <link href="${http_root}css/tautulli.css${cache_param}" rel="stylesheet">
+    <link href="${http_root}css/tautullby.css${cache_param}" rel="stylesheet">
     <link href="${http_root}css/opensans.min.css" rel="stylesheet">
     <link href="${http_root}css/font-awesome.all.min.css" rel="stylesheet">
     <link href="${http_root}css/font-awesome.v4-shims.min.css" rel="stylesheet">
@@ -43,7 +43,7 @@
         <div class="row">
             <div class="login-container">
                 <div class="login-logo">
-                    <img src="${branding_logo or http_root + 'images/logo-tautulli-100.png' + cache_param}" height="100" alt="Tautullby">
+                    <img src="${branding_logo or http_root + 'images/logo-tautullby-100.png' + cache_param}" height="100" alt="Tautullby">
                 </div>
                 <div class="row">
                     <div class="col-sm-6 col-sm-offset-3">
@@ -52,9 +52,9 @@
                 </div>
                 <div class="row">
                     <div class="col-sm-6 col-sm-offset-3">
-                        % if not plexpy.CONFIG.FIRST_RUN_COMPLETE:
+                        % if not tautullby.CONFIG.FIRST_RUN_COMPLETE:
                         <div class="alert alert-warning" role="alert">On a new install, the username and password are in the <a class="alert-link" href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/asking-for-support.md#find-and-share-logs')}" target="_blank" rel="noreferrer">Tautullby logs</a>.</div>
-                        % elif plexpy.CONFIG.FIRST_RUN_COMPLETE and plexpy.CONFIG.HTTP_PASSWORD and plexpy.CONFIG.HTTP_PASSWORD == plexpy.CONFIG.HTTP_GENERATED_PASSWORD and not tautulli_login_disabled():
+                        % elif tautullby.CONFIG.FIRST_RUN_COMPLETE and tautullby.CONFIG.HTTP_PASSWORD and tautullby.CONFIG.HTTP_PASSWORD == tautullby.CONFIG.HTTP_GENERATED_PASSWORD and not tautullby_login_disabled():
                         <div class="alert alert-warning" role="alert">Tautullby set a password because none was set. The username and password are in the <a class="alert-link" href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/asking-for-support.md#find-and-share-logs')}" target="_blank" rel="noreferrer">Tautullby logs</a>.</div>
                         % endif
                         <ul id="login-methods" class="accordion list-unstyled">
@@ -63,7 +63,7 @@
                                 <div class="link login-method-header">
                                     Sign In with Emby Server
                                 </div>
-                                <ul class="submenu login-button-plex" style="display: block;">
+                                <ul class="submenu login-button-emby" style="display: block;">
                                     <li>
                                         <form id="emby-login-form">
                                             <div class="form-group">
@@ -87,7 +87,7 @@
                                 </ul>
                             </li>
                             % endif
-                            % if not tautulli_login_disabled():
+                            % if not tautullby_login_disabled():
                             <li class="${'open' if not emby_login else ''}">
                                 <div class="link login-method-header">
                                     Sign In with Tautullby

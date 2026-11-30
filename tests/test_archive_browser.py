@@ -48,7 +48,7 @@ allow_public_no_password = 1
 
 @pytest.fixture(scope="module")
 def server(tmp_path_factory):
-    data_dir = tmp_path_factory.mktemp("tautulli")
+    data_dir = tmp_path_factory.mktemp("tautullby")
     config = data_dir / "config.ini"
     config.write_text(CONFIG)
     log = data_dir / "stdout.log"
@@ -65,7 +65,7 @@ def server(tmp_path_factory):
         while "Tautullby is ready!" not in log.read_text():
             assert process.poll() is None and time.time() < deadline, log.read_text()
             time.sleep(0.2)
-        yield {"url": "http://127.0.0.1:%d" % port, "db": str(data_dir / "tautulli.db")}
+        yield {"url": "http://127.0.0.1:%d" % port, "db": str(data_dir / "tautullby.db")}
     finally:
         process.terminate()
         try:
@@ -941,7 +941,7 @@ def test_home_library_cards_picker_marks_an_archived_library(server, db, other_l
     normal = cards.filter(has_text="Movies")
     icon = archived.locator("i.fa-archive")
     page.locator("#sortable_home_library_cards").screenshot(
-        path="/var/tmp/claude/claude-1001/-home-phernandez-orca-workspaces-Tautulli-archive-undelete-hide-lib/"
+        path="/var/tmp/claude/claude-1001/-home-phernandez-orca-workspaces-Tautullby-archive-undelete-hide-lib/"
              "dc5ac4fe-ab3f-4582-9d7d-bf7bb1a1c383/scratchpad/home-library-cards-picker.png")
 
     assert icon.count() == 1

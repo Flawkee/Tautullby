@@ -1,6 +1,6 @@
 import pytest
 
-from plexpy.notification_handler import build_notify_text
+from tautullby.notification_handler import build_notify_text
 
 
 # Notification text can wrap a section in a media type tag so it only shows

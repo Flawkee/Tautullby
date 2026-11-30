@@ -1,8 +1,8 @@
 % if notifier:
 <%
     import json
-    from plexpy import notifiers, users
-    from plexpy.helpers import checked, json_dumps_for_html
+    from tautullby import notifiers, users
+    from tautullby.helpers import checked, json_dumps_for_html
     available_notification_actions = notifiers.available_notification_actions(agent_id=notifier['agent_id'])
 
     user_emails = [{'user': u['friendly_name'] or u['username'], 'email': u['email']} for u in users.Users().get_users() if u['email']]
@@ -955,7 +955,7 @@
                 '<button type="button" class="btn btn-dark btn-edit editor-control-btn" title="Toggle Gutter"><i class="fa fa-list-ol"></i></button>' +
                 '</div><div></div></div>').insertBefore(textarea);
             var editor = ace.edit(container.children().last()[0]);
-            editor.setTheme('ace/theme/tautulli');
+            editor.setTheme('ace/theme/tautullby');
             editor.setOptions({
                 showPrintMargin: false, fontSize: '14px', wrap: true, minLines: 3, maxLines: 15,
                 enableKeyboardAccessibility: true

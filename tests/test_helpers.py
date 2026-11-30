@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from plexpy import helpers
-from plexpy.helpers import (
+from tautullby import helpers
+from tautullby.helpers import (
     bool_true,
     cast_to_float,
     cast_to_int,
@@ -17,7 +17,7 @@ from plexpy.helpers import (
     sanitize,
     version_to_tuple,
 )
-from plexpy.notification_handler import format_group_index
+from tautullby.notification_handler import format_group_index
 
 
 # ---------------------------------------------------------------------------

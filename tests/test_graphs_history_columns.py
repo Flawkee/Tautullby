@@ -11,9 +11,9 @@ import json
 
 import pytest
 
-from plexpy import graphs, libraries
-from plexpy import webserve  # noqa: F401  (registers the handlers on API2)
-from plexpy.api2 import API2
+from tautullby import graphs, libraries
+from tautullby import webserve  # noqa: F401  (registers the handlers on API2)
+from tautullby.api2 import API2
 
 from tests.test_history_table import insert_history_row, seed_history
 

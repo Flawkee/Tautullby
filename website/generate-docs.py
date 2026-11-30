@@ -1,10 +1,10 @@
 """Write the generated doc pages. npm runs this before start and build.
 
-docs/api-reference.md comes from the API docstrings in plexpy/api2.py and
-plexpy/webserve.py, through the generator behind the docs_md API command.
+docs/api-reference.md comes from the API docstrings in tautullby/api2.py and
+tautullby/webserve.py, through the generator behind the docs_md API command.
 
 docs/exporter-guide.md is docs/_exporter-guide.md with the field tables from
-build_export_docs() in plexpy/exporter.py, the generator behind /exporter_docs.
+build_export_docs() in tautullby/exporter.py, the generator behind /exporter_docs.
 The tables replace the marker line.
 
 Both use the libraries bundled in lib/. Neither needs a running Tautullby,
@@ -19,11 +19,11 @@ DOCS = os.path.join(HERE, 'docs')
 sys.path[:0] = [ROOT, os.path.join(ROOT, 'lib')]
 sys.dont_write_bytecode = True
 
-from plexpy import exporter  # noqa: E402
-from plexpy.api2 import API2  # noqa: E402
+from tautullby import exporter  # noqa: E402
+from tautullby.api2 import API2  # noqa: E402
 
 EXPORTER_MARKER = ('<!-- generate-docs.py replaces this line with the field tables '
-                   'from build_export_docs() in plexpy/exporter.py. -->')
+                   'from build_export_docs() in tautullby/exporter.py. -->')
 
 # Today there are 123 API commands and 24 field tables. A count far below
 # that means an import or a generator broke, so fail the build.

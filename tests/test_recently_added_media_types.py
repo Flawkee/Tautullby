@@ -2,9 +2,9 @@ from xml.dom import minidom
 
 import pytest
 
-from plexpy import pmsconnect
+from tautullby import pmsconnect
 
-# get_hub_recently_added gets the Plex type number, plus other_video for Videos.
+# get_hub_recently_added gets the Emby type number, plus other_video for Videos.
 HUB_TYPES = {('1', False): 'movie', ('2', False): 'show', ('8', False): 'artist', ('1', True): 'other_video'}
 ADDED = {'movie': 4, 'show': 3, 'artist': 2, 'other_video': 1}
 

@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from plexpy import newsletter_delivery, newsletters, webauth, webserve
-from plexpy.emby_users import EmbyUsers, emby_connect_email, emby_user_id
-from plexpy.users import Users
+from tautullby import newsletter_delivery, newsletters, webauth, webserve
+from tautullby.emby_users import EmbyUsers, emby_connect_email, emby_user_id
+from tautullby.users import Users
 
 
 USER = '75a48793-f340-4c5b-bcab-53e42aa2b76e'
@@ -45,7 +45,7 @@ def test_emby_user_refresh_uses_stable_identity_and_only_shared_folders(monkeypa
                 ]},
             }[path]
 
-    monkeypatch.setattr('plexpy.plextv.PlexTV', Client)
+    monkeypatch.setattr('tautullby.emby_accounts.EmbyAccounts', Client)
     assert webauth.refresh_users()
     details = Users().get_user_details(user_id=emby_user_id(USER))
     assert details['email'] == 'viewer@example.org'
@@ -64,7 +64,7 @@ def test_unlinked_emby_users_can_keep_a_manual_delivery_address(monkeypatch, app
             assert path == '/Library/VirtualFolders/Query'
             return {'Items': []}
 
-    monkeypatch.setattr('plexpy.plextv.PlexTV', Client)
+    monkeypatch.setattr('tautullby.emby_accounts.EmbyAccounts', Client)
     assert webauth.refresh_users()
     user_id = emby_user_id(USER)
     assert Users().get_user_details(user_id=user_id)['email'] == ''
@@ -106,10 +106,10 @@ def test_emby_credentials_use_user_auth_and_do_not_send_app_credentials(app_conf
     {'token': 'emby-server-api-key'},
 ])
 def test_removed_emby_login_methods_are_rejected_before_contacting_the_server(app_config, monkeypatch, credentials):
-    app_config.HTTP_PLEX_ADMIN = 1
+    app_config.HTTP_EMBY_ADMIN = 1
 
     def unexpected_server_connection():
         pytest.fail('Unsupported sign-in method contacted the Emby server')
 
-    monkeypatch.setattr(webauth, 'PlexTV', unexpected_server_connection)
+    monkeypatch.setattr(webauth, 'EmbyAccounts', unexpected_server_connection)
     assert webauth.check_credentials(**credentials) == (False, None, None)

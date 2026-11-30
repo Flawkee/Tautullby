@@ -6,14 +6,14 @@ the notification queue it held up every playback notification behind it.
 
 import queue
 
-import plexpy
-from plexpy import newsletter_handler
+import tautullby
+from tautullby import newsletter_handler
 
 
 def test_newsletter_skips_the_notification_queue(monkeypatch):
     notify_queue = queue.Queue()
     newsletter_queue = queue.Queue()
-    monkeypatch.setattr(plexpy, "NOTIFY_QUEUE", notify_queue)
+    monkeypatch.setattr(tautullby, "NOTIFY_QUEUE", notify_queue)
     monkeypatch.setattr(newsletter_handler, "NEWSLETTER_QUEUE", newsletter_queue)
 
     newsletter_handler.add_newsletter_each(newsletter_id=7, notify_action="on_cron")

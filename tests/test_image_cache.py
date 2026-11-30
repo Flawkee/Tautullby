@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from plexpy import pmsconnect
-from plexpy import webserve
-from plexpy.api2 import API2
+from tautullby import pmsconnect
+from tautullby import webserve
+from tautullby.api2 import API2
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "data/interfaces/default"
 OLD = b"old image"

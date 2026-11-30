@@ -1,6 +1,6 @@
 """The user unique-IPs table keeps the archived filter and rows with no address."""
 
-from plexpy import libraries, users
+from tautullby import libraries, users
 
 from tests.test_last_played_row import draw, seed_overlapping_plays
 

@@ -21,7 +21,7 @@ def parse(text):
     """Return [(version, date, [(section, [items])])] for stable releases, newest first."""
     releases, sections = [], None
     for line in text.splitlines():
-        if line == '<!-- Upstream Tautulli releases -->':
+        if line == '<!-- Upstream Tautullby releases -->':
             break
         if line.startswith('## '):
             m = re.match(r'## v([\d.]+) \((\d{4}-\d{2}-\d{2})\)$', line)

@@ -10,10 +10,10 @@ escapes < and > on every string in the response.
 
 import json
 
-import plexpy.libraries
-from plexpy import webserve
+import tautullby.libraries
+from tautullby import webserve
 
-PAYLOAD = "MOVIE <img src=x onerror=\"fetch('/xss-tautulli02')\">"
+PAYLOAD = "MOVIE <img src=x onerror=\"fetch('/xss-tautullby02')\">"
 
 
 def _assert_no_raw_markup(value):
@@ -55,7 +55,7 @@ def test_media_info_rows_are_escaped(monkeypatch):
         return {"recordsTotal": 1, "recordsFiltered": 1,
                 "data": [row], "draw": 1}
 
-    monkeypatch.setattr(plexpy.libraries.Libraries,
+    monkeypatch.setattr(tautullby.libraries.Libraries,
                         "get_datatables_media_info", fake_media_info)
 
     result = webserve.WebInterface().get_library_media_info(

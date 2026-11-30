@@ -1,13 +1,13 @@
 % if data:
 <%
-    from plexpy.helpers import media_item_url, public_base_url
-    import plexpy
-    from plexpy.branding import newsletter_logo
-    from plexpy.newsletter_delivery import image_base
-    from plexpy.helpers import grouper, get_img_service
+    from tautullby.helpers import media_item_url, public_base_url
+    import tautullby
+    from tautullby.branding import newsletter_logo
+    from tautullby.newsletter_delivery import image_base
+    from tautullby.helpers import grouper, get_img_service
 
     recently_added = data['recently_added']
-    public_url = public_base_url() if plexpy.CONFIG.NEWSLETTER_SELF_HOSTED else ''
+    public_url = public_base_url() if tautullby.CONFIG.NEWSLETTER_SELF_HOSTED else ''
     if public_url:
         base_url = public_url + 'newsletter/'
     elif preview:

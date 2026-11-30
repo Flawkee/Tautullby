@@ -1,6 +1,9 @@
 from datetime import timezone
 from pathlib import Path
 from queue import Queue
+import re
+import sqlite3
+from urllib.parse import parse_qs, urlsplit
 
 import arrow
 import pytest
@@ -200,7 +203,9 @@ def test_preferences_are_scoped_to_address_and_allow_resubscribe(setup, monkeypa
     setup.action('UPDATE newsletters SET active = 1 WHERE id = ?', [second])
     outside = delivery.subscriber_for('outside@example.test')
     viewer = delivery.subscriber_for('avery@example.test')
-    assert delivery.subscriber_from_token(outside['token'])['email'] == 'outside@example.test'
+    outside_token = delivery.issue_preference_token(outside['email'])
+    viewer_token = delivery.issue_preference_token(viewer['email'])
+    assert delivery.subscriber_from_token(outside_token)['email'] == 'outside@example.test'
     assert {row['id'] for row in delivery.preference_options(outside)} == {first}
     assert {row['id'] for row in delivery.preference_options(viewer)} == {second}
     delivery.save_preferences(outside, delivery.preference_options(outside), 'save', {str(second)})
@@ -215,13 +220,70 @@ def test_preferences_are_scoped_to_address_and_allow_resubscribe(setup, monkeypa
     monkeypatch.setattr(webserve, 'serve_template', lambda **kwargs: kwargs)
     monkeypatch.setattr(webserve.cherrypy.request, 'method', 'GET')
     route = webserve.WebInterface()
-    assert not route.newsletter_preferences(token=viewer['token'], operation='subscribe_all')['options'][0]['subscribed']
+    assert not route.newsletter_preferences(token=viewer_token, operation='subscribe_all')['options'][0]['subscribed']
     monkeypatch.setattr(webserve.cherrypy.request, 'method', 'POST')
     with pytest.raises(webserve.cherrypy.HTTPError) as error:
-        route.newsletter_preferences(token=viewer['token'], operation='subscribe_all')
+        route.newsletter_preferences(token=viewer_token, operation='subscribe_all')
     assert error.value.code == 403
-    result = route.newsletter_preferences(token=viewer['token'], operation='subscribe_all', csrf_token='csrf-key')
-    assert result['saved'] and result['options'][0]['subscribed']
+    for subscribed in (True, False, True):
+        monkeypatch.setattr(webserve.cherrypy.request, 'method', 'POST')
+        with pytest.raises(webserve.cherrypy.HTTPRedirect) as redirect:
+            route.newsletter_preferences(token=viewer_token, newsletter_id=second,
+                                         operation='save', selected=str(second) if subscribed else None,
+                                         csrf_token='csrf-key')
+        assert redirect.value.status == 303
+        url = urlsplit(redirect.value.urls[0])
+        assert url.path == '/newsletter_preferences'
+        query = {key: values[0] for key, values in parse_qs(url.query).items()}
+        assert query == {'token': viewer_token, 'newsletter_id': str(second), 'saved': '1'}
+        monkeypatch.setattr(webserve.cherrypy.request, 'method', 'GET')
+        result = route.newsletter_preferences(**query)
+        assert result['saved'] and result['options'][0]['subscribed'] is subscribed
+
+
+def test_each_emailed_preference_link_is_valid_for_30_days(setup, monkeypatch):
+    day = 24 * 60 * 60
+    now = int(ANCHOR.timestamp())
+    monkeypatch.setattr(delivery.helpers, 'timestamp', lambda: now)
+    subscriber = delivery.subscriber_for('avery@example.test')
+    tokens = []
+
+    def send(emailer, subject, body, **kwargs):
+        tokens.append(re.search(r'token=([A-Za-z0-9_-]{43})', body)[1])
+        return True
+
+    monkeypatch.setattr(delivery.notifiers.EMAIL, 'notify', send)
+    assert delivery.send_recipient({}, subscriber, 1, 'Report', '<body></body>', '', '<one>', test=True)
+    now += 5 * day
+    assert delivery.send_recipient({}, subscriber, 1, 'Report', '<body></body>', '', '<two>', test=True)
+    first, second = tokens
+    assert first != second
+
+    now += 25 * day - 1
+    assert delivery.subscriber_from_token(first)['email'] == subscriber['email']
+    assert delivery.subscriber_from_token(second)['email'] == subscriber['email']
+    now += 1
+    assert not delivery.subscriber_from_token(first)
+    assert delivery.subscriber_from_token(second)['email'] == subscriber['email']
+    now += 5 * day
+    assert not delivery.subscriber_from_token(second)
+
+
+def test_existing_preference_links_get_one_grace_period(monkeypatch):
+    now = int(ANCHOR.timestamp())
+    monkeypatch.setattr(delivery.helpers, 'timestamp', lambda: now)
+    token = 'A' * 43
+    with sqlite3.connect(':memory:') as connection:
+        cursor = connection.cursor()
+        cursor.execute('CREATE TABLE newsletter_recipients (email TEXT PRIMARY KEY, token TEXT UNIQUE, all_disabled INTEGER)')
+        cursor.execute('INSERT INTO newsletter_recipients VALUES (?, ?, 1)', ['avery@example.test', token])
+        delivery.create_tables(cursor)
+        expires = now + 30 * 24 * 60 * 60
+        assert cursor.execute('SELECT token, expires_at FROM newsletter_preference_tokens').fetchall() == [(token, expires)]
+        now = expires
+        delivery.create_tables(cursor)
+        assert cursor.execute('SELECT expires_at FROM newsletter_preference_tokens').fetchall() == [(expires,)]
+        assert cursor.execute('SELECT all_disabled FROM newsletter_recipients').fetchone() == (1,)
 
 
 def test_failed_delivery_can_retry_and_successful_period_is_claimed_once(setup):

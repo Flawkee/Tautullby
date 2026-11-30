@@ -12,6 +12,7 @@ from plexpy import database, helpers, logger, notifiers, users
 
 _ADDRESS = re.compile(r'[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+')
 _TOKEN = re.compile(r'[A-Za-z0-9_-]{43}')
+_TOKEN_LIFETIME = 30 * 24 * 60 * 60
 
 
 def create_tables(cursor):
@@ -19,6 +20,24 @@ def create_tables(cursor):
         "CREATE TABLE IF NOT EXISTS newsletter_recipients ("
         "email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, all_disabled INTEGER NOT NULL DEFAULT 0)"
     )
+    cursor.execute("SAVEPOINT newsletter_token_upgrade")
+    existing = cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'newsletter_preference_tokens'"
+    ).fetchone()
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS newsletter_preference_tokens ("
+        "token TEXT PRIMARY KEY, email TEXT NOT NULL REFERENCES newsletter_recipients(email) ON DELETE CASCADE, "
+        "expires_at INTEGER NOT NULL)"
+    )
+    if not existing:
+        # Previously issued links had no timestamp. Give them one grace period on upgrade.
+        cursor.execute(
+            "INSERT INTO newsletter_preference_tokens (token, email, expires_at) "
+            "SELECT token, email, ? FROM newsletter_recipients",
+            [helpers.timestamp() + _TOKEN_LIFETIME],
+        )
+    cursor.execute("CREATE INDEX IF NOT EXISTS newsletter_token_expiry ON newsletter_preference_tokens(expires_at)")
+    cursor.execute("RELEASE SAVEPOINT newsletter_token_upgrade")
     cursor.execute(
         "CREATE TABLE IF NOT EXISTS newsletter_preferences ("
         "email TEXT NOT NULL, newsletter_id INTEGER NOT NULL, subscribed INTEGER NOT NULL, "
@@ -106,7 +125,21 @@ def subscriber_from_token(token):
     if not isinstance(token, str) or not _TOKEN.fullmatch(token):
         return None
     return database.MonitorDatabase().select_single(
-        'SELECT * FROM newsletter_recipients WHERE token = ?', [token])
+        'SELECT r.email, t.token, r.all_disabled FROM newsletter_preference_tokens t '
+        'JOIN newsletter_recipients r ON r.email = t.email WHERE t.token = ? AND t.expires_at > ?',
+        [token, helpers.timestamp()],
+    )
+
+
+def issue_preference_token(email):
+    token = secrets.token_urlsafe(32)
+    now = helpers.timestamp()
+    db = database.MonitorDatabase()
+    with db.transaction():
+        db.action('DELETE FROM newsletter_preference_tokens WHERE expires_at <= ?', [now])
+        db.action('INSERT INTO newsletter_preference_tokens (token, email, expires_at) VALUES (?, ?, ?)',
+                  [token, email, now + _TOKEN_LIFETIME])
+    return token
 
 
 def subscribed(subscriber, newsletter_id):
@@ -153,8 +186,8 @@ def save_preferences(subscriber, options, operation, selected):
             db.action('DELETE FROM newsletter_preferences WHERE email = ?', [email])
         else:
             for option in options:
-                db.upsert('newsletter_preferences', {'email': email, 'newsletter_id': option['id']},
-                          {'subscribed': int(str(option['id']) in selected)})
+                db.upsert('newsletter_preferences', {'subscribed': int(str(option['id']) in selected)},
+                          {'email': email, 'newsletter_id': option['id']})
 
 
 def preferences_url(subscriber, newsletter_id):
@@ -168,7 +201,8 @@ def send_recipient(settings, subscriber, newsletter_id, subject, html, plaintext
                    test=False):
     if not test and not subscribed(subscriber, newsletter_id):
         return False
-    url = preferences_url(subscriber, newsletter_id)
+    link = dict(subscriber, token=issue_preference_token(subscriber['email']))
+    url = preferences_url(link, newsletter_id)
     footer = f'<p style="text-align:center"><a href="{escape(url, quote=True)}">Manage newsletter preferences</a></p>'
     if '</body>' in html:
         html = html.replace('</body>', footer + '</body>', 1)

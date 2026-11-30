@@ -7161,7 +7161,7 @@ class WebInterface(object):
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['GET', 'POST'])
     @cherrypy.config(**{'tools.csrf.on': False})
-    def newsletter_preferences(self, token='', newsletter_id=None, operation=None, selected=None, csrf_token=''):
+    def newsletter_preferences(self, token='', newsletter_id=None, operation=None, selected=None, csrf_token='', saved=False):
         """Open one email address's newsletter preferences using its private link."""
         cherrypy.response.headers.update({
             'Cache-Control': 'no-store',
@@ -7170,22 +7170,23 @@ class WebInterface(object):
         })
         subscriber = newsletter_delivery.subscriber_from_token(token)
         if not subscriber:
-            raise cherrypy.HTTPError(404)
+            raise cherrypy.HTTPError(404, 'This newsletter preferences link is invalid or has expired.')
 
         options = newsletter_delivery.preference_options(subscriber)
-        saved = cherrypy.request.method == 'POST'
-        if saved:
+        if cherrypy.request.method == 'POST':
             if not csrf_token or not csrf_token.isascii() or not compare_digest(csrf_token, get_session_csrf_token()):
                 raise cherrypy.HTTPError(403)
             if operation not in ('save', 'subscribe_all', 'unsubscribe_all'):
                 raise cherrypy.HTTPError(400)
             selected = selected if isinstance(selected, list) else [selected]
             newsletter_delivery.save_preferences(subscriber, options, operation, set(selected))
-            subscriber = newsletter_delivery.subscriber_from_token(token)
-            options = newsletter_delivery.preference_options(subscriber)
+            query = {'token': token, 'saved': '1'}
+            if newsletter_id:
+                query['newsletter_id'] = newsletter_id
+            raise cherrypy.HTTPRedirect(plexpy.HTTP_ROOT + 'newsletter_preferences?' + urlencode(query), 303)
 
         return serve_template(template_name='newsletter_preferences.html', title='Newsletter Preferences',
-                              options=options, newsletter_id=newsletter_id, token=token, saved=saved)
+                              options=options, newsletter_id=newsletter_id, token=token, saved=helpers.bool_true(saved))
 
     @cherrypy.expose
     def newsletter(self, *args, **kwargs):

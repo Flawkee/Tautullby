@@ -15,12 +15,13 @@
 #  You should have received a copy of the GNU General Public License
 #  along with Tautulli.  If not, see <http://www.gnu.org/licenses/>.
 
+from base64 import b64encode
 from collections import defaultdict, OrderedDict
 import json
 from itertools import groupby
 import os
 import re
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import arrow
 from mako.lookup import TemplateLookup
@@ -421,6 +422,8 @@ class Newsletter(object):
 
         self.data = {}
         self.newsletter = None
+        self._inline_posters = {}
+        self._inline_poster_bytes = 0
 
         self.is_preview = False
         self.template_error = None
@@ -448,11 +451,47 @@ class Newsletter(object):
         return new_config
 
     def retrieve_data_and_build_text(self):
+        self._inline_posters.clear()
+        self._inline_poster_bytes = 0
         self.retrieve_data()
         self.parameters = self.build_params()
         self.subject_formatted, self.body_formatted, self.message_formatted = self.build_text()
         self.filename_formatted = self.build_filename()
         self.filepath = self.validate_filepath()
+
+    def _image_fields(self, img, rating_key, title, *, embed=True, **options):
+        from plexpy.notification_handler import get_img_info, set_hash_image_info
+
+        if not img:
+            if not embed or not rating_key:
+                return '', ''
+            img = '/Items/{}/Images/Primary'.format(quote(str(rating_key), safe=''))
+        request = dict(options, img=img, rating_key=rating_key)
+        if newsletter_delivery.image_base(self.is_preview):
+            return set_hash_image_info(**request), ''
+
+        service = helpers.get_img_service(include_inline=True)
+        if service in ('imgur', 'cloudinary'):
+            url = get_img_info(title=title, **request).get('img_url')
+            if url:
+                return '', url
+        if service != 'inline' or not embed:
+            return '', ''
+
+        # Keep the HTML portable and leave room for the MIME encoding and message text.
+        key = tuple(request.items())
+        if key not in self._inline_posters:
+            self._inline_posters[key] = ''
+            remaining = 6 * 1024 * 1024 - self._inline_poster_bytes
+            if remaining > 0:
+                result = pmsconnect.PmsConnect().get_image(img_format='jpg', **request)
+                if result:
+                    content, content_type = result
+                    mime = content_type.partition(';')[0].lower()
+                    if content and len(content) <= remaining and mime in ('image/jpeg', 'image/png', 'image/gif'):
+                        self._inline_posters[key] = f'data:{mime};base64,{b64encode(content).decode("ascii")}'
+                        self._inline_poster_bytes += len(content)
+        return '', self._inline_posters[key]
 
     def retrieve_data(self):
         pass
@@ -555,7 +594,7 @@ class Newsletter(object):
             newsletter_stripped = ''.join(l.strip() for l in self.newsletter.splitlines())
 
             plaintext = 'HTML email support is required to view the newsletter.\n'
-            if plexpy.CONFIG.NEWSLETTER_SELF_HOSTED and plexpy.CONFIG.HTTP_BASE_URL:
+            if plexpy.CONFIG.NEWSLETTER_SELF_HOSTED and helpers.public_base_url():
                 plaintext += self._DEFAULT_BODY.format(**self.parameters)
 
             email_reply_msg_id = self.email_reply_msg_id if self.config['threaded'] else None
@@ -580,7 +619,8 @@ class Newsletter(object):
                     body=newsletter_stripped,
                     plaintext=plaintext,
                     msg_id=self.email_msg_id,
-                    reply_msg_id=email_reply_msg_id
+                    reply_msg_id=email_reply_msg_id,
+                    inline_images=True
                 )
 
             else:
@@ -590,7 +630,8 @@ class Newsletter(object):
                     body=newsletter_stripped,
                     plaintext=plaintext,
                     msg_id=self.email_msg_id,
-                    reply_msg_id=email_reply_msg_id
+                    reply_msg_id=email_reply_msg_id,
+                    inline_images=True
                 )
         elif self.config['notifier_id']:
             return send_notification(
@@ -609,10 +650,8 @@ class Newsletter(object):
         
         date_format = helpers.momentjs_to_arrow(plexpy.CONFIG.DATE_FORMAT)
 
-        if plexpy.CONFIG.NEWSLETTER_SELF_HOSTED and plexpy.CONFIG.HTTP_BASE_URL:
-            base_url = plexpy.CONFIG.HTTP_BASE_URL + plexpy.HTTP_ROOT + 'newsletter/'
-        else:
-            base_url = helpers.get_plexpy_url() + '/newsletter/'
+        public_url = helpers.public_base_url() if plexpy.CONFIG.NEWSLETTER_SELF_HOSTED else ''
+        base_url = (public_url or helpers.get_plexpy_url().rstrip('/') + '/') + 'newsletter/'
 
         parameters = {
             'server_name': helpers.pms_name(),
@@ -865,8 +904,6 @@ class RecentlyAdded(Newsletter):
         return recently_added
 
     def retrieve_data(self):
-        from plexpy.notification_handler import get_img_info, set_hash_image_info
-
         if not self.config['incl_libraries']:
             logger.warn("Tautullby Newsletters :: Failed to retrieve %s newsletter data: no libraries selected." % self.NAME)
 
@@ -891,62 +928,15 @@ class RecentlyAdded(Newsletter):
         albums = [a for artist in artists for a in artist['album']]
         other_video = recently_added.get('other_video', [])
 
-        if self.is_preview or helpers.get_img_service(include_self=True) == 'self-hosted':
-            for item in movies + shows + albums + other_video:
-                if item['media_type'] == 'album':
-                    height = 150
-                    fallback = 'cover'
-                else:
-                    height = 225
-                    fallback = 'poster'
-
-                item['thumb_hash'] = set_hash_image_info(
-                    img=item['thumb'], width=150, height=height, fallback=fallback)
-
-                if item['art']:
-                    item['art_hash'] = set_hash_image_info(
-                        img=item['art'], width=500, height=280,
-                        opacity=25, background='282828', blur=3, fallback='art')
-                else:
-                    item['art_hash'] = ''
-
-                item['thumb_url'] = ''
-                item['art_url'] = ''
-                item['poster_url'] = item['thumb_url']  # Keep for backwards compatibility
-
-        elif helpers.get_img_service():
-            # Upload posters and art to image hosting service
-            for item in movies + shows + albums + other_video:
-                if item['media_type'] == 'album':
-                    height = 150
-                    fallback = 'cover'
-                else:
-                    height = 225
-                    fallback = 'poster'
-
-                img_info = get_img_info(
-                    img=item['thumb'], rating_key=item['rating_key'], title=item['title'],
-                    width=150, height=height, fallback=fallback)
-
-                item['thumb_url'] = img_info.get('img_url') or common.ONLINE_POSTER_THUMB
-
-                img_info = get_img_info(
-                    img=item['art'], rating_key=item['rating_key'], title=item['title'],
-                    width=500, height=280, opacity=25, background='282828', blur=3, fallback='art')
-
-                item['art_url'] = img_info.get('img_url')
-
-                item['thumb_hash'] = ''
-                item['art_hash'] = ''
-                item['poster_url'] = item['thumb_url']  # Keep for backwards compatibility
-
-        else:
-            for item in movies + shows + albums + other_video:
-                item['thumb_hash'] = ''
-                item['art_hash'] = ''
-                item['thumb_url'] = ''
-                item['art_url'] = ''
-                item['poster_url'] = item['thumb_url']  # Keep for backwards compatibility
+        for item in movies + shows + albums + other_video:
+            album = item['media_type'] == 'album'
+            item['thumb_hash'], item['thumb_url'] = self._image_fields(
+                item['thumb'], item['rating_key'], item['title'],
+                width=150, height=150 if album else 225, fallback='cover' if album else 'poster')
+            item['art_hash'], item['art_url'] = self._image_fields(
+                item['art'], item['rating_key'], item['title'], embed=False,
+                width=500, height=280, opacity=25, background='282828', blur=3, fallback='art')
+            item['poster_url'] = item['thumb_url']  # Keep for backwards compatibility
 
         self.data['recently_added'] = recently_added
 
@@ -1083,23 +1073,16 @@ class CalendarNewsletter(Newsletter):
         return bool(self.data.get('has_data'))
 
     def _poster_url(self, rating_key, thumb, title):
-        if not thumb:
-            return ''
-
-        image = {'img': thumb, 'rating_key': rating_key, 'width': 90, 'height': 135, 'fallback': 'poster'}
         if self.is_preview:
-            return plexpy.HTTP_ROOT + 'pms_image_proxy?' + urlencode(image)
+            if not thumb and not rating_key:
+                return ''
+            return plexpy.HTTP_ROOT + 'pms_image_proxy?' + urlencode({
+                'img': thumb or '/Items/{}/Images/Primary'.format(quote(str(rating_key), safe='')),
+                'rating_key': rating_key, 'width': 90, 'height': 135, 'fallback': 'poster',
+            })
 
-        if plexpy.CONFIG.HTTP_BASE_URL and (plexpy.CONFIG.NEWSLETTER_SELF_HOSTED
-                                           or helpers.get_img_service(include_self=True) == 'self-hosted'):
-            from plexpy.notification_handler import set_hash_image_info
-            image_hash = set_hash_image_info(**image)
-            return plexpy.CONFIG.HTTP_BASE_URL.rstrip('/') + plexpy.HTTP_ROOT + 'image/' + image_hash
-
-        if helpers.get_img_service():
-            from plexpy.notification_handler import get_img_info
-            return get_img_info(title=title, **image)['img_url']
-        return ''
+        image_hash, url = self._image_fields(thumb, rating_key, title, width=90, height=135, fallback='poster')
+        return newsletter_delivery.image_base() + image_hash if image_hash else url
 
     def _links(self, stats):
         for section in ('top_movies', 'top_series'):

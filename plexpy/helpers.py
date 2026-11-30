@@ -42,7 +42,7 @@ import string
 import sys
 import time
 import unicodedata
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from xml.dom import minidom
 import xmltodict
 
@@ -824,13 +824,15 @@ def anon_url(*url):
     return '' if None in url else ''.join(str(s) for s in url)
 
 
-def get_img_service(include_self=False):
+def get_img_service(include_self=False, include_inline=False):
     if plexpy.CONFIG.NOTIFY_UPLOAD_POSTERS == 1:
         return 'imgur'
     elif plexpy.CONFIG.NOTIFY_UPLOAD_POSTERS == 2 and include_self:
         return 'self-hosted'
     elif plexpy.CONFIG.NOTIFY_UPLOAD_POSTERS == 3:
         return 'cloudinary'
+    elif plexpy.CONFIG.NOTIFY_UPLOAD_POSTERS == 4 and include_inline:
+        return 'inline'
     else:
         return ''
 
@@ -1214,6 +1216,22 @@ def get_plexpy_url(hostname=None):
         root = ''
 
     return scheme + '://' + hostname + port + root
+
+
+def public_base_url():
+    """Return the public app URL, including a single trailing slash."""
+    try:
+        url = urlsplit(plexpy.CONFIG.HTTP_BASE_URL.strip())
+        if (url.scheme not in ('http', 'https') or not url.hostname or url.username is not None
+                or url.query or url.fragment):
+            return ''
+    except ValueError:
+        return ''
+
+    # A bare origin inherits the internal path for existing installations.
+    # An explicit path (including /) overrides it for reverse proxies.
+    path = (url.path or plexpy.HTTP_ROOT or '/').rstrip('/') + '/'
+    return url._replace(path=path).geturl()
 
 
 def momentjs_to_arrow(format, duration=False):

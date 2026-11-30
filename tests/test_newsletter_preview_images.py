@@ -5,7 +5,8 @@ Images go to the image hosting service only when the newsletter is sent.
 
 import pytest
 
-from plexpy import newsletters, notification_handler, webserve
+import plexpy
+from plexpy import newsletter_delivery, newsletters, notification_handler, webserve
 
 MOVIE = {'media_type': 'movie', 'rating_key': '10', 'title': 'Movie', 'thumb': '/thumb/10', 'art': '/art/10'}
 
@@ -49,3 +50,47 @@ def test_full_newsletter_uploads_images(imgur_newsletter):
 
     assert uploads
     assert rendered['preview'] is False
+
+
+@pytest.mark.parametrize('hosting, base_url, embedded', [
+    (4, 'https://reports.example.test', True),
+    (0, 'https://reports.example.test', False),
+    (2, 'http://127.0.0.1:8181', False),
+    (2, '', False),
+])
+def test_full_newsletter_embeds_posters_only_in_embed_mode(
+        imgur_newsletter, app_config, monkeypatch, hosting, base_url, embedded):
+    newsletter_id, uploads, rendered = imgur_newsletter
+    app_config.NOTIFY_UPLOAD_POSTERS = hosting
+    app_config.HTTP_BASE_URL = base_url
+    fetched = []
+    monkeypatch.setattr(newsletters.pmsconnect.PmsConnect, 'get_image',
+                        lambda self, **kwargs: fetched.append(kwargs) or (b'poster', 'image/jpeg'))
+
+    webserve.WebInterface().real_newsletter(newsletter_id=newsletter_id)
+
+    movie = rendered['data']['recently_added']['movie'][0]
+    assert movie['thumb_url'] == ('data:image/jpeg;base64,cG9zdGVy' if embedded else '')
+    assert not movie['thumb_hash'] and not uploads
+    assert [entry['img'] for entry in fetched] == ([MOVIE['thumb']] if embedded else [])
+
+
+@pytest.mark.parametrize('base_url, path', [
+    ('https://reports.example.test', '/tautullby/'),
+    ('https://reports.example.test/tautullby/', '/tautullby/'),
+    ('https://reports.example.test/custom/nested', '/custom/nested/'),
+    ('https://reports.example.test/', '/'),
+])
+def test_public_links_use_the_configured_path(app_config, app_db, monkeypatch, base_url, path):
+    app_config.HTTP_BASE_URL = base_url
+    app_config.NOTIFY_UPLOAD_POSTERS = 2
+    app_config.NEWSLETTER_SELF_HOSTED = 1
+    monkeypatch.setattr(plexpy, 'HTTP_ROOT', '/tautullby/')
+
+    expected = 'https://reports.example.test' + path
+    assert newsletter_delivery.image_base() == expected + 'image/'
+    assert newsletter_delivery.image_base(preview=True) == 'image/'
+    assert newsletter_delivery.preferences_url({'token': 'sample'}, 1) == (
+        expected + 'newsletter_preferences?token=sample&newsletter_id=1')
+    report = newsletters.Newsletter()
+    assert report.build_params()['newsletter_url'] == expected + 'newsletter/' + report.uuid

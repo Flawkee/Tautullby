@@ -17,6 +17,7 @@
 
 import base64
 from collections import defaultdict
+from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 import email.utils
@@ -1364,6 +1365,33 @@ class EMAIL(Notifier):
                        'html_support': 1
                        }
 
+    @staticmethod
+    def _newsletter_html(body):
+        images = {}
+
+        def add_image(match):
+            source = match[0]
+            if source not in images:
+                try:
+                    content = base64.b64decode(match[2], validate=True)
+                except ValueError:
+                    return source
+                image = MIMEImage(content, _subtype=match[1])
+                image['Content-ID'] = email.utils.make_msgid()
+                image['Content-Disposition'] = 'inline'
+                images[source] = image
+            return 'cid:' + images[source]['Content-ID'][1:-1]
+
+        html = re.sub(r'(?<=src=")data:image/(jpeg|png|gif);base64,([A-Za-z0-9+/]+={0,2})(?=")', add_image, body)
+        text_part = MIMEText(html, 'html', 'utf-8')
+        if not images:
+            return text_part
+        related = MIMEMultipart('related', type='text/html')
+        related.attach(text_part)
+        for image in images.values():
+            related.attach(image)
+        return related
+
     def agent_notify(self, subject='', body='', action='', **kwargs):
         if not self.config['smtp_server']:
             logger.error("Tautullby Notifiers :: %s notification failed: %s",
@@ -1375,7 +1403,7 @@ class EMAIL(Notifier):
             plain.replace_header('Content-Transfer-Encoding', 'quoted-printable')
             plain.set_payload(kwargs.get('plaintext', bleach.clean(body, strip=True)), 'utf-8')
 
-            html = MIMEText(body, 'html', 'utf-8')
+            html = self._newsletter_html(body) if kwargs.get('inline_images') else MIMEText(body, 'html', 'utf-8')
 
             msg = MIMEMultipart('alternative')
             msg.attach(plain)
@@ -3538,7 +3566,7 @@ class SCRIPTS(Notifier):
             'PLEX_TOKEN': plexpy.CONFIG.PMS_TOKEN,
             'PLEX_USER_TOKEN': '',
             'TAUTULLI_URL': helpers.get_plexpy_url(hostname='localhost'),
-            'TAUTULLI_PUBLIC_URL': plexpy.CONFIG.HTTP_BASE_URL + plexpy.HTTP_ROOT,
+            'TAUTULLI_PUBLIC_URL': helpers.public_base_url() or plexpy.HTTP_ROOT,
             'TAUTULLI_APIKEY': plexpy.CONFIG.API_KEY,
             'TAUTULLI_ENCODING': plexpy.SYS_ENCODING,
             'TAUTULLI_PYTHON_VERSION': common.PYTHON_VERSION,

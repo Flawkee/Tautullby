@@ -611,7 +611,7 @@
                                 <div id="http_base_url_error" class="alert alert-danger settings-alert" role="alert"></div>
                             </div>
                             <p class="help-block">
-                                Set your public Tautullby domain for self-hosted notification images and newsletters. (e.g. http://mydomain.com)
+                                Enter the full public URL, including any path. A bare domain uses the HTTP Root setting. End the domain with a slash to use the site root.
                             </p>
                         </div>
                         <div class="form-group advanced-setting">
@@ -1330,8 +1330,8 @@
                         <p class="help-block">
                             Add a new newsletter agent, or configure an existing newsletter agent by clicking on the item below.
                         </p>
-                        <p class="help-block settings-warning" id="newsletter_upload_warning">
-                            Warning: The <a data-tab-destination="3rd_party_apis" data-target="notify_upload_posters">Image Hosting</a> setting must be enabled for images to display on the newsletter.</span>
+                        <p class="help-block">
+                            Choose how to deliver newsletter posters under Image Hosting.
                         </p>
                         <br/>
                         <div id="plexpy-newsletters-table">
@@ -1359,6 +1359,7 @@
                                             <option value="1" ${'selected' if config['notify_upload_posters'] == 1 else ''}>Imgur</option>
                                             <option value="3" ${'selected' if config['notify_upload_posters'] == 3 else ''}>Cloudinary</option>
                                             <option value="2" ${'selected' if config['notify_upload_posters'] == 2 else ''}>Self-hosted on public domain</option>
+                                            <option value="4" ${'selected' if config['notify_upload_posters'] == 4 else ''}>Embed posters in newsletters</option>
                                         </select>
                                         % if config['notify_upload_posters'] in (1, 3):
                                         <span class="input-group-btn" id="delete_all_uploads_container">
@@ -1368,7 +1369,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <p class="help-block">Select where to host Emby images for notifications and newsletters.</p>
+                            <p class="help-block">The embed option includes posters directly in saved newsletter HTML and emails.</p>
                         </div>
                         <div id="imgur_upload_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 1 else 'block'}">
                             <div class="form-group">
@@ -2396,7 +2397,7 @@ $(document).ready(function() {
 
     function preSaveChecks(_callback) {
         verifyPMSWebURL();
-        setBaseURLSuffix(true);
+        baseURLSet();
         if (serverChanged) {
             verifyServer(_callback);
         } else if (typeof _callback === "function") {
@@ -2415,7 +2416,6 @@ $(document).ready(function() {
         getNewslettersTable();
         getMobileDevicesTable();
         loadUpdateDistros();
-        setBaseURLSuffix();
         toggleRevealTokens();
         if ($('#pms_token').val()) {
             $('#pms_token').val('');
@@ -3114,23 +3114,6 @@ $(document).ready(function() {
         });
     });
 
-    $('#http_root').change(function() {
-        setBaseURLSuffix();
-    });
-
-    function setBaseURLSuffix(clear) {
-        if (clear){
-            $('#http_base_url').suffix("");
-        } else {
-            var suffix = $('#http_root').val();
-            if (suffix && !suffix.startsWith('/')) {
-                suffix = '/' + suffix;
-            }
-            $('#http_base_url').suffix(suffix);
-        }
-    }
-    setBaseURLSuffix();
-
     function apiEnabled() {
         var api_enabled = $('#api_enabled').prop('checked');
         $('#app_api_msg').toggle(!(api_enabled));
@@ -3201,7 +3184,7 @@ $(document).ready(function() {
 
     function baseURLSet() {
         var base_url = $('#http_base_url');
-        base_url.val(base_url.val().replace(/\/+$/g, ''));
+        base_url.val(base_url.val().trim());
         if ($('#http_base_url').val()) {
             $('.base-url-warning').hide();
         } else {
@@ -3214,18 +3197,8 @@ $(document).ready(function() {
         baseURLSet();
     });
 
-    function newsletterUploadEnabled() {
-        if ($('#notify_upload_posters').val() === '0') {
-            $('#newsletter_upload_warning').show();
-        } else {
-            $('#newsletter_upload_warning').hide();
-        }
-    }
-    newsletterUploadEnabled();
-
     $('#notify_upload_posters, #newsletter_self_hosted').change(function () {
         baseURLSet();
-        newsletterUploadEnabled();
     });
 
     function newsletterPasswordEnabled() {

@@ -1,6 +1,5 @@
 <%!
-    import plexpy
-    from plexpy.helpers import get_img_service
+    from plexpy.newsletter_delivery import image_base
 
     STATIC_ASSETS = 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/'
 
@@ -17,13 +16,7 @@
         return ' '.join(parts)
 %>
 <%
-    service = get_img_service(include_self=True)
-    if service == 'self-hosted' and plexpy.CONFIG.HTTP_BASE_URL:
-        assets = plexpy.CONFIG.HTTP_BASE_URL.rstrip('/') + plexpy.HTTP_ROOT + 'image/'
-    elif preview:
-        assets = 'image/'
-    else:
-        assets = STATIC_ASSETS
+    assets = image_base(preview) or STATIC_ASSETS
 %>
 <%def name="section_title(heading, icon_url=None)">
     <div style="width:200px;max-width:80%;border-top:1px solid #52b54b;margin:24px auto 18px;"></div>

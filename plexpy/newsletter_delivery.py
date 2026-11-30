@@ -3,7 +3,8 @@
 from html import escape
 import re
 import secrets
-from urllib.parse import urlencode
+from ipaddress import ip_address
+from urllib.parse import urlencode, urlsplit
 
 import plexpy
 from plexpy import database, helpers, logger, notifiers, users
@@ -53,6 +54,29 @@ def configured_addresses(settings):
     return list(dict.fromkeys(mail for field in ('to', 'cc', 'bcc')
                               for value in settings.get(field, [])
                               if (mail := address(value))))
+
+
+def image_base(preview=False):
+    if preview:
+        return 'image/'
+    service = helpers.get_img_service(include_self=True, include_inline=True)
+    if service != 'self-hosted' and (service or not plexpy.CONFIG.NEWSLETTER_SELF_HOSTED):
+        return ''
+    base = helpers.public_base_url()
+    if not base:
+        return ''
+    host = urlsplit(base).hostname.rstrip('.').lower()
+    if host == 'localhost' or host.endswith('.localhost'):
+        return ''
+    try:
+        host_ip = ip_address(host)
+    except ValueError:
+        pass
+    else:
+        host_ip = getattr(host_ip, 'ipv4_mapped', None) or host_ip
+        if host_ip.is_loopback or host_ip.is_unspecified:
+            return ''
+    return base + 'image/'
 
 
 def user_recipients():
@@ -134,8 +158,7 @@ def save_preferences(subscriber, options, operation, selected):
 
 
 def preferences_url(subscriber, newsletter_id):
-    base = (plexpy.CONFIG.HTTP_BASE_URL.rstrip('/') + plexpy.HTTP_ROOT
-            if plexpy.CONFIG.HTTP_BASE_URL else helpers.get_plexpy_url().rstrip('/') + '/')
+    base = helpers.public_base_url() or helpers.get_plexpy_url().rstrip('/') + '/'
     return base + 'newsletter_preferences?' + urlencode({
         'token': subscriber['token'], 'newsletter_id': newsletter_id,
     })
@@ -155,7 +178,7 @@ def send_recipient(settings, subscriber, newsletter_id, subject, html, plaintext
         plaintext += '\n\nManage newsletter preferences\n' + url
     config = dict(settings, to=[subscriber['email']], cc=[], bcc=[], html_support=1)
     return notifiers.EMAIL(config).notify(subject=subject, body=html, plaintext=plaintext,
-                                         msg_id=message_id, reply_msg_id=reply_id)
+                                         msg_id=message_id, reply_msg_id=reply_id, inline_images=True)
 
 
 def claim(newsletter_id, email, start, message_id):

@@ -31,7 +31,7 @@ Add a newsletter under **Settings → Newsletter Agents**. Choose its send time 
 
 Counts use the configured watched threshold. Watch time includes recorded partial plays and excludes paused time. Recaps draw from retained playback history, so keep at least one complete year for a full yearly recap. Playback records remain available until removed through the history controls.
 
-Set **HTTP Base URL** to an address recipients can reach for their private preference links. Each recipient can change newsletters individually or manage all subscriptions at once.
+Set **Public Tautullby Domain** to the URL recipients can reach, including any public path such as `https://example.com/tautullby/`. Each recipient can change newsletters individually or manage all subscriptions at once. Select **Embed posters in newsletters** under **Settings → 3rd Party APIs → Image Hosting** to include posters directly in saved HTML and emails.
 
 ## Integrations
 

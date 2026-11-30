@@ -1,24 +1,22 @@
 % if data:
 <%
-    from plexpy.helpers import media_item_url
+    from plexpy.helpers import media_item_url, public_base_url
     import plexpy
+    from plexpy.newsletter_delivery import image_base
     from plexpy.helpers import grouper, get_img_service
 
     recently_added = data['recently_added']
-    if plexpy.CONFIG.NEWSLETTER_SELF_HOSTED and plexpy.CONFIG.HTTP_BASE_URL:
-        base_url = plexpy.CONFIG.HTTP_BASE_URL + plexpy.HTTP_ROOT + 'newsletter/'
+    public_url = public_base_url() if plexpy.CONFIG.NEWSLETTER_SELF_HOSTED else ''
+    if public_url:
+        base_url = public_url + 'newsletter/'
     elif preview:
         base_url = 'newsletter/'
     else:
         base_url = ''
 
     service = get_img_service(include_self=True)
-    if service == 'self-hosted' and plexpy.CONFIG.HTTP_BASE_URL:
-        base_url_image = plexpy.CONFIG.HTTP_BASE_URL + plexpy.HTTP_ROOT + 'image/'
-    elif preview and service and service != 'self-hosted':
-        base_url_image = 'image/'
-    else:
-        base_url_image = ''
+    base_url_image = image_base(preview)
+    static_images = (base_url_image or 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/') + 'images/'
 
 %>
 <!doctype html>
@@ -543,8 +541,6 @@
 <body>
 % if preview and service and service != 'self-hosted':
 <div class="local-preview-note"><p>Note: Local preview images only - images will be uploaded to ${service.capitalize()} when the newsletter is sent.</p></div>  <!-- IGNORE SAVE -->
-% elif preview and not service:
-<div class="local-preview-note"><p>Warning: The Image Hosting setting must be enabled for images to display on the newsletter.</p></div>  <!-- IGNORE SAVE -->
 % endif
 <table border="0" cellpadding="0" cellspacing="0" class="body">
     <tr>
@@ -606,14 +602,15 @@
                                                 <td align="center" valign="top" class="card-instance pad"></td>
                                                 % endif
                                                 <td align="center" valign="top" class="card-instance movie">
-                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + movie['art_hash']) if base_url_image else movie['art_url']});">
+                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + movie['art_hash']) if movie['art_hash'] else movie['art_url']});">
                                                         <tr>
                                                             <td class="card-poster-container">
-                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster" style="background-image: url(${(base_url_image + movie['thumb_hash']) if base_url_image else movie['thumb_url']})">
+                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster">
                                                                     <tr>
                                                                         <td>
                                                                             <a href="${media_item_url(movie['rating_key'])}" title="${movie['title']}" target="_blank" rel="noreferrer">
-                                                                                <img class="card-poster-overlay" src="${base_url_image + 'images/newsletter/view-on-plex-poster.png' if base_url_image else 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/images/newsletter/view-on-plex-poster.png'}" width="150" height="225">
+                                                                                <img class="card-poster-overlay" src="${base_url_image + movie['thumb_hash'] if movie['thumb_hash'] else movie['thumb_url'] or static_images + 'poster.png'}" alt="" width="150" height="225">
+                                                                                <span style="display:block;padding:4px 2px;text-align:center;color:#79cd71;font-size:11px;">View on Emby</span>
                                                                             </a>
                                                                         </td>
                                                                     </tr>
@@ -735,14 +732,15 @@
                                                         link_rating_key = show['rating_key']
                                                 %>
                                                 <td align="center" valign="top" class="card-instance show">
-                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + show['art_hash']) if base_url_image else show['art_url']});">
+                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + show['art_hash']) if show['art_hash'] else show['art_url']});">
                                                         <tr>
                                                             <td class="card-poster-container">
-                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster" style="background-image: url(${(base_url_image + show['thumb_hash']) if base_url_image else show['thumb_url']})">
+                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster">
                                                                     <tr>
                                                                         <td>
                                                                             <a href="${media_item_url(link_rating_key)}" title="${show['title']}" target="_blank" rel="noreferrer">
-                                                                                <img class="card-poster-overlay" src="${base_url_image + 'images/newsletter/view-on-plex-poster.png' if base_url_image else 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/images/newsletter/view-on-plex-poster.png'}" width="150" height="225">
+                                                                                <img class="card-poster-overlay" src="${base_url_image + show['thumb_hash'] if show['thumb_hash'] else show['thumb_url'] or static_images + 'poster.png'}" alt="" width="150" height="225">
+                                                                                <span style="display:block;padding:4px 2px;text-align:center;color:#79cd71;font-size:11px;">View on Emby</span>
                                                                             </a>
                                                                         </td>
                                                                     </tr>
@@ -879,14 +877,15 @@
                                                 <td align="center" valign="top" class="card-instance pad"></td>
                                                 % endif
                                                 <td align="center" valign="top" class="card-instance album">
-                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + album['art_hash']) if base_url_image else album['art_url']});">
+                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + album['art_hash']) if album['art_hash'] else album['art_url']});">
                                                         <tr>
                                                             <td class="card-poster-container">
-                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster" style="background-image: url(${(base_url_image + album['thumb_hash']) if base_url_image else album['thumb_url']})">
+                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster">
                                                                     <tr>
                                                                         <td>
                                                                             <a href="${media_item_url(album['rating_key'])}" title="${album['title']}" target="_blank" rel="noreferrer">
-                                                                                <img class="card-poster-overlay" src="${base_url_image + 'images/newsletter/view-on-plex-cover.png' if base_url_image else 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/images/newsletter/view-on-plex-cover.png'}" width="150" height="150">
+                                                                                <img class="card-poster-overlay" src="${base_url_image + album['thumb_hash'] if album['thumb_hash'] else album['thumb_url'] or static_images + 'cover.png'}" alt="" width="150" height="150">
+                                                                                <span style="display:block;padding:4px 2px;text-align:center;color:#79cd71;font-size:11px;">View on Emby</span>
                                                                             </a>
                                                                         </td>
                                                                     </tr>
@@ -993,14 +992,15 @@
                                                 <td align="center" valign="top" class="card-instance pad"></td>
                                                 % endif
                                                 <td align="center" valign="top" class="card-instance movie">
-                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + video['art_hash']) if base_url_image else video['art_url']});">
+                                                    <table border="0" cellpadding="0" cellspacing="3" width="100%" class="card-background" style="background-image: url(${(base_url_image + video['art_hash']) if video['art_hash'] else video['art_url']});">
                                                         <tr>
                                                             <td class="card-poster-container">
-                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster" style="background-image: url(${(base_url_image + video['thumb_hash']) if base_url_image else video['thumb_url']})">
+                                                                <table border="0" cellpadding="0" cellspacing="0" class="card-poster">
                                                                     <tr>
                                                                         <td>
                                                                             <a href="${media_item_url(video['rating_key'])}" title="${video['title']}" target="_blank" rel="noreferrer">
-                                                                                <img class="card-poster-overlay" src="${base_url_image + 'images/newsletter/view-on-plex-poster.png' if base_url_image else 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/images/newsletter/view-on-plex-poster.png'}" width="150" height="225">
+                                                                                <img class="card-poster-overlay" src="${base_url_image + video['thumb_hash'] if video['thumb_hash'] else video['thumb_url'] or static_images + 'poster.png'}" alt="" width="150" height="225">
+                                                                                <span style="display:block;padding:4px 2px;text-align:center;color:#79cd71;font-size:11px;">View on Emby</span>
                                                                             </a>
                                                                         </td>
                                                                     </tr>

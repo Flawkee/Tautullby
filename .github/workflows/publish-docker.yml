@@ -23,7 +23,7 @@ jobs:
       - name: Prepare
         id: prepare
         env:
-          DOCKERHUB_NAMESPACE: ${{ secrets.DOCKER_REPO }}
+          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKER_REPO }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKER_TOKEN }}
         run: |
@@ -59,7 +59,7 @@ jobs:
             echo "platforms=linux/amd64,linux/arm64,linux/arm/v7"
             printf 'tags<<TAGS\n%s:%s\n%s:%s\nTAGS\n' "$image" "$tag" "$image" "$channel"
           } >> "$GITHUB_OUTPUT"
-          if [[ -n "$DOCKERHUB_NAMESPACE" && -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
+          if [[ -n "$DOCKERHUB_REPOSITORY" && -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
             echo 'dockerhub=true' >> "$GITHUB_OUTPUT"
           fi
 
@@ -114,7 +114,7 @@ jobs:
         if: steps.prepare.outputs.dockerhub == 'true'
         continue-on-error: true
         env:
-          DOCKERHUB_NAMESPACE: ${{ secrets.DOCKER_REPO }}
+          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKER_REPO }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKER_TOKEN }}
           IMAGE: ${{ steps.prepare.outputs.image }}
@@ -122,12 +122,20 @@ jobs:
           VERSION_TAG: ${{ steps.prepare.outputs.tag }}
           CHANNEL_TAG: ${{ steps.prepare.outputs.channel }}
         run: |
+          repository=${DOCKERHUB_REPOSITORY,,}
+          if [[ $repository != */* ]]; then
+            repository+=/tautullby
+          fi
+          if [[ ! $repository =~ ^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$ ]]; then
+            echo '::error::DOCKER_REPO must contain a Docker Hub namespace or a namespace/repository path.'
+            exit 1
+          fi
+          target="docker.io/$repository"
           if ! command -v skopeo >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y skopeo
           fi
           printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
-          target="docker.io/${DOCKERHUB_NAMESPACE,,}/tautullby"
           skopeo copy --all --authfile "${DOCKER_CONFIG:-$HOME/.docker}/config.json" \
             "docker://$IMAGE@$DIGEST" "docker://$target:$VERSION_TAG"
           docker buildx imagetools create --tag "$target:$CHANNEL_TAG" "$target:$VERSION_TAG"

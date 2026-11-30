@@ -11,3 +11,5 @@ When asked to publish a new version:
 5. For production, merge the checked `nightly` pull request into `main` and tag the resulting production commit as `YYYY.MMDD.BBBB`. The installer workflow publishes a stable GitHub Release with the same notes.
 
 Use **Settings → General → Git Remote / Branch** to select the update channel. Git and source installs can follow new commits on a selected branch. Packaged installs use its GitHub Release or prerelease.
+
+Docker release tags publish to GitHub Container Registry. Set the `DOCKER_USERNAME`, `DOCKER_TOKEN`, and `DOCKER_REPO` repository secrets to mirror them to Docker Hub. `DOCKER_REPO` accepts `namespace/repository` or `namespace`, which uses `tautullby` as the repository name.

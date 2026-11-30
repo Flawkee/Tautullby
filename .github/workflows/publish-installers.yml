@@ -122,6 +122,8 @@ jobs:
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
       options: --privileged
+      volumes:
+        - /var/lib/flatpak
     strategy:
       fail-fast: false
       matrix:
@@ -173,15 +175,22 @@ jobs:
     needs: build-installer
     if: needs.build-installer.result == 'success' && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
+    concurrency:
+      group: virustotal
+      cancel-in-progress: false
+    env:
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}
     steps:
       - name: Download Installers
-        if: needs.build-installer.result == 'success'
+        if: env.VT_API_KEY != ''
         uses: actions/download-artifact@v8
 
       - name: Upload to VirusTotal
+        if: env.VT_API_KEY != ''
         uses: crazy-max/ghaction-virustotal@v5
         with:
-          vt_api_key: ${{ secrets.VT_API_KEY }}
+          vt_api_key: ${{ env.VT_API_KEY }}
+          request_rate: 4
           files: |
             Tautullby-windows-x64-installer/Tautullby-windows-*-x64.exe
             Tautullby-macos-x86_64-installer/Tautullby-macos-*-x86_64.pkg

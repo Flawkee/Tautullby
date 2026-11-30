@@ -24,6 +24,8 @@ import subprocess
 import tarfile
 from urllib.parse import quote
 
+from markdown_it import MarkdownIt
+
 import plexpy
 from plexpy import common
 from plexpy import helpers
@@ -418,73 +420,34 @@ def read_changelog(latest_only=False, since_prev_release=False):
         return '<h4>Missing changelog file</h4>'
 
     try:
-        output = ['']
-        prev_level = 0
-
-        latest_version_found = False
-
-        header_pattern = re.compile(r'(^#+)\s(.+)')
-        list_pattern = re.compile(r'(^[ \t]*\*\s)(.+)')
-
-        beta_release = False
-        prev_release = str(plexpy.PREV_RELEASE)
-
-        with open(changelog_file, "r") as logfile:
-            for line in logfile:
-                line_header_match = re.search(header_pattern, line)
-                line_list_match = re.search(list_pattern, line)
-
-                if line_header_match:
-                    header_level = str(len(line_header_match.group(1)))
-                    header_text = line_header_match.group(2)
-
-                    if header_text.lower() == 'changelog':
-                        continue
-
-                    if latest_version_found:
-                        break
-                    elif latest_only:
-                        latest_version_found = True
-                    elif since_prev_release:
-                        previous_version = header_text.split(maxsplit=1)[0]
-                        if prev_release.endswith('-beta') and not beta_release:
-                            if prev_release == previous_version:
-                                break
-                            elif prev_release.removesuffix('-beta') == previous_version:
-                                beta_release = True
-                        elif prev_release.endswith('-beta') and beta_release:
-                            break
-                        elif prev_release == previous_version:
-                            break
-
-                    output[-1] += '<h' + header_level + '>' + header_text + '</h' + header_level + '>'
-
-                elif line_list_match:
-                    line_level = len(line_list_match.group(1)) // 2
-                    line_text = line_list_match.group(2)
-
-                    if line_level > prev_level:
-                        output[-1] += '<ul>' * (line_level - prev_level) + '<li>' + line_text + '</li>'
-                    elif line_level < prev_level:
-                        output[-1] += '</ul>' * (prev_level - line_level) + '<li>' + line_text + '</li>'
-                    else:
-                        output[-1] += '<li>' + line_text + '</li>'
-
-                    prev_level = line_level
-
-                elif line.strip() == '' and prev_level:
-                    output[-1] += '</ul>' * (prev_level)
-                    output.append('')
-                    prev_level = 0
-
-        if since_prev_release:
-            output.reverse()
-
-        return ''.join(output)
-
-    except IOError as e:
+        with open(changelog_file, encoding='utf-8') as logfile:
+            source = logfile.read()
+    except OSError as e:
         logger.error('Tautullby Version Checker :: Unable to open changelog file. %s' % e)
         return '<h4>Unable to open changelog file</h4>'
+
+    markdown = MarkdownIt('commonmark')
+    # Recognize comments and HTML while parsing, but only render Markdown content in the UI.
+    markdown.renderer.rules['html_block'] = markdown.renderer.rules['html_inline'] = lambda *args: ''
+    env = {}
+    tokens = markdown.parse(source, env)
+    boundaries = [index for index, token in enumerate(tokens)
+                  if token.type == 'heading_open' and token.tag == 'h2' and token.level == 0]
+    previous = str(plexpy.PREV_RELEASE)
+    releases = []
+    for start, end in zip(boundaries, boundaries[1:] + [len(tokens)]):
+        section = tokens[start:end]
+        heading = section[1].content
+        version = heading.split(maxsplit=1)[0] if heading else ''
+        if since_prev_release and not latest_only and version == previous:
+            break
+        releases.append(section)
+        if latest_only or (since_prev_release and previous.endswith('-beta') and version == previous.removesuffix('-beta')):
+            break
+
+    if since_prev_release:
+        releases.reverse()
+    return markdown.renderer.render([token for section in releases for token in section], markdown.options, env)
 
 
 def clean_pyc():

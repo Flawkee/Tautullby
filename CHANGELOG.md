@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.1130.2019
+
+- Fixed the update dialog and Settings changelog so release notes display paragraphs, bullet lists, and inline formatting under their headings.
+
 ## 2026.1130.2012
 
 Tautullby is a detached fork of Tautulli built for Emby Server. It brings Emby playback monitoring, watch history, and recently added media to the familiar Tautulli interface. Existing integrations can keep using the retained `/api/v2` commands and response fields, which now carry Emby item and user IDs.

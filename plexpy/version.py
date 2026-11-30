@@ -16,4 +16,4 @@
 #  along with Tautulli.  If not, see <http://www.gnu.org/licenses/>.
 
 PLEXPY_BRANCH = "main"
-PLEXPY_RELEASE_VERSION = "2026.1130.2012"
+PLEXPY_RELEASE_VERSION = "2026.1130.2019"

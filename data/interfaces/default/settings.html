@@ -4,7 +4,7 @@
     import sys
 
     import plexpy
-    from plexpy import common, notifiers, newsletters
+    from plexpy import branding, common, notifiers, newsletters
     from plexpy.helpers import anon_url, checked, json_dumps_for_html
 
     docker_setting = 'disabled' if plexpy.DOCKER else ''
@@ -103,6 +103,20 @@
                     </div>
 
                     <div role="tabpanel" class="tab-pane" id="tabs-general">
+
+                        <div class="padded-header">
+                            <h3>Branding</h3>
+                        </div>
+                        <div class="form-group">
+                            <% default_branding_logo = http_root + 'images/newsletter/newsletter-logo.png' + cache_param %>
+                            <p><img id="branding-logo-preview" src="${branding_logo or default_branding_logo}" data-default-logo="${default_branding_logo}" width="60" height="60" alt="Current logo"></p>
+                            <label for="branding-logo-file">Custom logo</label>
+                            <input id="branding-logo-file" type="file" accept="image/png,.png" aria-describedby="branding-logo-requirements">
+                            <p class="help-block" id="branding-logo-requirements">Use a ${branding.LOGO_SIZE} × ${branding.LOGO_SIZE} pixel PNG, up to ${branding.MAX_LOGO_BYTES // 1024} KiB (${format(branding.MAX_LOGO_BYTES, ',')} bytes). The logo appears in Tautullby and in new newsletters.</p>
+                            <button id="branding-logo-upload" type="button" class="btn btn-bright" disabled>Upload logo</button>
+                            <button id="branding-logo-reset" type="button" class="btn btn-dark" ${'' if branding_logo else 'disabled'}>Restore default</button>
+                            <p id="branding-logo-status" class="help-block" role="status"></p>
+                        </div>
 
                         <div class="padded-header">
                             <h3>Display Settings</h3>
@@ -2425,6 +2439,62 @@ $(document).ready(function() {
     }
 
     var configForm = $("#configUpdate");
+    var logoFile = $('#branding-logo-file');
+    var uploadLogo = $('#branding-logo-upload');
+    var resetLogo = $('#branding-logo-reset');
+    var logoStatus = $('#branding-logo-status');
+    var hasCustomLogo = !resetLogo.prop('disabled');
+
+    logoFile.on('change', function (event) {
+        event.stopPropagation();
+        uploadLogo.prop('disabled', !this.files.length);
+        logoStatus.text('');
+    });
+
+    function updateBrandingLogo(reset) {
+        var file = logoFile[0].files[0];
+        if (!reset && !file) {
+            return;
+        }
+        if (!reset && file.size > ${branding.MAX_LOGO_BYTES}) {
+            logoStatus.text('The logo must be ${format(branding.MAX_LOGO_BYTES, ',')} bytes or smaller.');
+            return;
+        }
+
+        var data = new FormData();
+        if (reset) {
+            data.append('reset', '1');
+        } else {
+            data.append('logo', file);
+        }
+        uploadLogo.add(resetLogo).add(logoFile).prop('disabled', true);
+        logoStatus.text(reset ? 'Restoring the default logo…' : 'Uploading logo…');
+        $.ajax({
+            url: 'update_branding_logo',
+            type: 'POST',
+            data: data,
+            processData: false,
+            contentType: false,
+            dataType: 'json'
+        }).done(function (response) {
+            hasCustomLogo = Boolean(response.logo_url);
+            $('#app-brand-logo, #branding-logo-preview').each(function () {
+                this.src = response.logo_url || this.dataset.defaultLogo;
+            });
+            logoFile.val('');
+            logoStatus.text(reset ? 'Default logo restored.' : 'Custom logo saved.');
+        }).fail(function (xhr) {
+            logoStatus.text((xhr.responseJSON && xhr.responseJSON.message) || 'Unable to update the logo.');
+        }).always(function () {
+            logoFile.prop('disabled', false);
+            uploadLogo.prop('disabled', !logoFile[0].files.length);
+            resetLogo.prop('disabled', !hasCustomLogo);
+        });
+    }
+
+    uploadLogo.on('click', function () { updateBrandingLogo(false); });
+    resetLogo.on('click', function () { updateBrandingLogo(true); });
+
     configForm.change(function () {
         settingsChanged = true;
     });

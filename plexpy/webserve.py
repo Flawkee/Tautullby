@@ -51,6 +51,7 @@ if sys.version_info >= (3, 6):
 import plexpy
 from plexpy import activity_pinger
 from plexpy import activity_processor
+from plexpy import branding
 from plexpy import common
 from plexpy import config
 from plexpy import database
@@ -133,6 +134,7 @@ def serve_template(template_name, **kwargs):
     try:
         template = TEMPLATE_LOOKUP.get_template(template_name)
         return template.render(http_root=http_root, server_name=server_name, cache_param=cache_param,
+                               branding_logo=branding.web_logo_url(),
                                _session=_session, _csrf_token=_csrf_token, **kwargs)
     except Exception as e:
         logger.exception("WebUI :: Mako template render error: %s" % e)
@@ -3419,6 +3421,42 @@ class WebInterface(object):
             settings_dict[key] = json.dumps(settings_dict[key])
 
         return serve_template(template_name="settings.html", title="Settings", config=settings_dict)
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['GET', 'HEAD'])
+    @cherrypy.config(**{'tools.nopwgate.on': False, 'tools.auth_basic.on': False,
+                        'tools.auth.on': False, 'tools.sessions.on': False})
+    def branding_logo(self, v=None):
+        png = branding.read_logo()
+        if not png:
+            raise cherrypy.HTTPError(404)
+        cherrypy.response.headers['Content-Type'] = 'image/png'
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        return png
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @cherrypy.config(**{'request.body.maxbytes': branding.MAX_LOGO_BYTES + 4096})
+    @requireAuth(member_of("admin"))
+    def update_branding_logo(self, logo=None, reset='0'):
+        try:
+            if reset == '1':
+                branding.reset_logo()
+            else:
+                upload = getattr(logo, 'file', None)
+                if upload is None:
+                    raise ValueError('Choose a PNG logo to upload.')
+                branding.save_logo(upload.read(branding.MAX_LOGO_BYTES + 1))
+        except ValueError as exc:
+            cherrypy.response.status = 400
+            return {'message': str(exc)}
+        except OSError:
+            logger.exception('Unable to update the custom branding logo.')
+            cherrypy.response.status = 500
+            return {'message': 'Unable to update the logo. Check the Tautullby logs.'}
+
+        return {'logo_url': branding.web_logo_url()}
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])

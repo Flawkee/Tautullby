@@ -1,4 +1,5 @@
 <%!
+    from plexpy.branding import newsletter_logo
     from plexpy.newsletter_delivery import image_base
 
     STATIC_ASSETS = 'https://raw.githubusercontent.com/Flawkee/Tautullby/HEAD/data/interfaces/default/'
@@ -102,7 +103,7 @@
                     <table role="presentation" class="newsletter-header" align="center" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:auto;max-width:100%;margin:0 auto;">
                         <tr>
                             <td valign="middle" style="padding:8px 10px 8px 0;vertical-align:middle;">
-                                <img class="header-img" src="${assets}images/newsletter/newsletter-logo.png" alt="" width="60" height="60" style="display:block;border:0;width:60px;height:60px;">
+                                <img class="header-img" src="${newsletter_logo() or assets + 'images/newsletter/newsletter-logo.png'}" alt="" width="60" height="60" style="display:block;border:0;width:60px;height:60px;">
                             </td>
                             <td valign="middle" class="newsletter-title" style="vertical-align:middle;color:#ffffff;font-size:30px;line-height:1.2;text-align:left;overflow-wrap:anywhere;word-break:break-word;">
                                 <strong>${parameters['server_name']}</strong> Newsletter

@@ -1,0 +1,7 @@
+% if branding_logo:
+    <link rel="icon" type="image/png" href="${branding_logo}">
+% else:
+    <link rel="icon" type="image/png" sizes="32x32" href="${http_root}images/favicon/favicon-32x32.png${cache_param}">
+    <link rel="icon" type="image/png" sizes="16x16" href="${http_root}images/favicon/favicon-16x16.png${cache_param}">
+    <link rel="shortcut icon" href="${http_root}images/favicon/favicon.ico${cache_param}">
+% endif

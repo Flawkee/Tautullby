@@ -50,16 +50,14 @@
     ${next.headIncludes()}
 
     <!-- Favicons -->
-    <link rel="icon" type="image/png" sizes="32x32" href="${http_root}images/favicon/favicon-32x32.png${cache_param}">
-    <link rel="icon" type="image/png" sizes="16x16" href="${http_root}images/favicon/favicon-16x16.png${cache_param}">
-    <link rel="shortcut icon" href="${http_root}images/favicon/favicon.ico${cache_param}">
+    <%include file="branding_favicons.html"/>
 
     <!-- ICONS -->
     <!-- Android -->
     <link rel="manifest" href="${http_root}images/favicon/manifest.json?v=2.9.0" crossorigin="use-credentials">
     <meta name="theme-color" content="#282a2d">
     <!-- Apple -->
-    <link rel="apple-touch-icon" sizes="180x180" href="${http_root}images/favicon/apple-touch-icon.png${cache_param}">
+    <link rel="apple-touch-icon" href="${branding_logo or http_root + 'images/favicon/apple-touch-icon.png' + cache_param}">
     <link rel="mask-icon" href="${http_root}images/favicon/safari-pinned-tab.svg?v=2.6.0" color="#282a2d">
     <meta name="apple-mobile-web-app-title" content="Tautullby">
     <!-- Microsoft -->
@@ -116,7 +114,8 @@
                     <span class="icon-bar"></span>
                 </button>
                 <a class="navbar-brand" href="home" title="Tautullby">
-                    <img src="${http_root}images/logo-tautulli-45.png${cache_param}" height="45" alt="Tautullby">
+                    <% default_logo = http_root + 'images/logo-tautulli-45.png' + cache_param %>
+                    <img id="app-brand-logo" src="${branding_logo or default_logo}" data-default-logo="${default_logo}" height="45" alt="Tautullby">
                 </a>
             </div>
             <div class="collapse navbar-collapse navbar-right" id="navbar-collapse-1">

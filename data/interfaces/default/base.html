@@ -1,9 +1,9 @@
 <%
-    import plexpy
-    from plexpy.webauth import tautulli_login_disabled
-    from plexpy import libraries, users, version
-    from plexpy.helpers import anon_url
-    from plexpy.notifiers import BROWSER_NOTIFIERS
+    import tautullby
+    from tautullby.webauth import tautullby_login_disabled
+    from tautullby import libraries, users, version
+    from tautullby.helpers import anon_url
+    from tautullby.notifiers import BROWSER_NOTIFIERS
 
     has_archived = _session['user_group'] == 'admin' and bool(users.Users().get_archived_user_ids() or
                                                               libraries.Libraries().get_archived_section_ids())
@@ -27,7 +27,7 @@
     <link href="${http_root}css/pnotify.custom.min.css" rel="stylesheet" />
     <link href="${http_root}css/selectize.bootstrap3.css" rel="stylesheet" />
     <link href="${http_root}css/selectize.min.css" rel="stylesheet" />
-    <link href="${http_root}css/tautulli.css${cache_param}" rel="stylesheet">
+    <link href="${http_root}css/tautullby.css${cache_param}" rel="stylesheet">
     <link href="${http_root}css/opensans.min.css" rel="stylesheet">
     <link href="${http_root}css/font-awesome.all.min.css" rel="stylesheet">
     <link href="${http_root}css/font-awesome.v4-shims.min.css" rel="stylesheet">
@@ -69,33 +69,33 @@
 <div class="container">
     <div id="ajaxMsg" class="ajaxMsg"></div>
     % if _session['user_group'] == 'admin':
-    <% token_bad = plexpy.plextv_token_is_bad() %>
+    <% token_bad = tautullby.emby_accounts_token_is_bad() %>
     <div id="token_error_bar"${'' if token_bad else ' style="display: none;"'|n}>
         <i class="fa fa-exclamation-triangle"></i> Your Emby API key is no longer valid.<br>
-        Please <a href="${http_root}settings#tabs_tabs-plex_media_server" data-tab-destination="plex_media_server" data-target="pms_token">update the API key</a>.
+        Please <a href="${http_root}settings#tabs_tabs-emby_media_server" data-tab-destination="emby_media_server" data-target="pms_token">update the API key</a>.
     </div>
     % if token_bad:
     <div id="updatebar" style="display: none;"></div>
-    % elif plexpy.CONFIG.CHECK_GITHUB and plexpy.UPDATE_AVAILABLE is not False:
+    % elif tautullby.CONFIG.CHECK_GITHUB and tautullby.UPDATE_AVAILABLE is not False:
     <div id="updatebar" style="display: none;">
-        % if plexpy.UPDATE_AVAILABLE is None:
+        % if tautullby.UPDATE_AVAILABLE is None:
         You are running an unknown version of Tautullby.<br />
-        % elif plexpy.UPDATE_AVAILABLE == 'release':
-        A <a href="${anon_url('https://github.com/%s/%s/releases/tag/%s' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO, plexpy.LATEST_RELEASE))}" target="_blank" rel="noreferrer">
-        new release (${plexpy.LATEST_RELEASE})</a> of Tautullby is available!<br />
-        % elif plexpy.UPDATE_AVAILABLE == 'commit':
-        A <a href="${anon_url('https://github.com/%s/%s/compare/%s...%s' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO, plexpy.CURRENT_VERSION, plexpy.LATEST_VERSION))}" target="_blank" rel="noreferrer">
+        % elif tautullby.UPDATE_AVAILABLE == 'release':
+        A <a href="${anon_url('https://github.com/%s/%s/releases/tag/%s' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO, tautullby.LATEST_RELEASE))}" target="_blank" rel="noreferrer">
+        new release (${tautullby.LATEST_RELEASE})</a> of Tautullby is available!<br />
+        % elif tautullby.UPDATE_AVAILABLE == 'commit':
+        A <a href="${anon_url('https://github.com/%s/%s/compare/%s...%s' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO, tautullby.CURRENT_VERSION, tautullby.LATEST_VERSION))}" target="_blank" rel="noreferrer">
         newer version</a> of Tautullby is available!<br />
-        You are ${plexpy.COMMITS_BEHIND} commit${'s' if plexpy.COMMITS_BEHIND > 1 else ''} behind.<br />
+        You are ${tautullby.COMMITS_BEHIND} commit${'s' if tautullby.COMMITS_BEHIND > 1 else ''} behind.<br />
         % endif
-        % if plexpy.INSTALL_TYPE == 'docker':
+        % if tautullby.INSTALL_TYPE == 'docker':
         Update your Docker container or <a href="#" id="updateDismiss">Dismiss</a>
-        % elif plexpy.INSTALL_TYPE == 'snap':
+        % elif tautullby.INSTALL_TYPE == 'snap':
         Update your Snap package or <a href="#" id="updateDismiss">Dismiss</a>
-        % elif plexpy.INSTALL_TYPE == 'flatpak':
+        % elif tautullby.INSTALL_TYPE == 'flatpak':
         Update your Flatpak or <a href="#" id="updateDismiss">Dismiss</a>
-        % elif plexpy.INSTALL_TYPE in ('windows', 'macos'):
-        <a href="${anon_url('https://github.com/%s/%s/releases/tag/%s' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO, plexpy.LATEST_RELEASE))}" target="_blank" rel="noreferrer">Download</a> and install the latest version or <a href="#" id="updateDismiss">Dismiss</a>
+        % elif tautullby.INSTALL_TYPE in ('windows', 'macos'):
+        <a href="${anon_url('https://github.com/%s/%s/releases/tag/%s' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO, tautullby.LATEST_RELEASE))}" target="_blank" rel="noreferrer">Download</a> and install the latest version or <a href="#" id="updateDismiss">Dismiss</a>
         % else:
         <a href="#" id="updateNow">Update</a> or <a href="#" id="updateDismiss">Dismiss</a>
         % endif
@@ -114,7 +114,7 @@
                     <span class="icon-bar"></span>
                 </button>
                 <a class="navbar-brand" href="home" title="Tautullby">
-                    <% default_logo = http_root + 'images/logo-tautulli-45.png' + cache_param %>
+                    <% default_logo = http_root + 'images/logo-tautullby-45.png' + cache_param %>
                     <img id="app-brand-logo" src="${branding_logo or default_logo}" data-default-logo="${default_logo}" height="45" alt="Tautullby">
                 </a>
             </div>
@@ -180,13 +180,13 @@
                             <li role="separator" class="divider"></li>
                             <li><a href="https://ko-fi.com/flawkee" target="_blank" rel="noopener noreferrer"><i class="fa fa-fw fa-heart"></i> Support on Ko-fi</a></li>
                             <li role="separator" class="divider"></li>
-                            % if plexpy.CONFIG.CHECK_GITHUB:
+                            % if tautullby.CONFIG.CHECK_GITHUB:
                             <li><a href="#" id="nav-update"><i class="fa fa-fw fa-arrow-alt-circle-up"></i> Check for Updates</a></li>
                             % endif
                             <li><a href="#" id="nav-restart"><i class="fa fa-fw fa-refresh"></i> Restart</a></li>
                             <li><a href="#" id="nav-shutdown"><i class="fa fa-fw fa-power-off"></i> Shutdown</a></li>
                             % else:
-                            % if not tautulli_login_disabled():
+                            % if not tautullby_login_disabled():
                             <li><a href="#" data-target="#admin-login-modal" data-toggle="modal"><i class="fa fa-fw fa-lock"></i> Admin Login</a></li>
                             <li role="separator" class="divider"></li>
                             % endif
@@ -211,7 +211,7 @@ ${next.headerIncludes()}
 ${next.modalIncludes()}
 
 % if _session['user_group'] != 'admin':
-% if not tautulli_login_disabled():
+% if not tautullby_login_disabled():
 <div id="admin-login-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="admin-login-modal">
     <div class="modal-dialog" role="document">
         <div class="modal-content">

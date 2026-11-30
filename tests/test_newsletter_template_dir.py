@@ -5,7 +5,7 @@ The saved newsletter would otherwise load as a template on the next send.
 
 import pytest
 
-from plexpy import newsletters
+from tautullby import newsletters
 
 
 @pytest.fixture
@@ -30,8 +30,8 @@ def lookup_dir(monkeypatch, custom):
             raise RuntimeError("stop")
 
     monkeypatch.setattr(newsletters, "TemplateLookup", FakeLookup)
-    plexpy_config = newsletters.plexpy.CONFIG
-    plexpy_config.NEWSLETTER_CUSTOM_DIR = str(custom)
+    tautullby_config = newsletters.tautullby.CONFIG
+    tautullby_config.NEWSLETTER_CUSTOM_DIR = str(custom)
     newsletters.serve_template("recently_added.html")
     return seen[0]
 
@@ -84,12 +84,20 @@ def test_refusal_logs_an_error(dirs, monkeypatch):
     assert len(calls) == 1 and "overlaps" in calls[0][0]
 
 
-def test_symlink_and_dotdot_are_refused(dirs, monkeypatch, tmp_path):
+def test_symlink_is_refused(dirs, monkeypatch, tmp_path):
     out, _ = dirs
     link = tmp_path / "link"
-    link.symlink_to(out)
+    try:
+        link.symlink_to(out, target_is_directory=True)
+    except OSError as error:
+        if getattr(error, "winerror", None) != 1314:
+            raise
+        pytest.skip("Creating a symbolic link requires permission on this Windows host")
 
     assert lookup_dir(monkeypatch, link) != str(link)
+
+
+def test_dotdot_is_refused(dirs, monkeypatch, tmp_path):
     dotdot = str(tmp_path / "custom" / ".." / "out")
     assert lookup_dir(monkeypatch, dotdot) != dotdot
 

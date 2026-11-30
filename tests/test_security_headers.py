@@ -3,7 +3,7 @@ import re
 import cherrypy
 import pytest
 
-from plexpy import webstart
+from tautullby import webstart
 
 from tests.test_archive_users import library, seeded, web_pages  # noqa: F401  (fixtures)
 
@@ -28,7 +28,7 @@ def test_x_frame_options_defaults_to_sameorigin(app_config, response_headers):
 
 
 def test_x_frame_options_comes_from_the_config(app_config, response_headers):
-    # Reverse proxy setups that frame Tautulli from another origin need to
+    # Reverse proxy setups that frame Tautullby from another origin need to
     # widen this, which is why it moved out of the hard coded header list.
     app_config.X_FRAME_OPTIONS = 'ALLOW-FROM https://example.com'
 

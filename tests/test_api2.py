@@ -1,5 +1,5 @@
 """Regression tests for API2.sql()'s database-backup freshness check
-(plexpy/api2.py, ~line 320-335).
+(tautullby/api2.py, ~line 320-335).
 
 The check decides whether ``sql`` must trigger a fresh backup before running
 a raw query: it should back up only when BACKUP_DIR has no backup newer than
@@ -19,7 +19,7 @@ import time
 
 import pytest
 
-from plexpy.api2 import API2
+from tautullby.api2 import API2
 
 DAY = 86400
 
@@ -69,7 +69,7 @@ def test_only_stale_zip_backup_triggers_backup(sql_api, monkeypatch):
     # The file's real ctime is "now"; push the code's notion of "now" forward
     # two days so that ctime reads as older than the 24h window.
     real_now = time.time()
-    monkeypatch.setattr("plexpy.api2.time.time", lambda: real_now + 2 * DAY)
+    monkeypatch.setattr("tautullby.api2.time.time", lambda: real_now + 2 * DAY)
 
     api.sql(query="SELECT 1")
 
@@ -96,7 +96,7 @@ def test_stale_plus_fresh_zip_suppresses_backup(sql_api, monkeypatch):
             return real_now - 2 * DAY
         return real_now
 
-    monkeypatch.setattr("plexpy.api2.os.path.getctime", fake_getctime)
+    monkeypatch.setattr("tautullby.api2.os.path.getctime", fake_getctime)
 
     api.sql(query="SELECT 1")
 
@@ -131,7 +131,7 @@ def test_sql_returns_query_result(sql_api):
     ("", "desc", ["third", "second", "first"]),
 ])
 def test_get_logs_sort_keeps_the_order(app_config, tmp_path, sort, order, msgs):
-    (tmp_path / "tautulli.log").write_text(
+    (tmp_path / "tautullby.log").write_text(
         "2026-01-01 00:00:01 - INFO :: MainThread : first\n"
         "2026-01-01 00:00:02 - WARNING :: MainThread : second\n"
         "2026-01-01 00:00:03 - DEBUG :: MainThread : third\n", encoding="utf-8")

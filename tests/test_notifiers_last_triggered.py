@@ -4,7 +4,7 @@ A join with GROUP BY read every notify_log row. It took about 5 s for
 875,205 rows, and the settings Notification Agents table waited for it.
 """
 
-from plexpy import notifiers
+from tautullby import notifiers
 
 
 def add_notifiers(db, count):

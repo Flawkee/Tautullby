@@ -8,8 +8,8 @@ import json
 import cherrypy
 import pytest
 
-from plexpy import webserve  # noqa: F401  (registers the handlers on API2)
-from plexpy.api2 import API2
+from tautullby import webserve  # noqa: F401  (registers the handlers on API2)
+from tautullby.api2 import API2
 
 
 @pytest.fixture

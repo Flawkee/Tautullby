@@ -3,10 +3,11 @@ from queue import Queue
 
 import pytest
 
-import plexpy
-from plexpy import activity_pinger, activity_processor, common, helpers, webserve
-from plexpy.emby_users import emby_user_id
-from plexpy.pmsconnect import PmsConnect
+import tautullby
+from tautullby import activity_pinger, activity_processor, common, helpers, webserve
+from tautullby.emby_users import emby_user_id
+from tautullby.media_objects import EmbyObjects
+from tautullby.pmsconnect import PmsConnect
 
 
 NATIVE_USER_ID = 'e9874f4d-75bc-4501-b959-1a4ee0d874ac'
@@ -42,6 +43,31 @@ FOLDER = {
     'CollectionType': 'movies',
     'Locations': ['/media/movies'],
 }
+
+
+def test_export_objects_read_media_and_stream_details_from_emby(app_config, monkeypatch):
+    def get(backend, path, **params):
+        if path == '/Library/VirtualFolders':
+            return [FOLDER]
+        if path == '/Items':
+            return {'Items': [MOVIE], 'TotalRecordCount': 1}
+        if path == '/Items/143/Images':
+            return [{'ImageType': 'Primary'}]
+        raise AssertionError(path)
+
+    monkeypatch.setattr(PmsConnect, '_get', get)
+    backend = PmsConnect()
+    server = EmbyObjects(backend)
+    item = server.item('143')
+    assert item.title == 'Example movie'
+    assert item.locations == [MOVIE['Path']]
+    part = item.media[0].parts[0]
+    assert part.videoStreams()[0].codec == 'hevc'
+    assert part.audioStreams()[0].default
+    assert part.subtitleStreams()[0].codec == 'srt'
+    assert item.genres[0].tag == 'Drama'
+    assert item.thumbUrl.endswith('/Items/143/Images/Primary?tag=img123')
+    assert item.posters()[0].provider == 'emby'
 
 
 def test_playback_retains_history_and_integration_fields(app_db, app_config, monkeypatch, tmp_path):
@@ -168,7 +194,7 @@ def tracked_playback(app_db, app_config, monkeypatch, tmp_path):
     app_db.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type) "
                   "VALUES ('emby-server', 14, 'Movies', 'movie')")
     queue = Queue()
-    monkeypatch.setattr(plexpy, 'NOTIFY_QUEUE', queue)
+    monkeypatch.setattr(tautullby, 'NOTIFY_QUEUE', queue)
     clock = [1_800_000_000]
     monkeypatch.setattr(helpers, 'timestamp', lambda: clock[0])
     session = {'Id': NATIVE_SESSION_ID, 'UserId': NATIVE_USER_ID, 'UserName': 'example-user',

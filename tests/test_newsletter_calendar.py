@@ -10,12 +10,12 @@ import arrow
 import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 
-import plexpy
-from plexpy import newsletter_delivery as delivery
-from plexpy import newsletter_handler as handler
-from plexpy import newsletter_reporting as reporting
-from plexpy import newsletters, notifiers, webserve
-from plexpy.emby_users import emby_user_id
+import tautullby
+from tautullby import newsletter_delivery as delivery
+from tautullby import newsletter_handler as handler
+from tautullby import newsletter_reporting as reporting
+from tautullby import newsletters, notifiers, webserve
+from tautullby.emby_users import emby_user_id
 
 
 ANCHOR = arrow.get('2026-11-30T10:00:00+02:00')
@@ -25,9 +25,9 @@ VIEWER = emby_user_id(NATIVE)
 
 @pytest.fixture
 def setup(app_config, app_db, tmp_path, monkeypatch):
-    monkeypatch.setattr(plexpy, 'PROG_DIR', str(Path(__file__).resolve().parents[1]))
-    monkeypatch.setattr(plexpy, 'HTTP_ROOT', '/')
-    monkeypatch.setattr(plexpy, 'SYS_TIMEZONE', timezone.utc)
+    monkeypatch.setattr(tautullby, 'PROG_DIR', str(Path(__file__).resolve().parents[1]))
+    monkeypatch.setattr(tautullby, 'HTTP_ROOT', '/')
+    monkeypatch.setattr(tautullby, 'SYS_TIMEZONE', timezone.utc)
     app_config.HTTP_BASE_URL = 'https://reports.example.test'
     app_config.HTTP_HOST = '127.0.0.1'
     app_config.NEWSLETTER_DIR = str(tmp_path)
@@ -148,7 +148,7 @@ def test_calendar_test_and_scheduled_delivery(setup, monkeypatch, kind, content)
 
 
 def test_catch_up_uses_emby_watched_status_and_sends_each_episode_once(setup, monkeypatch):
-    monkeypatch.setattr(plexpy.CONFIG, 'NEWSLETTER_SELF_HOSTED', True)
+    monkeypatch.setattr(tautullby.CONFIG, 'NEWSLETTER_SELF_HOSTED', True)
     newsletter_id = newsletters.add_newsletter_config(newsletters.AGENT_IDS['catch_up'])
     other_id = newsletters.add_newsletter_config(newsletters.AGENT_IDS['catch_up'])
     add_play(setup, 10, VIEWER, 19, 'episode', 1000, 600, series=9)

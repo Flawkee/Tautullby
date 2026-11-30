@@ -1,7 +1,7 @@
 {
-    "name": "Tautullby: Monitor your Plex Media Server",
+    "name": "Tautullby: Monitor your Emby Media Server",
     "short_name": "Tautullby",
-    "Description": "A Python based monitoring and tracking tool for Plex Media Server.",
+    "Description": "A Python based monitoring and tracking tool for Emby Media Server.",
     "start_url": "../../",
     "scope": "../../",
     "icons": [

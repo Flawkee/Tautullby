@@ -7,7 +7,7 @@ __pycache__
 *.pyproj
 *.sln
 
-# PlexPy files #
+# Tautullby files #
 ######################
 *.log
 *.db*
@@ -33,6 +33,7 @@ sessions/*
 version.txt
 branch.txt
 .TEST
+.upgrade-backup/
 
 # HTTPS Cert/Key #
 ##################

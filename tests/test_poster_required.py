@@ -1,6 +1,6 @@
 """Media notifications build the poster only when an enabled notifier uses it.
 
-Building the poster fetches the image from Plex and uploads it to the image
+Building the poster fetches the image from Emby and uploads it to the image
 host. A notifier uses the poster through an agent setting, or when its text,
 custom conditions, MQTT topic, or IFTTT value3 name poster_url or poster_title.
 """
@@ -11,9 +11,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import plexpy
-from plexpy import notification_handler
-from plexpy import notifiers
+import tautullby
+from tautullby import notification_handler
+from tautullby import notifiers
 
 
 def make_notifier(agent_name, config=None, **kwargs):
@@ -46,7 +46,7 @@ def required(notifier_id, notify_action='on_play'):
     ("ntfy", {"incl_poster": 0}, False),
     ("twitter", {"incl_poster": 1}, True),
     ("twitter", {"incl_poster": 0}, False),
-    # These agents send poster_thumb from Plex or no poster at all
+    # These agents send poster_thumb from Emby or no poster at all
     ("pushover", {"incl_poster": 1}, False),
     ("pushbullet", {"incl_poster": 1}, False),
     ("telegram", {"incl_poster": 1}, False),
@@ -63,8 +63,8 @@ def test_agent_setting(app_db, agent_name, config, expected):
     ("pushover", {}, {"on_stop_body": "{poster_url}"}, False),
     ("pushover", {}, {"custom_conditions": json.dumps(
         [{"parameter": "poster_url", "operator": "is not", "value": ["x"]}])}, True),
-    ("mqtt", {"topic": "tautulli/{poster_title}"}, {}, True),
-    ("mqtt", {"topic": "tautulli/{action}"}, {}, False),
+    ("mqtt", {"topic": "tautullby/{poster_title}"}, {}, True),
+    ("mqtt", {"topic": "tautullby/{action}"}, {}, False),
     ("ifttt", {"value3": "poster_url"}, {}, True),
     ("ifttt", {"value3": "title"}, {}, False),
     ("webhook", {}, {"on_play_body": '{"poster": "{poster_url}"}'}, True),
@@ -90,7 +90,7 @@ def harness(app_db, app_config, monkeypatch):
     monkeypatch.setattr(notification_handler.activity_processor, "ActivityProcessor", activity)
     monkeypatch.setattr(notification_handler.helpers, "pms_name", lambda: "Server")
     monkeypatch.setattr(notification_handler, "get_img_info", get_img_info)
-    monkeypatch.setattr(plexpy, "NOTIFY_QUEUE", notify_queue)
+    monkeypatch.setattr(tautullby, "NOTIFY_QUEUE", notify_queue)
     return get_img_info, notify_queue
 
 

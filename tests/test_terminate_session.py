@@ -1,16 +1,16 @@
-"""terminate_session ends only the stream that session_key and session_id both name in Plex.
+"""terminate_session ends only the stream that session_key and session_id both name in Emby.
 
 A session_key of one stream with the session_id of another ended the session_id stream.
-The pair is checked against the live Plex sessions, because the stored session_id can be stale or blank.
+The pair is checked against the live Emby sessions, because the stored session_id can be stale or blank.
 """
 
 import json
 
 import pytest
 
-from plexpy import plextv, pmsconnect
-from plexpy import webserve  # noqa: F401  (registers the handlers on API2)
-from plexpy.api2 import API2
+from tautullby import emby_accounts, pmsconnect
+from tautullby import webserve  # noqa: F401  (registers the handlers on API2)
+from tautullby.api2 import API2
 
 LIVE = [{"session_key": "1", "session_id": "stream-A"},
         {"session_key": "3", "session_id": "stream-C"},
@@ -25,11 +25,11 @@ class Ok:
 def terminate(app_db, app_config, monkeypatch):
     app_config.API_ENABLED = 1
     app_config.API_KEY = "a" * 32
-    # Key 2 ended in Plex. Keys 3 and 4 hold a stale and a blank session_id.
+    # Key 2 ended in Emby. Keys 3 and 4 hold a stale and a blank session_id.
     app_db.action("INSERT INTO sessions (session_key, session_id, rating_key) "
                   "VALUES (1, 'stream-A', 10), (2, 'stream-B', 20), (3, 'old-C', 30), (4, '', 40)")
     ended = []
-    monkeypatch.setattr(plextv.PlexTV, "get_plexpass_status", lambda self: True)
+    monkeypatch.setattr(emby_accounts.EmbyAccounts, "get_emby_premiere_status", lambda self: True)
     monkeypatch.setattr(pmsconnect.PmsConnect, "get_current_activity", lambda self, session_key=None: {
         "sessions": [s for s in LIVE if s["session_key"] == str(session_key)]})
     monkeypatch.setattr(pmsconnect.PmsConnect, "get_sessions_terminate",
@@ -65,7 +65,7 @@ def test_live_pair_ends_the_stream(terminate, kwargs, stream):
     assert terminate(**kwargs) == ("success", "Session terminated.", [stream])
 
 
-def test_unreachable_plex_refuses_the_pair(terminate, monkeypatch):
+def test_unreachable_emby_refuses_the_pair(terminate, monkeypatch):
     # get_current_activity answers [] when it cannot read /status/sessions.
     monkeypatch.setattr(pmsconnect.PmsConnect, "get_current_activity", lambda self, session_key=None: [])
     message = "Failed to terminate session: Invalid session_key (1) or session_id (stream-A)."

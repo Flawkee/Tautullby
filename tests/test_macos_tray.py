@@ -1,7 +1,7 @@
 import signal
 
-import plexpy
-from plexpy import macos
+import tautullby
+from tautullby import macos
 
 
 def test_tray_routes_sigterm_through_the_run_loop(monkeypatch):
@@ -26,9 +26,9 @@ def test_tray_routes_sigterm_through_the_run_loop(monkeypatch):
 
 
 def test_sigterm_handler_quits_like_the_menu_item(monkeypatch):
-    monkeypatch.setattr(plexpy, "SIGNAL", None)
+    monkeypatch.setattr(tautullby, "SIGNAL", None)
     tray = object.__new__(macos.MacOSSystemTray)
 
     tray.tray_quit(signal.SIGTERM)
 
-    assert plexpy.SIGNAL == "shutdown"
+    assert tautullby.SIGNAL == "shutdown"

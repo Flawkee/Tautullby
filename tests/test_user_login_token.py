@@ -6,8 +6,8 @@ logout_user_session API command trusts that value, so it answered
 "Unable to logout user session." after it had cleared the token.
 """
 
-from plexpy.users import Users
-from plexpy import webserve
+from tautullby.users import Users
+from tautullby import webserve
 
 
 def insert_login(app_db, jwt_token, user_id=0, user="Local"):

@@ -16,10 +16,10 @@ import json
 
 import pytest
 
-import plexpy.session
-from plexpy import datafactory
-from plexpy import webserve  # noqa: F401  (registers the handlers on API2)
-from plexpy.api2 import API2
+import tautullby.session
+from tautullby import datafactory
+from tautullby import webserve  # noqa: F401  (registers the handlers on API2)
+from tautullby.api2 import API2
 
 from tests.test_history_table import seed_history
 
@@ -31,7 +31,7 @@ def stream_details(row_id):
 @pytest.fixture
 def guest_bob(app_db, monkeypatch):
     seed_history(app_db)
-    monkeypatch.setattr(plexpy.session, "get_session_user_id", lambda: "2")
+    monkeypatch.setattr(tautullby.session, "get_session_user_id", lambda: "2")
     return app_db
 
 

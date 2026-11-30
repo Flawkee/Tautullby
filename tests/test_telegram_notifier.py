@@ -1,6 +1,6 @@
 import pytest
 
-from plexpy import notifiers
+from tautullby import notifiers
 
 
 class FakePrettyMetadata:

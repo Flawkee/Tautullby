@@ -8,8 +8,8 @@ import_database once required "app", so the API always answered
 import json
 import threading
 
-from plexpy import webserve  # noqa: F401  (registers import_database on API2)
-from plexpy.api2 import API2
+from tautullby import webserve  # noqa: F401  (registers import_database on API2)
+from tautullby.api2 import API2
 
 
 def test_api_import_database_reaches_validation(app_config, tmp_path, monkeypatch):
@@ -61,6 +61,6 @@ def test_api_import_database_passes_arguments_to_import(app_config, tmp_path, mo
     assert response["result"] == "success"
     assert len(started) == 1
     target, kwargs = started[0]
-    assert target is webserve.database.import_tautulli_db
+    assert target is webserve.database.import_tautullby_db
     assert kwargs["method"] == "overwrite"
     assert kwargs["backup"] is True

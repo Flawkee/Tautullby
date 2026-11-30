@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-import plexpy
-from plexpy import activity_pinger, config, logger, plextv, webserve, webstart
+import tautullby
+from tautullby import activity_pinger, config, logger, emby_accounts, webserve, webstart
 
 WELCOME = Path(__file__).resolve().parent.parent / "data/interfaces/default/welcome.html"
 
@@ -21,10 +21,10 @@ def web(app_config, monkeypatch):
             pass
 
     monkeypatch.setattr(logger, "initLogger", lambda **kw: None)
-    monkeypatch.setattr(plexpy, "initialize_scheduler", lambda: None)
+    monkeypatch.setattr(tautullby, "initialize_scheduler", lambda: None)
     monkeypatch.setattr(webstart, "restart", lambda: None)
     monkeypatch.setattr(activity_pinger, "connect_server", lambda **kw: None)
-    monkeypatch.setattr(plextv, "get_server_resources", lambda **kw: None)
+    monkeypatch.setattr(emby_accounts, "get_server_resources", lambda **kw: None)
     monkeypatch.setattr(webserve.threading, "Thread", Quiet)
     return webserve.WebInterface()
 

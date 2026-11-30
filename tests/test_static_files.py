@@ -13,8 +13,8 @@ import time
 import cherrypy
 import pytest
 
-import plexpy
-from plexpy import webserve, webstart
+import tautullby
+from tautullby import webserve, webstart
 
 
 class Mounted(Exception):
@@ -29,9 +29,9 @@ def static_config(app_config, monkeypatch):
         _captured.update(config)
         raise Mounted
 
-    monkeypatch.setattr(plexpy, "PROG_DIR", os.path.dirname(os.path.dirname(plexpy.__file__)))
-    monkeypatch.setattr(plexpy, "HTTP_ROOT", plexpy.HTTP_ROOT)
-    monkeypatch.setattr(plexpy, "AUTH_ENABLED", plexpy.AUTH_ENABLED)
+    monkeypatch.setattr(tautullby, "PROG_DIR", os.path.dirname(os.path.dirname(tautullby.__file__)))
+    monkeypatch.setattr(tautullby, "HTTP_ROOT", tautullby.HTTP_ROOT)
+    monkeypatch.setattr(tautullby, "AUTH_ENABLED", tautullby.AUTH_ENABLED)
     monkeypatch.setattr(cherrypy.tree, "mount", mount)
     monkeypatch.setattr(cherrypy.config, "update", lambda *args, **kwargs: None)
 
@@ -86,15 +86,15 @@ IMAGE_ROUTES = {
 
 @pytest.fixture(params=sorted(IMAGE_ROUTES))
 def image_route(request, monkeypatch):
-    monkeypatch.setattr(plexpy, "PROG_DIR", os.path.dirname(os.path.dirname(plexpy.__file__)))
+    monkeypatch.setattr(tautullby, "PROG_DIR", os.path.dirname(os.path.dirname(tautullby.__file__)))
     return IMAGE_ROUTES[request.param]
 
 
 def test_image_routes_serve_a_file_in_the_images_folder(image_route):
-    with open(os.path.join(plexpy.PROG_DIR, "data/interfaces/default/images/logo.png"), "rb") as f:
+    with open(os.path.join(tautullby.PROG_DIR, "data/interfaces/default/images/logo.png"), "rb") as f:
         assert b"".join(image_route("images", "logo.png")) == f.read()
 
 
-@pytest.mark.parametrize("path", [("..", "base.html"), ("..", "..", "..", "..", "plexpy", "__init__.py")])
+@pytest.mark.parametrize("path", [("..", "base.html"), ("..", "..", "..", "..", "tautullby", "__init__.py")])
 def test_image_routes_refuse_a_file_outside_the_images_folder(image_route, path):
     assert image_route("images", *path) is None

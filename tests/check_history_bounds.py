@@ -10,7 +10,7 @@ This runs each shape both ways and compares the responses. It builds its
 own database covering the awkward cases, or takes one with --db.
 
     python3 tests/check_history_bounds.py
-    python3 tests/check_history_bounds.py --db /path/to/tautulli.db --max 40
+    python3 tests/check_history_bounds.py --db /path/to/tautullby.db --max 40
 
 It exits non-zero when a shape mismatches.
 """
@@ -28,38 +28,38 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def bootstrap(db_file, root):
-    """Bring up enough of Tautulli to call the data factory."""
+    """Bring up enough of Tautullby to call the data factory."""
     sys.path.insert(0, os.path.join(root, 'lib'))
     sys.path.insert(0, root)
 
-    import plexpy
-    from plexpy import config, logger
+    import tautullby
+    from tautullby import config, logger
 
-    plexpy.CONFIG = config.Config(
+    tautullby.CONFIG = config.Config(
         tempfile.NamedTemporaryFile(suffix='.ini', delete=False).name)
-    plexpy.CONFIG.GROUP_HISTORY_TABLES = 1
-    plexpy.CONFIG.HISTORY_TABLE_ACTIVITY = 1
-    plexpy.DATA_DIR = os.path.dirname(os.path.abspath(db_file))
-    plexpy.DB_FILE = os.path.abspath(db_file)
-    plexpy.INIT_LOCK = threading.Lock()
+    tautullby.CONFIG.GROUP_HISTORY_TABLES = 1
+    tautullby.CONFIG.HISTORY_TABLE_ACTIVITY = 1
+    tautullby.DATA_DIR = os.path.dirname(os.path.abspath(db_file))
+    tautullby.DB_FILE = os.path.abspath(db_file)
+    tautullby.INIT_LOCK = threading.Lock()
 
-    from plexpy import database
+    from tautullby import database
     database.FILENAME = os.path.basename(db_file)
 
     logger.initLogger(console=False, log_dir=False, verbose=False)
 
     # Both read the CherryPy request, which nothing serves here
-    from plexpy import session
+    from tautullby import session
     session.get_session_user_id = lambda: None
     session.friendly_name_to_username = lambda rows: rows
 
 
 def build_database(groups=120):
     """Fill a database with history the bound has to get right."""
-    import plexpy
-    plexpy.dbcheck()
+    import tautullby
+    tautullby.dbcheck()
 
-    from plexpy import database
+    from tautullby import database
     db = database.MonitorDatabase()
     db.action("INSERT INTO users (user_id, username, friendly_name) "
               "VALUES (1, 'alice', 'Alice')")
@@ -92,7 +92,7 @@ def build_database(groups=120):
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 [row, reference_id, started, started + 500, 1000 + group,
                  (group % 2) + 1, ('alice', 'bob')[group % 2], '10.0.0.%d' % (group % 5),
-                 10 * member, player, 'Plex', ('Roku', 'Android')[group % 2],
+                 10 * member, player, 'Emby', ('Roku', 'Android')[group % 2],
                  'mach%d' % group, 'lan', 1, 0, media_type, (group % 3) + 1,
                  1 if group % 11 == 0 else 0, transcode, 400])
             db.action(
@@ -101,7 +101,7 @@ def build_database(groups=120):
                 "media_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 [row, 1000 + group, 900 + group, 800 + group, 'Title %d' % group,
                  'Full Title %d' % group, 2000 + (group % 25), 1000,
-                 'plex://item/%d' % group, 1 if group % 11 == 0 else 0, media_type])
+                 'emby://item/%d' % group, 1 if group % 11 == 0 else 0, media_type])
             db.action(
                 "INSERT INTO session_history_media_info (id, rating_key, transcode_decision) "
                 "VALUES (?,?,?)", [row, 1000 + group, transcode])
@@ -116,13 +116,13 @@ def build_database(groups=120):
         "live, transcode_decision, view_offset) "
         "VALUES (?, NULL, ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [row, base + 500, base + 900, 9999, 1, 'alice', '10.0.0.9', 0, 'NullRef',
-         'Plex', 'Roku', 'machnull', 'lan', 1, 0, 'movie', 1, 0, 'direct play', 400])
+         'Emby', 'Roku', 'machnull', 'lan', 1, 0, 'movie', 1, 0, 'direct play', 400])
     db.action(
         "INSERT INTO session_history_metadata (id, rating_key, parent_rating_key, "
         "grandparent_rating_key, title, full_title, year, duration, guid, live, "
         "media_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         [row, 9999, 9998, 9997, 'Ungrouped', 'Ungrouped Title', 2001, 1000,
-         'plex://item/9999', 0, 'movie'])
+         'emby://item/9999', 0, 'movie'])
     db.action(
         "INSERT INTO session_history_media_info (id, rating_key, transcode_decision) "
         "VALUES (?,?,?)", [row, 9999, 'direct play'])
@@ -142,7 +142,7 @@ def build_database(groups=120):
             "live, transcode_decision, view_offset) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [row, row, started, started + 500, 8000 + offset, 1, 'alice', '10.0.0.8', 0,
-             'Orphan', 'Plex', 'Roku', 'machorphan', 'lan', 1, 0, 'movie', 1,
+             'Orphan', 'Emby', 'Roku', 'machorphan', 'lan', 1, 0, 'movie', 1,
              0, 'direct play', 400])
         if missing != 'metadata':
             db.action(
@@ -150,7 +150,7 @@ def build_database(groups=120):
                 "grandparent_rating_key, title, full_title, year, duration, guid, live, "
                 "media_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 [row, 8000 + offset, 7999, 7998, 'Orphan', 'Orphan Title', 2002, 1000,
-                 'plex://item/8000', 0, 'movie'])
+                 'emby://item/8000', 0, 'movie'])
         if missing != 'media_info':
             db.action(
                 "INSERT INTO session_history_media_info (id, rating_key, transcode_decision) "
@@ -161,7 +161,7 @@ def build_database(groups=120):
 
 def check_reference_id(db, ungrouped_row):
     """Check that a history row cannot lose its group key."""
-    import plexpy
+    import tautullby
 
     got = db.select_single(
         "SELECT reference_id FROM session_history WHERE id = ?", [ungrouped_row])
@@ -171,7 +171,7 @@ def check_reference_id(db, ungrouped_row):
     # And that dbcheck repairs a database already carrying one
     db.action("DROP TRIGGER session_history_reference_id")
     db.action("UPDATE session_history SET reference_id = NULL WHERE id = ?", [ungrouped_row])
-    plexpy.dbcheck()
+    tautullby.dbcheck()
     got = db.select_single(
         "SELECT reference_id FROM session_history WHERE id = ?", [ungrouped_row])
     assert got['reference_id'] == ungrouped_row, (
@@ -196,7 +196,7 @@ FILTERS = [
     ('media type', [['media_type_live IN', ['movie']]]),
     ('media type live', [['media_type_live IN', ['live']]]),
     ('transcode', [['session_history.transcode_decision IN', ['transcode']]]),
-    ('guid prefix', [['session_history_metadata.guid LIKE', ['plex://item/1%']]]),
+    ('guid prefix', [['session_history_metadata.guid LIKE', ['emby://item/1%']]]),
     ('section_id', [['session_history.section_id IN', ['2']]]),
     # The child table of an expanded history row
     ('reference_id', [['session_history.reference_id IN', ['1']]]),
@@ -258,7 +258,7 @@ def build_draw(order_column, direction, start, length, search):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--db', help='database to check, instead of a new one')
-    parser.add_argument('--root', default=ROOT, help='Tautulli checkout to import')
+    parser.add_argument('--root', default=ROOT, help='Tautullby checkout to import')
     parser.add_argument('--max', type=int, help='stop after this many draw shapes')
     args = parser.parse_args()
 
@@ -272,7 +272,7 @@ def main():
         bootstrap(built, args.root)
         print('database: %d history rows built in %s' % (build_database(), built))
 
-    from plexpy import datafactory
+    from tautullby import datafactory
 
     factory = datafactory.DataFactory()
     page_bound = datafactory.build_history_page_bound

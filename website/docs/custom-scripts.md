@@ -21,15 +21,15 @@ Tautullby passes the following variables to scripts. Use the exact variable name
 
 | Variable | Value |
 | --- | --- |
-| `PLEX_URL` | The configured Emby server URL. |
-| `PLEX_TOKEN` | The configured Emby API key. |
-| `PLEX_USER_TOKEN` | A user-scoped server token when available. |
-| `TAUTULLI_URL` | The local URL of this Tautullby instance. |
-| `TAUTULLI_PUBLIC_URL` | The configured public URL or the HTTP root when only a path is available. |
-| `TAUTULLI_APIKEY` | The Tautullby API key. |
-| `TAUTULLI_ENCODING` | The app's system encoding. |
-| `TAUTULLI_PYTHON_VERSION` | The Python version running Tautullby. |
-| `PLEXAPI_LOG_PATH` | The path to `plexapi_script.log` in the Tautullby logs folder. |
+| `EMBY_URL` | The configured Emby server URL. |
+| `EMBY_TOKEN` | The configured Emby API key. |
+| `EMBY_USER_TOKEN` | A user-scoped server token when available. |
+| `TAUTULLBY_URL` | The local URL of this Tautullby instance. |
+| `TAUTULLBY_PUBLIC_URL` | The configured public URL or the HTTP root when only a path is available. |
+| `TAUTULLBY_APIKEY` | The Tautullby API key. |
+| `TAUTULLBY_ENCODING` | The app's system encoding. |
+| `TAUTULLBY_PYTHON_VERSION` | The Python version running Tautullby. |
+| `TAUTULLBY_SCRIPT_LOG_PATH` | The path to `script.log` in the Tautullby logs folder. |
 
 Keep tokens out of script output and logs.
 

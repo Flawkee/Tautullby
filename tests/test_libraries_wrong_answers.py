@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from plexpy import libraries, pmsconnect, webserve
-from plexpy.api2 import API2
+from tautullby import libraries, pmsconnect, webserve
+from tautullby.api2 import API2
 
 from tests.test_history_table import seed_history
 

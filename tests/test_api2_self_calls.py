@@ -12,9 +12,9 @@ import textwrap
 import cherrypy
 import pytest
 
-from plexpy import plextv, pmsconnect
-from plexpy import webserve  # noqa: F401  (registers the handlers on API2)
-from plexpy.api2 import API2
+from tautullby import emby_accounts, pmsconnect
+from tautullby import webserve  # noqa: F401  (registers the handlers on API2)
+from tautullby.api2 import API2
 
 URL = "http://img.invalid/avatar.png"
 
@@ -71,7 +71,7 @@ def test_image_proxy_with_return_hash_on_answers_the_hash(api):
 
 
 def test_get_server_id_returns_the_server_url(api, monkeypatch):
-    from plexpy.emby import EmbyClient
+    from tautullby.emby import EmbyClient
 
     requests = []
 
@@ -89,7 +89,7 @@ def test_get_server_id_returns_the_server_url(api, monkeypatch):
 
 @pytest.mark.parametrize("ssl, scheme", [("true", "https"), ("1", "https"), ("false", "http"), ("0", "http")])
 def test_get_server_id_reads_ssl_as_a_bool(api, monkeypatch, ssl, scheme):
-    from plexpy.emby import EmbyClient
+    from tautullby.emby import EmbyClient
 
     monkeypatch.setattr(EmbyClient, "_get", lambda self, path: {"Id": "abc"})
     status, out = api(cmd="get_server_id", hostname="1.2.3.4", port="8096", ssl=ssl, manual="0", get_url=1)

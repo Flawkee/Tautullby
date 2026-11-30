@@ -7,7 +7,7 @@
 !define APP_NAME "Tautullby"
 !define COMP_NAME "Tautullby"
 !define WEB_SITE "https://github.com/Flawkee/Tautullby"
-!define COPYRIGHT "Tautulli contributors and Tautullby contributors"
+!define COPYRIGHT "Tautullby contributors"
 !define DESCRIPTION "Monitor your Emby Server"
 !define APP_ICON "..\dist\Tautullby\data\interfaces\default\images\logo-circle.ico"
 !define LICENSE_TXT "..\dist\Tautullby\LICENSE"

@@ -2,8 +2,8 @@
 
 import pytest
 
-import plexpy
-from plexpy import api2, webauth
+import tautullby
+from tautullby import api2, webauth
 
 FORGED = "\n2026-10-15 12:00:00 - INFO :: MainThread : forged"
 
@@ -13,7 +13,7 @@ def test_a_newline_in_the_username_cannot_forge_a_log_line(app_config, monkeypat
     monkeypatch.setattr(webauth, "check_credentials", lambda **kwargs: (False, None, None))
     monkeypatch.setattr(webauth.AuthController, "on_login", lambda self, **kwargs: None)
 
-    with caplog.at_level("WARNING", logger="tautulli"):
+    with caplog.at_level("WARNING", logger="tautullby"):
         webauth.AuthController().signin(username="bob" + FORGED, password="x", admin_login="1")
         webauth.AuthController().signin(username="bob" + FORGED, password="x")
 
@@ -35,7 +35,7 @@ def test_blank_username_failed_login_is_recorded_and_logged(
     monkeypatch.setattr(webauth.AuthController, "on_login",
                         lambda self, **kwargs: login_calls.append(kwargs))
 
-    with caplog.at_level("WARNING", logger="tautulli"):
+    with caplog.at_level("WARNING", logger="tautullby"):
         webauth.AuthController().signin(username=username, password="x", admin_login=admin_login)
 
     assert login_calls == [{"username": ""}]
@@ -44,10 +44,10 @@ def test_blank_username_failed_login_is_recorded_and_logged(
 
 
 def test_a_newline_in_the_api_cmd_cannot_forge_a_log_line(app_config, monkeypatch, caplog):
-    monkeypatch.setattr(plexpy.CONFIG, "API_ENABLED", 1)
-    monkeypatch.setattr(plexpy.CONFIG, "API_KEY", "a" * 32)
+    monkeypatch.setattr(tautullby.CONFIG, "API_ENABLED", 1)
+    monkeypatch.setattr(tautullby.CONFIG, "API_KEY", "a" * 32)
 
-    with caplog.at_level("WARNING", logger="tautulli_api"):
+    with caplog.at_level("WARNING", logger="tautullby_api"):
         api2.API2()._api_validate(apikey="x", cmd="foo" + FORGED)
 
     messages = [record.getMessage() for record in caplog.records]

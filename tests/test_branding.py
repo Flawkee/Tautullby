@@ -4,9 +4,9 @@ import zlib
 
 import pytest
 
-import plexpy
-from plexpy import branding, newsletters
-from plexpy.notifiers import EMAIL
+import tautullby
+from tautullby import branding, newsletters
+from tautullby.notifiers import EMAIL
 
 
 def make_png(width=branding.LOGO_SIZE, height=branding.LOGO_SIZE):
@@ -21,8 +21,8 @@ def make_png(width=branding.LOGO_SIZE, height=branding.LOGO_SIZE):
 
 
 def test_logo_update_and_reset_preserve_the_active_logo_on_invalid_upload(tmp_path, monkeypatch):
-    monkeypatch.setattr(plexpy, 'DATA_DIR', str(tmp_path))
-    monkeypatch.setattr(plexpy, 'HTTP_ROOT', '/tautullby/')
+    monkeypatch.setattr(tautullby, 'DATA_DIR', str(tmp_path))
+    monkeypatch.setattr(tautullby, 'HTTP_ROOT', '/tautullby/')
     assert not branding.web_logo_url()
 
     png = make_png()
@@ -53,8 +53,8 @@ def test_logo_update_and_reset_preserve_the_active_logo_on_invalid_upload(tmp_pa
     (newsletters.CatchUp, True),
 ])
 def test_newsletter_logo_is_embedded_in_html_and_mail(app_db, app_config, monkeypatch, report, inline_styles):
-    monkeypatch.setattr(plexpy, 'PROG_DIR', str(Path(__file__).resolve().parents[1]))
-    monkeypatch.setattr(plexpy, 'HTTP_ROOT', '/tautullby/')
+    monkeypatch.setattr(tautullby, 'PROG_DIR', str(Path(__file__).resolve().parents[1]))
+    monkeypatch.setattr(tautullby, 'HTTP_ROOT', '/tautullby/')
     app_config.HTTP_HOST = '127.0.0.1'
     app_config.NEWSLETTER_INLINE_STYLES = inline_styles
     agent = report()

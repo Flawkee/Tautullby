@@ -1,6 +1,6 @@
 """ActivityHandler pause and buffer state checks.
 
-Plex flaps a stalled stream between paused and buffering. on_buffer()
+Emby flaps a stalled stream between paused and buffering. on_buffer()
 writes state 'buffering' over the stored 'paused', so the next paused
 message reads as a state change and fires another on_pause. The pause
 branch keys off last_paused, which on_buffer never touches.
@@ -10,8 +10,8 @@ import queue
 
 import pytest
 
-import plexpy
-from plexpy import activity_handler
+import tautullby
+from tautullby import activity_handler
 
 
 SESSION_KEY = 216
@@ -27,9 +27,9 @@ def quiet_metadata(self, skip_cache=False):
 @pytest.fixture
 def feed(app_db, monkeypatch):
     notify_queue = queue.Queue()
-    monkeypatch.setattr(plexpy, "NOTIFY_QUEUE", notify_queue)
+    monkeypatch.setattr(tautullby, "NOTIFY_QUEUE", notify_queue)
     monkeypatch.setattr(activity_handler, "schedule_callback", lambda *args, **kwargs: None)
-    # Both of these reach the Plex server.
+    # Both of these reach the Emby server.
     monkeypatch.setattr(activity_handler.ActivityHandler, "get_live_session",
                         lambda self, skip_cache=False: None)
     monkeypatch.setattr(activity_handler.ActivityHandler, "get_metadata", quiet_metadata)

@@ -1,6 +1,6 @@
 import pytest
 
-from plexpy.helpers import check_watched
+from tautullby.helpers import check_watched
 
 
 # media_type -> the config attribute that sets its watched-percent threshold.
@@ -44,7 +44,7 @@ def test_watched_marker_mode_1_uses_credits_final_marker(app_config):
 
 
 def test_watched_marker_mode_1_accepts_marker_dict(app_config):
-    # activity_processor/datafactory pass markers as the raw Plex marker
+    # activity_processor/datafactory pass markers as the raw Emby marker
     # dict, keyed by 'start_time_offset'; check_watched must unwrap it.
     app_config.WATCHED_MARKER = 1
     app_config.MOVIE_WATCHED_PERCENT = 50

@@ -2,11 +2,11 @@ import os
 
 import requests
 
-import plexpy
+import tautullby
 
 
-def test_import_plexpy_helpers():
-    import plexpy.helpers  # noqa: F401
+def test_import_tautullby_helpers():
+    import tautullby.helpers  # noqa: F401
 
 
 def test_import_hashing_passwords():
@@ -31,4 +31,4 @@ def test_app_db_builds_schema(app_db):
 
 
 def test_dbcheck_twice_does_not_raise(app_db):
-    plexpy.dbcheck()
+    tautullby.dbcheck()

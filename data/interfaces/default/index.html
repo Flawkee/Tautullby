@@ -10,7 +10,7 @@
 </%def>
 
 <%def name="body()">
-<% from plexpy import PLEX_SERVER_UP, process_monitor %>
+<% from tautullby import EMBY_SERVER_UP, process_monitor %>
 <div class="container-fluid">
     % if _session['user_group'] == 'admin':
     <div class="host-usage" id="host-usage" aria-label="Server utilization" title="Machine running Tautullby" style="display: none;">
@@ -111,7 +111,7 @@
                 </h3>
             </div>
             <div id="currentActivity">
-                % if PLEX_SERVER_UP:
+                % if EMBY_SERVER_UP:
                 <div class="text-muted" id="dashboard-checking-activity"><i class="fa fa-refresh fa-spin"></i>&nbsp; Checking for activity...</div>
                 % elif not config['first_run_complete']:
                 <div id="dashboard-no-activity" class="text-muted">The Tautullby setup wizard has not been completed. Please click <a href="welcome">here</a> to go to the setup wizard.</div>
@@ -210,7 +210,7 @@
     <div class="row">
         <div class="col-md-12">
             <div id="recentlyAdded" style="margin-right: -15px;">
-                % if PLEX_SERVER_UP:
+                % if EMBY_SERVER_UP:
                 <div id="dashboard-checking-recently-added" class="text-muted"><i class="fa fa-refresh fa-spin"></i>&nbsp; Looking for new items...</div>
                 % else:
                 <div id="dashboard-no-recently-added" class="text-muted"><i class="fa fa-refresh fa-spin"></i>&nbsp; Tautullby is connecting to your Emby server...</div>
@@ -230,7 +230,7 @@
 % endif
 
 % if _session['user_group'] == 'admin' and config['update_show_changelog']:
-<% from plexpy.common import RELEASE %>
+<% from tautullby.common import RELEASE %>
 <div id="changelog-modal" class="modal fade wide" tabindex="-1" role="dialog" aria-labelledby="changelog-modal">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -339,7 +339,7 @@
     }
 
     % if _session['user_group'] == 'admin':
-    var msg_settings = ' Check the <a href="logs">logs</a> and verify your server connection in the <a href="settings#tab_tabs-plex_media_server">settings</a>.';
+    var msg_settings = ' Check the <a href="logs">logs</a> and verify your server connection in the <a href="settings#tab_tabs-emby_media_server">settings</a>.';
     % else:
     var msg_settings = '';
     % endif
@@ -857,7 +857,7 @@
     });
 
     $('#sessions-xml').on('tripleclick', function () {
-        openPlexXML('/status/sessions');
+        openEmbyXML('/status/sessions');
     });
     % endif
 </script>
@@ -1099,7 +1099,7 @@
     $('#recently-added-count').tooltip({ container: 'body', placement: 'top', html: true });
 
     $('#recently-added-xml').on('tripleclick', function () {
-        openPlexXML('/library/recentlyAdded', false, {'X-Plex-Container-Start': 0, 'X-Plex-Container-Size': recently_added_count});
+        openEmbyXML('/library/recentlyAdded', false, {'X-Emby-Container-Start': 0, 'X-Emby-Container-Size': recently_added_count});
     });
 </script>
 % endif

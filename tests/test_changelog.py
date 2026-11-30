@@ -1,8 +1,8 @@
 from bs4 import BeautifulSoup
 import pytest
 
-import plexpy
-from plexpy import versioncheck
+import tautullby
+from tautullby import versioncheck
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ New notes for Tautullby’s update.
 
 * Older entry
 ''', encoding='utf-8')
-    monkeypatch.setattr(plexpy, 'PROG_DIR', str(tmp_path))
+    monkeypatch.setattr(tautullby, 'PROG_DIR', str(tmp_path))
 
     def render(**kwargs):
         return BeautifulSoup(versioncheck.read_changelog(**kwargs), 'html.parser')
@@ -67,7 +67,7 @@ def test_latest_changelog_keeps_markdown_under_its_release_heading(changelog):
     ('v2.19.1-beta', ['v2.19.1 (2026-11-10)', '2026.1130.2012', '2026.1130.2019']),
 ])
 def test_update_changelog_filters_and_orders_whole_releases(changelog, monkeypatch, previous, headings):
-    monkeypatch.setattr(plexpy, 'PREV_RELEASE', previous)
+    monkeypatch.setattr(tautullby, 'PREV_RELEASE', previous)
     notes = changelog(since_prev_release=True)
     assert [heading.text for heading in notes.find_all('h2')] == headings
     assert notes.find('h3', string='Newsletters').find_next_sibling('ul').li.strong.text == 'release notes'

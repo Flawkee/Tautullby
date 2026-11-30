@@ -8,7 +8,7 @@ until the row was flushed. Both are plain UPDATEs now. write_session is
 the only place that inserts a session row.
 """
 
-from plexpy import activity_processor
+from tautullby import activity_processor
 
 
 def insert_session(app_db, session_key, **columns):

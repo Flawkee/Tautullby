@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from plexpy import database
-from plexpy.api2 import API2
-from plexpy.datafactory import DataFactory
-from plexpy import webserve
-from plexpy.users import Users
+from tautullby import database
+from tautullby.api2 import API2
+from tautullby.datafactory import DataFactory
+from tautullby import webserve
+from tautullby.users import Users
 
 from tests.test_history_table import insert_history_row
 
@@ -37,7 +37,7 @@ def login_draw():
     }
 
 
-# The Plex "Local" user has user_id 0. Every guard below used to be a plain
+# The Emby "Local" user has user_id 0. Every guard below used to be a plain
 # truthiness check, which reads 0 as "no user given" and falls through to the
 # no-user branch.
 
@@ -156,7 +156,7 @@ def test_users_table_flags_deleted_users(deleted_bob):
 
 
 def test_users_table_hides_deleted_users_from_a_guest(deleted_bob, monkeypatch):
-    monkeypatch.setattr("plexpy.session.get_session_user_id", lambda: "2")
+    monkeypatch.setattr("tautullby.session.get_session_user_id", lambda: "2")
 
     assert user_list_ids(include_deleted="1") == set()
 

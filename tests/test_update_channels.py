@@ -1,18 +1,18 @@
 import pytest
 
-import plexpy
-from plexpy import common, versioncheck
+import tautullby
+from tautullby import common, versioncheck
 
 
 @pytest.fixture
 def updates(app_config, monkeypatch, tmp_path):
     app_config.CACHE_DIR = str(tmp_path)
-    monkeypatch.setattr(plexpy, 'CURRENT_VERSION', 'installed')
-    monkeypatch.setattr(plexpy, 'INSTALL_TYPE', 'git')
+    monkeypatch.setattr(tautullby, 'CURRENT_VERSION', 'installed')
+    monkeypatch.setattr(tautullby, 'INSTALL_TYPE', 'git')
     monkeypatch.setattr(common, 'RELEASE', '2026.1129.1600')
     monkeypatch.setattr(versioncheck, 'checked_out_branch', lambda: app_config.GIT_BRANCH)
     for flag in ('DOCKER', 'SNAP', 'FLATPAK', 'FROZEN'):
-        monkeypatch.setattr(plexpy, flag, False)
+        monkeypatch.setattr(tautullby, flag, False)
     calls = []
     releases = [
         {'tag_name': '2026.1130.2201-nightly', 'target_commitish': 'nightly', 'prerelease': True},
@@ -37,24 +37,24 @@ def test_manual_checks_follow_the_selected_branch_and_its_release(app_config, up
     calls, _ = updates
     assert app_config.GIT_BRANCH == 'main'
     versioncheck.check_update(use_cache=True)
-    assert plexpy.LATEST_RELEASE == '2026.1130.2150'
-    assert plexpy.UPDATE_AVAILABLE == 'release'
+    assert tautullby.LATEST_RELEASE == '2026.1130.2150'
+    assert tautullby.UPDATE_AVAILABLE == 'release'
 
     app_config.GIT_BRANCH = 'nightly'
     versioncheck.check_update(use_cache=True)
-    assert plexpy.LATEST_RELEASE == '2026.1130.2201-nightly'
-    assert plexpy.UPDATE_AVAILABLE == 'release'
+    assert tautullby.LATEST_RELEASE == '2026.1130.2201-nightly'
+    assert tautullby.UPDATE_AVAILABLE == 'release'
     assert [url.rsplit('/', 1)[-1] for url in calls if '/commits/' in url] == ['main', 'nightly']
 
 
 def test_automatic_update_uses_branch_commits_before_a_release(app_config, updates, monkeypatch):
     _, releases = updates
     releases.clear()
-    app_config.PLEXPY_AUTO_UPDATE = 1
+    app_config.TAUTULLBY_AUTO_UPDATE = 1
     shutdowns = []
-    monkeypatch.setattr(plexpy, 'shutdown', lambda **kwargs: shutdowns.append(kwargs))
+    monkeypatch.setattr(tautullby, 'shutdown', lambda **kwargs: shutdowns.append(kwargs))
     versioncheck.check_update(scheduler=True)
-    assert plexpy.UPDATE_AVAILABLE == 'commit'
+    assert tautullby.UPDATE_AVAILABLE == 'commit'
     assert shutdowns == [{'restart': True, 'update': True}]
 
     shutdowns.clear()

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from plexpy import users, webserve  # noqa: F401  (webserve registers the handlers on API2)
-from plexpy.api2 import API2
+from tautullby import users, webserve  # noqa: F401  (webserve registers the handlers on API2)
+from tautullby.api2 import API2
 
 
 def api_data(app_config, **kwargs):

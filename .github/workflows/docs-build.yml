@@ -6,17 +6,17 @@ on:
     branches: [main, nightly]
     paths:
       - 'website/**'
-      - 'plexpy/api2.py'
-      - 'plexpy/exporter.py'
-      - 'plexpy/webserve.py'
+      - 'tautullby/api2.py'
+      - 'tautullby/exporter.py'
+      - 'tautullby/webserve.py'
       - '.github/workflows/docs-build.yml'
   pull_request:
     paths:
       - 'website/**'
       # generate-docs.py builds the API reference and the Exporter Guide field tables from these files.
-      - 'plexpy/api2.py'
-      - 'plexpy/exporter.py'
-      - 'plexpy/webserve.py'
+      - 'tautullby/api2.py'
+      - 'tautullby/exporter.py'
+      - 'tautullby/webserve.py'
       - '.github/workflows/docs-build.yml'
 
 permissions:

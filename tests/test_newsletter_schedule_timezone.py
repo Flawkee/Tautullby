@@ -8,8 +8,8 @@ import zoneinfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-import plexpy
-from plexpy import newsletter_handler
+import tautullby
+from tautullby import newsletter_handler
 
 
 def _scheduler(monkeypatch):
@@ -25,7 +25,7 @@ def _boom(*args, **kwargs):
 
 def test_add_job_uses_sys_timezone(monkeypatch):
     sched = _scheduler(monkeypatch)
-    monkeypatch.setattr(plexpy, "SYS_TIMEZONE", zoneinfo.ZoneInfo("America/Edmonton"))
+    monkeypatch.setattr(tautullby, "SYS_TIMEZONE", zoneinfo.ZoneInfo("America/Edmonton"))
     monkeypatch.setattr("apscheduler.triggers.cron.get_localzone", _boom)
     try:
         newsletter_handler.schedule_newsletter_job(
@@ -39,12 +39,12 @@ def test_add_job_uses_sys_timezone(monkeypatch):
 
 def test_reschedule_job_uses_sys_timezone(monkeypatch):
     sched = _scheduler(monkeypatch)
-    monkeypatch.setattr(plexpy, "SYS_TIMEZONE", zoneinfo.ZoneInfo("UTC"))
+    monkeypatch.setattr(tautullby, "SYS_TIMEZONE", zoneinfo.ZoneInfo("UTC"))
     monkeypatch.setattr("apscheduler.triggers.cron.get_localzone", _boom)
     try:
         newsletter_handler.schedule_newsletter_job(
             "newsletter-2", name="t", func=print, args=[2, "on_cron"], cron="0 8 * * 1")
-        monkeypatch.setattr(plexpy, "SYS_TIMEZONE", zoneinfo.ZoneInfo("Europe/Paris"))
+        monkeypatch.setattr(tautullby, "SYS_TIMEZONE", zoneinfo.ZoneInfo("Europe/Paris"))
         newsletter_handler.schedule_newsletter_job(
             "newsletter-2", name="t", func=print, args=[2, "on_cron"], cron="30 9 * * 2")
         assert str(sched.get_job("newsletter-2").trigger.timezone) == "Europe/Paris"

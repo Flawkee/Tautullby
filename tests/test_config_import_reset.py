@@ -3,17 +3,17 @@ import threading
 
 import pytest
 
-import plexpy
-import plexpy.config as config_module
-from plexpy import webserve
-from plexpy.api2 import API2
+import tautullby
+import tautullby.config as config_module
+from tautullby import webserve
+from tautullby.api2 import API2
 
 
 @pytest.fixture
 def import_file(app_config, tmp_path, monkeypatch):
     imported = tmp_path / "imported.ini"
     imported.write_text("[General]\nhttp_port = 8282\n")
-    monkeypatch.setattr(plexpy, "SIGNAL", None)
+    monkeypatch.setattr(tautullby, "SIGNAL", None)
     monkeypatch.setattr(config_module, "IS_IMPORTING", False)
     thread = threading.Thread(target=lambda: None)
     monkeypatch.setattr(config_module, "IMPORT_THREAD", thread)
@@ -25,12 +25,12 @@ def test_success_clears_state_and_restarts(import_file, app_config, monkeypatch)
     seen = []
     monkeypatch.setattr(app_config, "write", lambda: seen.append(config_module.IS_IMPORTING))
 
-    config_module.import_tautulli_config(path)
+    config_module.import_tautullby_config(path)
 
     assert seen == [True]
     assert config_module.IS_IMPORTING is False
     assert config_module.IMPORT_THREAD is None
-    assert plexpy.SIGNAL == "restart"
+    assert tautullby.SIGNAL == "restart"
     assert app_config.HTTP_PORT != 8282
 
 
@@ -47,49 +47,49 @@ def test_exception_clears_state(import_file, app_config, monkeypatch, target):
         monkeypatch.setattr(app_config, "write", boom)
 
     with pytest.raises(RuntimeError):
-        config_module.import_tautulli_config(path)
+        config_module.import_tautullby_config(path)
 
     assert config_module.IS_IMPORTING is False
     assert config_module.IMPORT_THREAD is None
-    assert plexpy.SIGNAL is None
+    assert tautullby.SIGNAL is None
 
 
 def test_backup_failure_clears_thread(import_file, monkeypatch):
     path, _ = import_file
     monkeypatch.setattr(config_module, "make_backup", lambda *args, **kwargs: False)
 
-    assert config_module.import_tautulli_config(path, backup=True) is False
+    assert config_module.import_tautullby_config(path, backup=True) is False
 
     assert config_module.IS_IMPORTING is False
     assert config_module.IMPORT_THREAD is None
-    assert plexpy.SIGNAL is None
+    assert tautullby.SIGNAL is None
 
 
 def test_unreadable_config_clears_thread(import_file, tmp_path):
     bad = tmp_path / "bad.ini"
     bad.write_text("[General\nbroken")
 
-    assert config_module.import_tautulli_config(str(bad)) is False
+    assert config_module.import_tautullby_config(str(bad)) is False
 
     assert config_module.IS_IMPORTING is False
     assert config_module.IMPORT_THREAD is None
-    assert plexpy.SIGNAL is None
+    assert tautullby.SIGNAL is None
 
 
 def test_refused_call_keeps_running_import_state(import_file, monkeypatch):
     path, thread = import_file
     monkeypatch.setattr(config_module, "IS_IMPORTING", True)
 
-    assert config_module.import_tautulli_config(path) is False
+    assert config_module.import_tautullby_config(path) is False
 
     assert config_module.IS_IMPORTING is True
     assert config_module.IMPORT_THREAD is thread
-    assert plexpy.SIGNAL is None
+    assert tautullby.SIGNAL is None
 
 
 @pytest.fixture
 def no_import(app_config, monkeypatch):
-    monkeypatch.setattr(plexpy, "SIGNAL", None)
+    monkeypatch.setattr(tautullby, "SIGNAL", None)
     monkeypatch.setattr(config_module, "IS_IMPORTING", False)
     monkeypatch.setattr(config_module, "IMPORT_THREAD", None)
     app_config.API_ENABLED = 1
@@ -114,7 +114,7 @@ def test_api_import_runs_the_import(no_import, app_config, tmp_path):
 
     assert json.loads(out)["response"]["result"] == "success"
     assert app_config.PMS_NAME == "Api"
-    assert plexpy.SIGNAL == "restart"
+    assert tautullby.SIGNAL == "restart"
     assert config_module.IMPORT_THREAD is None
 
 

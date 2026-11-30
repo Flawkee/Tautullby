@@ -11,7 +11,7 @@ import sys
 import cherrypy
 import pytest
 
-from plexpy import libraries, webserve
+from tautullby import libraries, webserve
 from tests.test_static_files import static_config  # noqa: F401
 
 calls = []

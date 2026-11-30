@@ -13,68 +13,68 @@ DOCUMENTATION :: END
     import os
     import sqlite3
     import sys
-    import plexpy
-    from plexpy import common, logger
-    from plexpy.helpers import anon_url
+    import tautullby
+    from tautullby import common, logger
+    from tautullby.helpers import anon_url
 %>
 
 <table class="config-info-table small-muted">
     <tbody>
-        % if plexpy.CURRENT_VERSION:
+        % if tautullby.CURRENT_VERSION:
         <tr>
             <td>Git Branch:</td>
-            <td><a class="no-highlight" href="${anon_url('https://github.com/%s/%s/tree/%s' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO, plexpy.CONFIG.GIT_BRANCH))}" target="_blank" rel="noreferrer">${plexpy.CONFIG.GIT_BRANCH}</a></td>
+            <td><a class="no-highlight" href="${anon_url('https://github.com/%s/%s/tree/%s' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO, tautullby.CONFIG.GIT_BRANCH))}" target="_blank" rel="noreferrer">${tautullby.CONFIG.GIT_BRANCH}</a></td>
         </tr>
         <tr>
             <td>Git Commit Hash:</td>
-            <td><a class="no-highlight" href="${anon_url('https://github.com/%s/%s/commit/%s' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO, plexpy.CURRENT_VERSION))}" target="_blank" rel="noreferrer">${plexpy.CURRENT_VERSION}</a></td>
+            <td><a class="no-highlight" href="${anon_url('https://github.com/%s/%s/commit/%s' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO, tautullby.CURRENT_VERSION))}" target="_blank" rel="noreferrer">${tautullby.CURRENT_VERSION}</a></td>
         </tr>
         % endif
         <tr>
             <td>Configuration File:</td>
-            <td><a class="no-highlight" href="download_config" data-toggle="tooltip" data-placement="right" title="Download Configuration">${plexpy.CONFIG_FILE}</a></td>
+            <td><a class="no-highlight" href="download_config" data-toggle="tooltip" data-placement="right" title="Download Configuration">${tautullby.CONFIG_FILE}</a></td>
         </tr>
         <tr>
             <td>Database File:</td>
-            <td><a class="no-highlight" href="download_database" data-toggle="tooltip" data-placement="right" title="Download Database">${plexpy.DB_FILE}</a> | <a class="no-highlight" href="status/database">Status</a></td>
+            <td><a class="no-highlight" href="download_database" data-toggle="tooltip" data-placement="right" title="Download Database">${tautullby.DB_FILE}</a> | <a class="no-highlight" href="status/database">Status</a></td>
         </tr>
         <tr>
             <td>Log File:</td>
-            <td><a class="no-highlight" href="download_log" data-toggle="tooltip" data-placement="right" title="Download Log">${os.path.join(plexpy.CONFIG.LOG_DIR, logger.FILENAME)}</a></td>
+            <td><a class="no-highlight" href="download_log" data-toggle="tooltip" data-placement="right" title="Download Log">${os.path.join(tautullby.CONFIG.LOG_DIR, logger.FILENAME)}</a></td>
         </tr>
         <tr>
             <td>Backup Directory:</td>
-            <td>${plexpy.CONFIG.BACKUP_DIR}</td>
+            <td>${tautullby.CONFIG.BACKUP_DIR}</td>
         </tr>
         <tr>
             <td>Cache Directory:</td>
-            <td>${plexpy.CONFIG.CACHE_DIR}</td>
+            <td>${tautullby.CONFIG.CACHE_DIR}</td>
         </tr>
         <tr>
             <td>Export Directory:</td>
-            <td>${plexpy.CONFIG.EXPORT_DIR}</td>
+            <td>${tautullby.CONFIG.EXPORT_DIR}</td>
         </tr>
         <tr>
             <td>Newsletter Directory:</td>
-            <td>${plexpy.CONFIG.NEWSLETTER_DIR}</td>
+            <td>${tautullby.CONFIG.NEWSLETTER_DIR}</td>
         </tr>
-        % if plexpy.ARGS:
+        % if tautullby.ARGS:
         <tr>
             <td>Arguments:</td>
-            <td>${plexpy.ARGS}</td>
+            <td>${tautullby.ARGS}</td>
         </tr>
         % endif
         <tr>
             <td>Platform:</td>
-            <td>${'[Docker] ' if plexpy.DOCKER else ''}${common.PLATFORM} ${common.PLATFORM_RELEASE} (${common.PLATFORM_VERSION + (' - {}'.format(common.PLATFORM_LINUX_DISTRO) if common.PLATFORM_LINUX_DISTRO else '')})</td>
+            <td>${'[Docker] ' if tautullby.DOCKER else ''}${common.PLATFORM} ${common.PLATFORM_RELEASE} (${common.PLATFORM_VERSION + (' - {}'.format(common.PLATFORM_LINUX_DISTRO) if common.PLATFORM_LINUX_DISTRO else '')})</td>
         </tr>
         <tr>
             <td>System Timezone:</td>
-            <td>${str(plexpy.SYS_TIMEZONE)} (${'UTC{}'.format(plexpy.SYS_UTC_OFFSET)})
+            <td>${str(tautullby.SYS_TIMEZONE)} (${'UTC{}'.format(tautullby.SYS_UTC_OFFSET)})
         </tr>
         <tr>
             <td>System Language:</td>
-            <td>${plexpy.SYS_LANGUAGE}${' (override {})'.format(plexpy.CONFIG.PMS_LANGUAGE) if plexpy.CONFIG.PMS_LANGUAGE else ''}</td>
+            <td>${tautullby.SYS_LANGUAGE}${' (override {})'.format(tautullby.CONFIG.PMS_LANGUAGE) if tautullby.CONFIG.PMS_LANGUAGE else ''}</td>
         </tr>
         <tr>
             <td>Python Version:</td>
@@ -88,10 +88,10 @@ DOCUMENTATION :: END
             <td class="top-line">Resources:</td>
             <td class="top-line">
                 <a class="no-highlight" href="${anon_url('https://github.com/Flawkee/Tautullby')}" target="_blank" rel="noreferrer">Project</a> |
-                <a class="no-highlight" href="${anon_url('https://github.com/%s/%s' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO))}" target="_blank" rel="noreferrer">Source</a> |
+                <a class="no-highlight" href="${anon_url('https://github.com/%s/%s' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO))}" target="_blank" rel="noreferrer">Source</a> |
                 <a class="no-highlight" href="${anon_url('https://github.com/Flawkee/Tautullby/tree/nightly/website/docs')}" target="_blank" rel="noreferrer">Docs</a> |
-                <a class="no-highlight guidelines-modal-link" href="${anon_url('https://github.com/%s/%s/issues' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO))}" rel="noreferrer" data-id="issue">Bug Reports</a> |
-                <a class="no-highlight guidelines-modal-link" href="${anon_url('https://github.com/%s/%s/issues' % (plexpy.CONFIG.GIT_USER, plexpy.CONFIG.GIT_REPO))}" rel="noreferrer" data-id="feature request">Feature Requests</a>
+                <a class="no-highlight guidelines-modal-link" href="${anon_url('https://github.com/%s/%s/issues' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO))}" rel="noreferrer" data-id="issue">Bug Reports</a> |
+                <a class="no-highlight guidelines-modal-link" href="${anon_url('https://github.com/%s/%s/issues' % (tautullby.CONFIG.GIT_USER, tautullby.CONFIG.GIT_REPO))}" rel="noreferrer" data-id="feature request">Feature Requests</a>
             </td>
         </tr>
         <tr>

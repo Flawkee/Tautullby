@@ -41,9 +41,9 @@ DOCUMENTATION :: END
     from collections import defaultdict
     import re
 
-    from plexpy import notifiers
-    from plexpy.common import MEDIA_TYPE_HEADERS, MEDIA_FLAGS_AUDIO, MEDIA_FLAGS_VIDEO
-    from plexpy.helpers import page, get_percent, cast_to_int, short_season, media_item_url
+    from tautullby import notifiers
+    from tautullby.common import MEDIA_TYPE_HEADERS, MEDIA_FLAGS_AUDIO, MEDIA_FLAGS_VIDEO
+    from tautullby.helpers import page, get_percent, cast_to_int, short_season, media_item_url
 
     # Get audio codec file
     def af(codec):
@@ -75,7 +75,7 @@ DOCUMENTATION :: END
 <%def name="headIncludes()">
 <link rel="stylesheet" href="${http_root}css/dataTables.bootstrap.min.css">
 <link rel="stylesheet" href="${http_root}css/dataTables.colVis.css">
-<link rel="stylesheet" href="${http_root}css/tautulli-dataTables.css">
+<link rel="stylesheet" href="${http_root}css/tautullby-dataTables.css">
 </%def>
 
 <%def name="body()">
@@ -1178,7 +1178,7 @@ DOCUMENTATION :: END
     });
 
     $('.metadata-xml').on('tripleclick', function () {
-        openPlexXML("/library/metadata/${data['rating_key']}");
+        openEmbyXML("/library/metadata/${data['rating_key']}");
     });
 </script>
 % endif

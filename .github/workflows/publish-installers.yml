@@ -222,7 +222,7 @@ jobs:
             prerelease=true
           fi
           git merge-base --is-ancestor HEAD "origin/$branch"
-          grep -Fx "PLEXPY_RELEASE_VERSION = \"$version\"" plexpy/version.py
+          git grep -qE "^([A-Z]+_)?RELEASE_VERSION = \"$version\"$" HEAD -- ':(glob)*/version.py'
           awk -v heading="## $version" '
             /^## / { if (found) exit; found = ($0 == heading); next }
             found { print }

@@ -6,8 +6,8 @@ import jwt
 
 import pytest
 
-import plexpy
-from plexpy import webauth, webserve
+import tautullby
+from tautullby import webauth, webserve
 
 
 class Capture(logging.Handler):
@@ -20,13 +20,13 @@ class Capture(logging.Handler):
 
 
 def run():
-    # The plexpy logger does not reach caplog, so attach a handler directly.
+    # The tautullby logger does not reach caplog, so attach a handler directly.
     handler = Capture()
-    plexpy.logger.logger.addHandler(handler)
+    tautullby.logger.logger.addHandler(handler)
     try:
-        plexpy.generate_first_run_password()
+        tautullby.generate_first_run_password()
     finally:
-        plexpy.logger.logger.removeHandler(handler)
+        tautullby.logger.logger.removeHandler(handler)
     return [x for x in handler.lines if x.startswith("*")]
 
 
@@ -46,7 +46,7 @@ def test_generates_password(app_config):
     assert app_config.HTTP_HASH_PASSWORD == 1
     assert app_config.HTTP_HASHED_PASSWORD == 1
     # The password must reach config.ini, not only memory.
-    saved = plexpy.config.Config(app_config._config_file)
+    saved = tautullby.config.Config(app_config._config_file)
     assert check_hash(password, saved.HTTP_PASSWORD)
 
 
@@ -74,8 +74,8 @@ def test_skips_after_wizard(app_config):
 
 def restart(config, monkeypatch):
     config.write()
-    config = plexpy.config.Config(config._config_file)
-    monkeypatch.setattr(plexpy, "CONFIG", config)
+    config = tautullby.config.Config(config._config_file)
+    monkeypatch.setattr(tautullby, "CONFIG", config)
     return config, run()
 
 
@@ -93,7 +93,7 @@ def test_upgrade_without_password(app_config, monkeypatch):
     assert "Tautullby login " in lines[1]
     assert "Username: tautullby " in lines[2]
     password = lines[2].split("Password: ")[1][:-2].strip()
-    saved = plexpy.config.Config(config._config_file)
+    saved = tautullby.config.Config(config._config_file)
     assert check_hash(password, saved.HTTP_PASSWORD)
     assert saved.HTTP_GENERATED_PASSWORD == saved.HTTP_PASSWORD
     assert saved.CONFIG_VERSION == 23
@@ -149,9 +149,9 @@ def test_upgrade_during_wizard(app_config, monkeypatch):
 
 @pytest.fixture
 def login_page(app_config, monkeypatch):
-    app_config.HTTP_PLEX_ADMIN = 1
+    app_config.HTTP_EMBY_ADMIN = 1
     monkeypatch.setattr(webserve, "TEMPLATE_LOOKUP", None)
-    monkeypatch.setattr(plexpy, "PROG_DIR", os.getcwd())
+    monkeypatch.setattr(tautullby, "PROG_DIR", os.getcwd())
     app_config.INTERFACE = "default"
     monkeypatch.setattr(webserve, "get_session_info", lambda: {})
     monkeypatch.setattr(webserve, "get_session_csrf_token", lambda: "")
@@ -189,9 +189,9 @@ def test_login_page_during_the_wizard_with_the_generated_password(app_config, lo
 def test_import_keeps_the_generated_copy(app_config, tmp_path, monkeypatch):
     imported = tmp_path / "imported.ini"
     imported.write_text("[General]\nhttp_port = 8282\n")
-    monkeypatch.setattr(plexpy, "SIGNAL", None)
+    monkeypatch.setattr(tautullby, "SIGNAL", None)
     app_config.HTTP_PASSWORD = app_config.HTTP_GENERATED_PASSWORD = "hash"
-    plexpy.config.import_tautulli_config(str(imported))
+    tautullby.config.import_tautullby_config(str(imported))
     assert app_config.HTTP_GENERATED_PASSWORD == "hash"
 
 
@@ -210,16 +210,16 @@ def test_login_page_after_upgrade(app_config, login_page):
     assert UPGRADE_HINT in html
     assert HINT not in html
     assert "Sign In with Emby" in html
-    # Plex sign-in opens first, so the notice sits above the collapsed Tautulli form.
+    # Emby sign-in opens first, so the notice sits above the collapsed Tautullby form.
     assert html.index(UPGRADE_HINT) < html.index('id="login-methods"')
     # A new password from the admin ends the notice.
     app_config.HTTP_PASSWORD = "other"
     assert UPGRADE_HINT not in login_page()
 
 
-def test_login_page_after_upgrade_without_tautulli_login(app_config, login_page):
+def test_login_page_after_upgrade_without_tautullby_login(app_config, login_page):
     app_config.FIRST_RUN_COMPLETE = 1
-    app_config.ALLOW_TAUTULLI_LOGIN = 0
+    app_config.ALLOW_TAUTULLBY_LOGIN = 0
     app_config.HTTP_PASSWORD = app_config.HTTP_GENERATED_PASSWORD = "hash"
     assert UPGRADE_HINT not in login_page()
 
@@ -227,5 +227,5 @@ def test_login_page_after_upgrade_without_tautulli_login(app_config, login_page)
 @pytest.mark.parametrize("allowed, form", [(0, False), (1, True)])
 def test_login_form_follows_the_allow_setting(app_config, login_page, allowed, form):
     app_config.FIRST_RUN_COMPLETE = 1
-    app_config.ALLOW_TAUTULLI_LOGIN = allowed
+    app_config.ALLOW_TAUTULLBY_LOGIN = allowed
     assert ('id="login-form"' in login_page()) is form

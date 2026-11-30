@@ -3,7 +3,7 @@
 import cherrypy
 import pytest
 
-from plexpy.api2 import API2
+from tautullby.api2 import API2
 
 KEY = "a" * 32
 
@@ -22,26 +22,26 @@ def validate(app_config, monkeypatch):
 
 
 def test_header_only(validate):
-    api, cleaned = validate({"X-Api-Key": KEY}, cmd="get_tautulli_info")
+    api, cleaned = validate({"X-Api-Key": KEY}, cmd="get_tautullby_info")
     assert api._api_authenticated and "apikey" not in cleaned
 
 
 def test_param_only(validate):
-    api, _ = validate(apikey=KEY, cmd="get_tautulli_info")
+    api, _ = validate(apikey=KEY, cmd="get_tautullby_info")
     assert api._api_authenticated
 
 
 @pytest.mark.parametrize("param", ["", "wrong"])
 def test_header_preferred_over_param(validate, param):
-    api, cleaned = validate({"X-Api-Key": KEY}, apikey=param, cmd="get_tautulli_info")
+    api, cleaned = validate({"X-Api-Key": KEY}, apikey=param, cmd="get_tautullby_info")
     assert api._api_authenticated and "apikey" not in cleaned
 
 
 def test_wrong_header_not_rescued_by_valid_param(validate):
-    api, _ = validate({"X-Api-Key": "wrong"}, apikey=KEY, cmd="get_tautulli_info")
+    api, _ = validate({"X-Api-Key": "wrong"}, apikey=KEY, cmd="get_tautullby_info")
     assert not api._api_authenticated and api._api_response_code == 401
 
 
 def test_no_key_rejected(validate):
-    api, _ = validate(cmd="get_tautulli_info")
+    api, _ = validate(cmd="get_tautullby_info")
     assert not api._api_authenticated and api._api_response_code == 401

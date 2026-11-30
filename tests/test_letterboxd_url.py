@@ -8,8 +8,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from plexpy import notification_handler
-from plexpy.notifiers import PrettyMetadata
+from tautullby import notification_handler
+from tautullby.notifiers import PrettyMetadata
 
 
 def build(monkeypatch, **metadata):
@@ -51,7 +51,7 @@ def test_letterboxd_url_from_tmdb_lookup(app_config, monkeypatch, media_type, ex
     app_config.THEMOVIEDB_LOOKUP = 1
     monkeypatch.setattr(notification_handler, "lookup_themoviedb_by_id", lambda **kw: {"themoviedb_id": 603})
 
-    assert build(monkeypatch, media_type=media_type, guid="plex://x/1")["letterboxd_url"] == expected
+    assert build(monkeypatch, media_type=media_type, guid="emby://x/1")["letterboxd_url"] == expected
 
 
 def test_letterboxd_is_a_movie_provider_only():

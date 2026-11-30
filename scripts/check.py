@@ -11,7 +11,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parent.parent
-PYTHON_DIRS = ('plexpy/', 'scripts/', 'tests/')
+PYTHON_DIRS = ('tautullby/', 'scripts/', 'tests/')
 PYTHON_FILES = {'Tautullby.py', 'website/generate-docs.py'}
 JS_DIRS = ('data/interfaces/default/js/', 'scripts/', 'website/src/')
 JS_FILES = {'website/docusaurus.config.js', 'website/generate-docs.cjs', 'website/sidebars.js'}

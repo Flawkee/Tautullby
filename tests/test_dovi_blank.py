@@ -10,7 +10,7 @@ from xml.dom import minidom
 
 import pytest
 
-from plexpy import pmsconnect
+from tautullby import pmsconnect
 
 XML = ('<MediaContainer size="1"><Video ratingKey="1" type="movie" title="A Movie">'
        '<Media><Part><Stream streamType="1" codec="hevc" %s/></Part></Media>'

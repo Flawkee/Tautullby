@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-import plexpy
-from plexpy import webserve
+import tautullby
+from tautullby import webserve
 
 from tests.test_archive_users import library, seeded, web_pages  # noqa: F401  (fixtures)
 
@@ -16,8 +16,8 @@ def user_page(web_pages, app_db, monkeypatch):  # noqa: F811
         app_db.action("INSERT INTO users (user_id, username, friendly_name, email) VALUES (9, ?, ?, ?)",
                       [username, friendly_name, email])
         if guest:
-            monkeypatch.setattr(plexpy.session, "get_session_user_id", lambda: "9")
-            monkeypatch.setattr(plexpy.session, "get_session_user", lambda: friendly_name or username)
+            monkeypatch.setattr(tautullby.session, "get_session_user_id", lambda: "9")
+            monkeypatch.setattr(tautullby.session, "get_session_user", lambda: friendly_name or username)
             monkeypatch.setattr(webserve, "get_session_info",
                                 lambda: {"user_id": "9", "user": username, "user_group": "guest", "exp": None})
         page = web_pages.user(user_id="9")

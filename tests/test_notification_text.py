@@ -1,6 +1,6 @@
 import pytest
 
-from plexpy.notification_handler import str_format
+from tautullby.notification_handler import str_format
 
 
 def test_basic_substitution(app_config):

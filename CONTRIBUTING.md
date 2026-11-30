@@ -101,7 +101,7 @@ Please be respectful to maintainers and disclose AI assistance.
 
 The code should work with the minimum Python version specified in the [README](README.md). Note that Tautullby runs on many different platforms.
 
-Re-use existing code. Do not hesitate to add logging in your code. You can the logger module `plexpy.logger.*` for this. Web requests are invoked via `plexpy.request.*` and derived ones. Use these methods to automatically add proper and meaningful error handling.
+Re-use existing code. Do not hesitate to add logging in your code. You can the logger module `tautullby.logger.*` for this. Web requests are invoked via `tautullby.request.*` and derived ones. Use these methods to automatically add proper and meaningful error handling.
 
 #### Code conventions
 

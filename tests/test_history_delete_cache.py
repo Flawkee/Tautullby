@@ -2,14 +2,14 @@
 
 import threading
 
-import plexpy
-from plexpy import database, datafactory
+import tautullby
+from tautullby import database, datafactory
 
 from tests.test_history_table import insert_history_row
 
 
 def seed(app_db):
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     app_db.action("INSERT INTO users (user_id, username, friendly_name) VALUES (1, 'alice', 'Alice')")
     for section_id in (1, 2):
         app_db.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type) "

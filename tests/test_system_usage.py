@@ -2,8 +2,8 @@ from io import StringIO
 
 import pytest
 
-import plexpy
-from plexpy import system_io, system_usage
+import tautullby
+from tautullby import system_io, system_usage
 
 
 @pytest.mark.parametrize('platform, provider', [
@@ -13,7 +13,7 @@ from plexpy import system_io, system_usage
 def test_system_usage_uses_the_same_metrics_and_caches_across_platforms(monkeypatch, tmp_path, platform, provider):
     measurements = iter([((100, 70), (100, 75)), ((200, 100), (100, 75))])
     now = 100
-    monkeypatch.setattr(plexpy, 'DATA_DIR', str(tmp_path))
+    monkeypatch.setattr(tautullby, 'DATA_DIR', str(tmp_path))
     monkeypatch.setattr(system_usage.sys, 'platform', platform)
     monkeypatch.setattr(system_usage.time, 'monotonic', lambda: now)
     monkeypatch.setattr(system_usage, '_latest', {})

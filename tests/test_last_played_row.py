@@ -6,8 +6,8 @@ by highest id shows the title of the wrong play next to last_seen.
 
 import json
 
-import plexpy
-from plexpy import libraries, users
+import tautullby
+from tautullby import libraries, users
 
 from tests.test_history_table import insert_history_row
 
@@ -23,7 +23,7 @@ def draw(columns, order_column):
 
 
 def seed_overlapping_plays(app_db):
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     app_db.action("INSERT INTO users (user_id, username, friendly_name) VALUES (1, 'alice', 'Alice')")
     app_db.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type) "
                   "VALUES ('server', 1, 'Movies', 'movie')")

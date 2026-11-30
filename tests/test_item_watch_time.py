@@ -1,7 +1,7 @@
 """The watch time windows on the item page."""
 
-import plexpy
-from plexpy import database, datafactory, helpers, pmsconnect
+import tautullby
+from tautullby import database, datafactory, helpers, pmsconnect
 
 from tests.test_history_table import insert_history_row
 
@@ -73,9 +73,9 @@ def test_a_guest_sees_an_item_from_a_shared_library_only(app_db, monkeypatch):
 
     # Two hours later, the 1-day window of item 301 is empty.
     monkeypatch.setattr(helpers, "timestamp", lambda: NOW + 2 * 60 * 60)
-    monkeypatch.setattr(plexpy.session, "get_session_shared_libraries", lambda: ("1",))
+    monkeypatch.setattr(tautullby.session, "get_session_shared_libraries", lambda: ("1",))
     shared = factory.get_watch_time_stats(rating_key=301, grouping=False)
-    monkeypatch.setattr(plexpy.session, "get_session_shared_libraries", lambda: ("2",))
+    monkeypatch.setattr(tautullby.session, "get_session_shared_libraries", lambda: ("2",))
     unshared = factory.get_watch_time_stats(rating_key=301, grouping=False)
 
     assert windows(shared)[0] == (1, 0, 0)
@@ -89,7 +89,7 @@ def test_a_guest_sees_nothing_for_an_item_also_played_in_an_unshared_library(app
 
     results = {}
     for shared in (("1",), ("2",), ("1", "2")):
-        monkeypatch.setattr(plexpy.session, "get_session_shared_libraries", lambda shared=shared: shared)
+        monkeypatch.setattr(tautullby.session, "get_session_shared_libraries", lambda shared=shared: shared)
         results[shared] = factory.get_watch_time_stats(rating_key=301, grouping=False, query_days="0")
     # An item with no plays has no library to check
     missing = factory.get_watch_time_stats(rating_key=999, grouping=False, query_days="0")
@@ -148,9 +148,9 @@ def test_grouping_defaults_to_the_config_setting(app_db, monkeypatch):
     seed(app_db, monkeypatch)
     factory = datafactory.DataFactory()
 
-    monkeypatch.setattr(plexpy.CONFIG, "GROUP_HISTORY_TABLES", 1)
+    monkeypatch.setattr(tautullby.CONFIG, "GROUP_HISTORY_TABLES", 1)
     grouped = factory.get_watch_time_stats(rating_key=301, query_days="0")
-    monkeypatch.setattr(plexpy.CONFIG, "GROUP_HISTORY_TABLES", 0)
+    monkeypatch.setattr(tautullby.CONFIG, "GROUP_HISTORY_TABLES", 0)
     ungrouped = factory.get_watch_time_stats(rating_key=301, query_days="0")
 
     assert windows(grouped) == [(0, 2900, 3)]

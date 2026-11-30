@@ -8,9 +8,9 @@ now applies the same @sanitize_out() as its sibling endpoints, which
 escapes < and > on every string in the response.
 """
 
-from plexpy import webserve
+from tautullby import webserve
 
-PAYLOAD = "<img src=x onerror=\"fetch('/xss-tautulli03')\">"
+PAYLOAD = "<img src=x onerror=\"fetch('/xss-tautullby03')\">"
 
 
 def _assert_no_raw_markup(value):

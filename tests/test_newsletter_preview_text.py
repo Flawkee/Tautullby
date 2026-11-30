@@ -1,6 +1,6 @@
 """The newsletter preview uses the saved subject, body, message and IDs."""
 
-from plexpy import newsletters, webserve
+from tautullby import newsletters, webserve
 
 
 def test_preview_uses_the_saved_text(app_db, app_config, monkeypatch):

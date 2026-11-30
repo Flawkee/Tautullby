@@ -4,7 +4,7 @@ With ORDER BY started, SQLite walks the started index to skip a sort. It
 then reads every play ever recorded and checks stopped on each one.
 """
 
-from plexpy import database, graphs
+from tautullby import database, graphs
 
 
 def test_concurrent_streams_query_searches_the_stopped_index(app_db, monkeypatch):

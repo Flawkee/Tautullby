@@ -10,10 +10,10 @@ string in the response.
 
 import json
 
-import plexpy.libraries
-from plexpy import webserve
+import tautullby.libraries
+from tautullby import webserve
 
-PAYLOAD = "PLTITLE <img src=x onerror=\"fetch('/xss-tautulli01')\">"
+PAYLOAD = "PLTITLE <img src=x onerror=\"fetch('/xss-tautullby01')\">"
 
 
 def _assert_no_raw_markup(value):
@@ -47,7 +47,7 @@ def test_playlist_titles_are_escaped(monkeypatch):
         {"title": PAYLOAD, "leafCount": 1, "duration": 3600},
         {"title": "Clean list", "leafCount": 2, "duration": 7200},
     ]
-    monkeypatch.setattr(plexpy.libraries, "get_playlists", lambda **kw: rows)
+    monkeypatch.setattr(tautullby.libraries, "get_playlists", lambda **kw: rows)
 
     result = webserve.WebInterface().get_playlists_list(
         section_id="1", json_data=_json_data())

@@ -2,9 +2,9 @@
 
 import pytest
 
-from plexpy import notification_handler
-from plexpy import pmsconnect
-from plexpy import webserve
+from tautullby import notification_handler
+from tautullby import pmsconnect
+from tautullby import webserve
 
 INFO = {
     "img": "/library/metadata/1/thumb/2",

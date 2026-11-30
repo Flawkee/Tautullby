@@ -1,4 +1,4 @@
-"""Tests for ActivityProcessor.group_history (plexpy/activity_processor.py).
+"""Tests for ActivityProcessor.group_history (tautullby/activity_processor.py).
 
 group_history decides whether a freshly-inserted session_history row belongs
 to an existing playback group (a resume) or starts a new one, by comparing
@@ -44,7 +44,7 @@ how long the test takes to run.
 Ordering matters for the fixtures: write_session_history calls
 group_history(last_id, session, metadata) *before* it writes the
 session_history_metadata row for that same id (see
-plexpy/activity_processor.py write_session_history: group_history at line
+tautullby/activity_processor.py write_session_history: group_history at line
 ~324, the session_history_metadata upsert at ~479). So a row being
 processed must not have its own metadata row yet when group_history runs
 on it -- otherwise the query could self-join and misgroup. The helpers
@@ -56,8 +56,8 @@ import time
 
 import pytest
 
-import plexpy
-from plexpy import activity_processor
+import tautullby
+from tautullby import activity_processor
 
 
 MOVIE = "movie"
@@ -68,9 +68,9 @@ DURATION = 1000  # session['duration']; watched threshold is computed from this
 def db(app_db):
     # check_watched (called from group_history) reads these from CONFIG.
     # Pin them explicitly so the join/no-join assertions don't quietly
-    # depend on plexpy.config's current defaults.
-    plexpy.CONFIG.MOVIE_WATCHED_PERCENT = 90  # threshold = 900 for DURATION=1000
-    plexpy.CONFIG.WATCHED_MARKER = 3
+    # depend on tautullby.config's current defaults.
+    tautullby.CONFIG.MOVIE_WATCHED_PERCENT = 90  # threshold = 900 for DURATION=1000
+    tautullby.CONFIG.WATCHED_MARKER = 3
     return app_db
 
 
@@ -187,14 +187,14 @@ def test_group_join_decision(db, prev_offset, new_offset, joins_group):
     assert reference_id_of(db, 2) == (1 if joins_group else 2)
 
 
-# Plex can give a deleted item's rating_key to a new item. The guid tells
+# Emby can give a deleted item's rating_key to a new item. The guid tells
 # the two apart, and a missing guid leaves rating_key alone to decide.
 @pytest.mark.parametrize(
     "prev_guid, new_guid, joins_group",
     [
-        ("plex://movie/a", "plex://movie/a", True),   # same item resumed -> joins
-        ("plex://movie/a", "plex://movie/b", False),  # recycled rating_key, different item -> new group
-        ("", "plex://movie/b", True),                 # previous guid unknown (import) -> joins
+        ("emby://movie/a", "emby://movie/a", True),   # same item resumed -> joins
+        ("emby://movie/a", "emby://movie/b", False),  # recycled rating_key, different item -> new group
+        ("", "emby://movie/b", True),                 # previous guid unknown (import) -> joins
     ],
 )
 def test_guid_decides_join_for_shared_rating_key(db, prev_guid, new_guid, joins_group):
@@ -406,7 +406,7 @@ def test_live_metadata_guid_drives_grouping(db):
 
 @pytest.fixture
 def regroup_db(db, monkeypatch):
-    monkeypatch.setattr(plexpy.database, "make_backup", lambda *args, **kwargs: True)
+    monkeypatch.setattr(tautullby.database, "make_backup", lambda *args, **kwargs: True)
     return db
 
 

@@ -6,9 +6,9 @@ import certifi
 import pytest
 import websocket
 
-import plexpy
-from plexpy import helpers, web_socket, webserve
-from plexpy.emby import EmbyClient
+import tautullby
+from tautullby import helpers, web_socket, webserve
+from tautullby.emby import EmbyClient
 
 PMS_URL = "https://emby.example.test:8920"
 
@@ -48,7 +48,7 @@ def test_websocket_trusts_system_and_certifi(app_config, system_cert, sslopts, m
     app_config.PMS_SSL = 1
     app_config.PMS_URL = PMS_URL
     app_config.VERIFY_SSL_CERT = 1
-    monkeypatch.setattr(plexpy, "WS_CONNECTED", False)
+    monkeypatch.setattr(tautullby, "WS_CONNECTED", False)
     monkeypatch.setattr(web_socket, "on_disconnect", lambda: None)
 
     web_socket.run()

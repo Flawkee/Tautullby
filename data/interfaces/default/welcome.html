@@ -1,7 +1,7 @@
 <%
-    import plexpy
-    from plexpy import common, helpers
-    from plexpy.helpers import anon_url, checked
+    import tautullby
+    from tautullby import common, helpers
+    from tautullby.helpers import anon_url, checked
 %>
 
 <!doctype html>
@@ -17,7 +17,7 @@
     <meta name="csrf-token" content="${_csrf_token}">
     <link href="${http_root}css/bootstrap3/bootstrap.min.css" rel="stylesheet">
     <link href="${http_root}css/bootstrap-wizard.css?v=2" rel="stylesheet">
-    <link href="${http_root}css/tautulli.css${cache_param}" rel="stylesheet">
+    <link href="${http_root}css/tautullby.css${cache_param}" rel="stylesheet">
     <link href="${http_root}css/selectize.bootstrap3.css" rel="stylesheet">
     <link href="${http_root}css/opensans.min.css" rel="stylesheet">
     <link href="${http_root}css/font-awesome.all.min.css" rel="stylesheet">
@@ -41,7 +41,7 @@
 
 <body>
 <div class="container-fluid">
-    % if plexpy.CONFIG.CHECK_DOCKER_MOUNT and plexpy.DOCKER and not plexpy.DOCKER_MOUNT:
+    % if tautullby.CONFIG.CHECK_DOCKER_MOUNT and tautullby.DOCKER and not tautullby.DOCKER_MOUNT:
     <div class="row">
         <div class="col-md-12">
             <div class="alert alert-danger docker-mount" role="alert" style="width: 700px; z-index: 9999">
@@ -56,7 +56,7 @@
             <form>
                 <div class="wizard-card" data-cardname="card1">
                     <div style="float: right;">
-                        <% default_logo = http_root + 'images/logo-tautulli-45.png' + cache_param %>
+                        <% default_logo = http_root + 'images/logo-tautullby-45.png' + cache_param %>
                         <img src="${branding_logo or default_logo}" data-default-logo="${default_logo}" height="45" alt="Tautullby">
                     </div>
                     <h3 style="line-height: 50px;">Welcome!</h3>
@@ -140,7 +140,7 @@
                     </div>
                     <input type="hidden" id="pms_valid" data-validate="validatePMSip" value="">
                     <input type="hidden" id="pms_identifier" name="pms_identifier" value="${config['pms_identifier']}">
-                    <a class="btn btn-dark" id="verify-plex-server" href="#" role="button">Verify</a>
+                    <a class="btn btn-dark" id="verify-emby-server" href="#" role="button">Verify</a>
                     <span style="margin-left: 10px; display: none;" id="pms-verify-status"></span>
                 </div>
 
@@ -212,7 +212,7 @@
                     <h3>Database Import</h3>
                     <div class="wizard-input-section">
                         <p class="help-block">
-                            If you have an existing Tautulli or Tautullby database, you can import the data into Tautullby.
+                            If you have an existing Tautullby or Tautullby database, you can import the data into Tautullby.
                         </p>
                         <p class="help-block">
                             To import a database, navigate to the <strong>Settings</strong> page
@@ -361,7 +361,7 @@ $(document).ready(function() {
     });
 
     let verification = 0;
-    $('#verify-plex-server').on('click', function(event) {
+    $('#verify-emby-server').on('click', function(event) {
         event.preventDefault();
         const status = $('#pms-verify-status');
         const hostname = $('#pms_ip').val().trim();

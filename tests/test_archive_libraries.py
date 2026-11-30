@@ -12,9 +12,9 @@ import json
 
 import pytest
 
-import plexpy
-from plexpy import database, datafactory, graphs, libraries, users, webserve
-from plexpy.api2 import API2
+import tautullby
+from tautullby import database, datafactory, graphs, libraries, users, webserve
+from tautullby.api2 import API2
 
 from tests.test_archive_users import (ARCHIVED_INDICATOR, checkbox_tag, GRAPH_ENDPOINTS, library, page_badges,  # noqa: F401
                                       SHOW_ARCHIVED, seeded, show_archived_pages, web_pages)
@@ -24,7 +24,7 @@ from tests.test_history_table import insert_history_row, seed_history
 @pytest.fixture
 def two_libraries(app_db):
     seed_history(app_db)
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     for section_id, name in ((1, "Mixed"), (2, "Other")):
         app_db.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type) "
                       "VALUES ('server', ?, ?, 'movie')", [section_id, name])
@@ -157,7 +157,7 @@ def test_home_library_cards_hide_archived_until_asked(two_libraries):
 def test_upgrade_adds_the_archive_column(app_db):
     app_db.action("ALTER TABLE library_sections DROP COLUMN is_archived")
 
-    plexpy.dbcheck()
+    tautullby.dbcheck()
 
     app_db.action("INSERT INTO library_sections (server_id, section_id) VALUES ('server', 1)")
     assert app_db.select_single("SELECT is_archived FROM library_sections") == {"is_archived": 0}
@@ -452,7 +452,7 @@ def test_history_survives_a_failing_archived_section_query(two_libraries, monkey
 
 def test_collection_history_keeps_the_archived_library_filter_apart(two_libraries, monkeypatch):
     # The rating_key OR clauses must not merge with the library filter.
-    from plexpy import pmsconnect
+    from tautullby import pmsconnect
     archive_other()
     monkeypatch.setattr(pmsconnect.PmsConnect, "get_item_children",
                         lambda self, rating_key=None, media_type=None: {"children_list": [{"rating_key": 101}]})
@@ -493,7 +493,7 @@ def test_show_archived_resets_while_no_library_is_archived(web_pages):
     assert all(reset in page for page in show_archived_pages(web_pages))
 
 
-@pytest.mark.parametrize("thumb", ["http://plex/thumb.jpg", ""], ids=["http thumb", "svg icon"])
+@pytest.mark.parametrize("thumb", ["http://emby/thumb.jpg", ""], ids=["http thumb", "svg icon"])
 @pytest.mark.parametrize("flags, badges", [
     ("deleted_section = 1, is_archived = 1, is_active = 0", [("Deleted library", "fa-trash-o")]),
     ("deleted_section = 1", [("Deleted library", "fa-trash-o")]),

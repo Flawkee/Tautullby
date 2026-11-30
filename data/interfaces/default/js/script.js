@@ -570,10 +570,10 @@ $.fn.slideToggleBool = function(bool, options) {
   return bool ? $(this).slideDown(options) : $(this).slideUp(options);
 };
 
-function openPlexXML(endpoint, plextv, params) {
-    var data = $.extend({endpoint: endpoint, plextv: plextv || false}, params);
+function openEmbyXML(endpoint, emby_accounts, params) {
+    var data = $.extend({endpoint: endpoint, emby_accounts: emby_accounts || false}, params);
     var query = new URLSearchParams(data)
-    window.open('open_plex_xml?' + query.toString(), '_blank');
+    window.open('open_emby_xml?' + query.toString(), '_blank');
 }
 
 function PopupCenter(url, title, w, h) {

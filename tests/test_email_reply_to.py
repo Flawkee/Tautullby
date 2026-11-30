@@ -9,7 +9,7 @@ import smtplib
 
 import pytest
 
-from plexpy import notifiers
+from tautullby import notifiers
 
 
 class FakeSMTP:
@@ -37,7 +37,7 @@ def smtp(monkeypatch):
 
 def send(**config):
     agent = notifiers.EMAIL(config={
-        "from": "tautulli@example.com", "to": ["a@example.com"],
+        "from": "tautullby@example.com", "to": ["a@example.com"],
         "smtp_server": "mail.example.com", "html_support": 0, **config})
     assert agent.agent_notify(subject="Subject", body="Body") is True
 

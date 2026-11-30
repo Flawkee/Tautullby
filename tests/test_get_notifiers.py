@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from plexpy import notifiers
-from plexpy import webserve  # noqa: F401  (registers the handlers on API2)
-from plexpy.api2 import API2
+from tautullby import notifiers
+from tautullby import webserve  # noqa: F401  (registers the handlers on API2)
+from tautullby.api2 import API2
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "data/interfaces/default"
 

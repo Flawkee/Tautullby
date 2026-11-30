@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-import plexpy
-from plexpy import database, libraries, webserve
-from plexpy.api2 import API2
+import tautullby
+from tautullby import database, libraries, webserve
+from tautullby.api2 import API2
 
 from tests.test_history_table import insert_history_row
 
@@ -14,7 +14,7 @@ from tests.test_history_table import insert_history_row
 def test_get_library_refreshes_a_missing_library_with_last_accessed(app_db, monkeypatch):
     # With no GROUP BY, the MAX() for last_accessed returned one row of NULLs
     # for a missing library. get_details took that row and skipped the refresh.
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     monkeypatch.setattr(libraries, "refresh_libraries", lambda: app_db.action(
         "INSERT INTO library_sections (server_id, section_id, section_name, section_type) "
         "VALUES ('server', 1, 'Movies', 'movie')"))
@@ -30,7 +30,7 @@ def library_list_ids(**kwargs):
 
 
 def seed_deleted_library(app_db):
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     for section_id, deleted in ((1, 0), (2, 1)):
         app_db.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type, "
                       "deleted_section) VALUES ('server', ?, 'Library', 'movie', ?)", [section_id, deleted])
@@ -53,9 +53,9 @@ def test_libraries_table_flags_deleted_libraries(app_db):
 
 def test_libraries_table_hides_deleted_libraries_from_a_guest(app_db, monkeypatch):
     seed_deleted_library(app_db)
-    monkeypatch.setattr(plexpy.session, "get_session_user_id", lambda: "1")
-    monkeypatch.setattr(plexpy.session, "get_session_shared_libraries", lambda: ("1", "2"))
-    monkeypatch.setattr(plexpy.session, "mask_session_info", lambda rows: rows)
+    monkeypatch.setattr(tautullby.session, "get_session_user_id", lambda: "1")
+    monkeypatch.setattr(tautullby.session, "get_session_shared_libraries", lambda: ("1", "2"))
+    monkeypatch.setattr(tautullby.session, "mask_session_info", lambda rows: rows)
 
     assert library_list_ids(include_deleted="1") == {1}
 
@@ -91,7 +91,7 @@ def test_library_user_stats_count_a_play_without_metadata(app_db):
 def movies_row_id(app_db, app_config):
     app_config.API_ENABLED = 1
     app_config.API_KEY = "a" * 32
-    plexpy.CONFIG.PMS_IDENTIFIER = "server"
+    tautullby.CONFIG.PMS_IDENTIFIER = "server"
     app_db.action("INSERT INTO library_sections (server_id, section_id, section_name, section_type) "
                   "VALUES ('server', 1, 'Movies', 'movie')")
     insert_history_row(app_db, 1, 1, 1, "alice", 1000, 1600, 301, "First Movie", "movie")

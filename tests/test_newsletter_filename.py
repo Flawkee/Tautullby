@@ -5,7 +5,7 @@ A filename that resolves outside the folder falls back to the default name.
 
 import pytest
 
-from plexpy import newsletters
+from tautullby import newsletters
 
 
 @pytest.fixture

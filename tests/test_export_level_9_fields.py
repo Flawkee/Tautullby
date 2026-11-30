@@ -9,7 +9,7 @@ import html
 
 import pytest
 
-from plexpy import exporter, helpers
+from tautullby import exporter, helpers
 
 
 @pytest.mark.parametrize('media_type', exporter.Export.MEDIA_TYPES)

@@ -11,8 +11,8 @@ DOCUMENTATION :: END
 
 <%!
     import datetime
-    import plexpy
-    from plexpy import common, helpers
+    import tautullby
+    from tautullby import common, helpers
 %>
 
 <table class="config-scheduler-table small-muted">
@@ -28,8 +28,8 @@ DOCUMENTATION :: END
     <tbody>
         % for job, job_type in common.SCHEDULER_LIST.items():
         <%
-            sched_job = plexpy.SCHED.get_job(job)
-            job_label = job.replace('Tautulli', 'Tautullby')
+            sched_job = tautullby.SCHED.get_job(job)
+            job_label = job.replace('Tautullby', 'Tautullby')
         %>
         % if sched_job:
         <tr>
@@ -37,9 +37,9 @@ DOCUMENTATION :: END
             <td><i class="fa fa-sm fa-fw fa-check"></i> Active</td>
             <td>${helpers.format_timedelta_Hms(sched_job.trigger.interval)}</td>
             <td>${helpers.format_timedelta_Hms(sched_job.next_run_time - datetime.datetime.now(sched_job.next_run_time.tzinfo))}</td>
-            <td>${sched_job.next_run_time.astimezone(plexpy.SYS_TIMEZONE).strftime('%Y-%m-%d %H:%M:%S')}</td>
+            <td>${sched_job.next_run_time.astimezone(tautullby.SYS_TIMEZONE).strftime('%Y-%m-%d %H:%M:%S')}</td>
         </tr>
-        % elif job_type == 'websocket' and plexpy.WS_CONNECTED:
+        % elif job_type == 'websocket' and tautullby.WS_CONNECTED:
         <tr>
             % if job == 'Check for active sessions':
             <td><a class="queue-modal-link no-highlight" href="#" data-queue="active sessions">${job}</a></td>

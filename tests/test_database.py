@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-import plexpy.database
+import tautullby.database
 
 
 # ---------------------------------------------------------------------------
@@ -206,10 +206,10 @@ class _AlwaysLockedConnection:
 
 def test_action_raises_after_five_failed_retries(app_db, monkeypatch):
     fake_connection = _AlwaysLockedConnection()
-    monkeypatch.setattr(plexpy.database, "get_connection", lambda filename: fake_connection)
+    monkeypatch.setattr(tautullby.database, "get_connection", lambda filename: fake_connection)
 
     sleep_calls = []
-    monkeypatch.setattr(plexpy.database.time, "sleep", lambda seconds: sleep_calls.append(seconds))
+    monkeypatch.setattr(tautullby.database.time, "sleep", lambda seconds: sleep_calls.append(seconds))
 
     # A silent None here would let a transaction() block commit a partial write.
     with pytest.raises(sqlite3.OperationalError, match="database is locked"):
@@ -274,7 +274,7 @@ def test_last_insert_id_matches_inserted_row(app_db):
 def test_second_instance_sees_data_committed_by_first(app_db):
     app_db.action("INSERT INTO users (user_id, username) VALUES (?, ?)", [11, "frank"])
 
-    second_db = plexpy.database.MonitorDatabase()
+    second_db = tautullby.database.MonitorDatabase()
     try:
         rows = second_db.select("SELECT username FROM users WHERE user_id = ?", [11])
         assert rows == [{"username": "frank"}]
@@ -297,7 +297,7 @@ def test_delete_rows_from_table_bulk_delete_past_sqlite_variable_limit(app_db):
     ids = [row["id"] for row in app_db.select("SELECT id FROM session_history")]
     assert len(ids) == row_count
 
-    result = plexpy.database.delete_rows_from_table("session_history", ids)
+    result = tautullby.database.delete_rows_from_table("session_history", ids)
 
     assert result is True
     assert app_db.select_single("SELECT COUNT(*) AS c FROM session_history") == {"c": 0}
@@ -310,7 +310,7 @@ def test_delete_rows_from_table_small_list_deletes_only_specified_rows(app_db):
     ids = [row["id"] for row in app_db.select("SELECT id FROM session_history ORDER BY id")]
     ids_to_delete = ids[:3]
 
-    result = plexpy.database.delete_rows_from_table("session_history", ids_to_delete)
+    result = tautullby.database.delete_rows_from_table("session_history", ids_to_delete)
 
     assert result is True
     remaining = app_db.select("SELECT id FROM session_history ORDER BY id")
@@ -327,7 +327,7 @@ def test_delete_rows_from_table_accepts_comma_separated_id_string(app_db):
     ids = [row["id"] for row in app_db.select("SELECT id FROM session_history")]
     row_ids_str = ",".join(str(i) for i in ids)
 
-    result = plexpy.database.delete_rows_from_table("session_history", row_ids_str)
+    result = tautullby.database.delete_rows_from_table("session_history", row_ids_str)
 
     assert result is True
     assert app_db.select_single("SELECT COUNT(*) AS c FROM session_history") == {"c": 0}

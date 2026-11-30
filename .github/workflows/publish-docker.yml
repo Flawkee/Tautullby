@@ -29,16 +29,40 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if [[ $GITHUB_REF_TYPE != tag ]]; then
+          version_pattern='^20[0-9]{2}\.[0-9]{4}\.[0-9]{4}(-nightly)?$'
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            tag=$GITHUB_REF_NAME
+          elif [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            if [[ $GITHUB_REF_NAME != nightly && $GITHUB_REF_NAME != main ]]; then
+              echo '::error::Select nightly or main to publish a Docker release.'
+              exit 1
+            fi
+            tag=''
+            while IFS= read -r candidate; do
+              if [[ ! $candidate =~ $version_pattern ]]; then continue; fi
+              if [[ $GITHUB_REF_NAME == nightly && $candidate != *-nightly ]]; then continue; fi
+              if [[ $GITHUB_REF_NAME == main && $candidate == *-nightly ]]; then continue; fi
+              tag=$candidate
+              break
+            done < <(git tag --merged HEAD --sort=-version:refname)
+            if [[ -z $tag ]]; then
+              echo "::error::No $GITHUB_REF_NAME release tag exists on this branch."
+              exit 1
+            fi
+
+            # Reuse the maintained Docker recipe when republishing an older release.
+            recipe_commit=$(git rev-parse HEAD)
+            git switch --detach "refs/tags/$tag"
+            git show "$recipe_commit:Dockerfile" > Dockerfile
+          else
             echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             echo "tags=$image:ci" >> "$GITHUB_OUTPUT"
             echo "platforms=linux/amd64" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          tag=$GITHUB_REF_NAME
-          if [[ ! $tag =~ ^20[0-9]{2}\.[0-9]{4}\.[0-9]{4}(-nightly)?$ ]]; then
+          if [[ ! $tag =~ $version_pattern ]]; then
             echo "::error::Unsupported Docker release tag: $tag"
             exit 1
           fi
@@ -54,6 +78,7 @@ jobs:
           {
             echo 'release=true'
             echo "branch=$branch"
+            echo "commit=$(git rev-parse HEAD)"
             echo "tag=$tag"
             echo "channel=$channel"
             echo "platforms=linux/amd64,linux/arm64,linux/arm/v7"
@@ -61,6 +86,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           if [[ -n "$DOCKERHUB_REPOSITORY" && -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
             echo 'dockerhub=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::notice::Docker Hub mirror skipped. Set DOCKER_REPO, DOCKER_USERNAME, and DOCKER_TOKEN to enable it.'
           fi
 
       - name: Set Up QEMU

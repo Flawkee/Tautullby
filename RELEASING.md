@@ -13,3 +13,5 @@ When asked to publish a new version:
 Use **Settings → General → Git Remote / Branch** to select the update channel. Git and source installs can follow new commits on a selected branch. Packaged installs use its GitHub Release or prerelease.
 
 Docker release tags publish to GitHub Container Registry. Set the `DOCKER_USERNAME`, `DOCKER_TOKEN`, and `DOCKER_REPO` repository secrets to mirror them to Docker Hub. `DOCKER_REPO` accepts `namespace/repository` or `namespace`, which uses `tautullby` as the repository name.
+
+To republish Docker images, open **Actions → Publish Docker → Run workflow** and select `nightly` or `main`. A manual run builds the latest release tag on that branch with the current Dockerfile and publishes both Docker tags for that channel.

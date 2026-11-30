@@ -2,12 +2,15 @@
 set -eu
 
 if command -v python >/dev/null 2>&1 && python -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    python scripts/check_release_metadata.py --staged
     exec python scripts/check.py --staged
 fi
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    python3 scripts/check_release_metadata.py --staged
     exec python3 scripts/check.py --staged
 fi
 if command -v py >/dev/null 2>&1; then
+    py -3 scripts/check_release_metadata.py --staged
     exec py -3 scripts/check.py --staged
 fi
 echo 'Pre-commit validation needs Python 3.11 or later.' >&2

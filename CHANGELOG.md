@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.1130.2254
+
+- Require a newer release version and matching changelog entry for changes to `nightly` and promotions to `main`.
+
 ## 2026.1130.2242
 
 - Standardized Tautullby and Emby names across the app, installation files, and documentation. Exports, collections, and playlists now use an Emby-backed media reader.

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from plexpy import webauth
+from plexpy import newsletter_delivery, newsletters, webauth, webserve
 from plexpy.emby_users import EmbyUsers, emby_connect_email, emby_user_id
 from plexpy.users import Users
 
@@ -51,6 +51,33 @@ def test_emby_user_refresh_uses_stable_identity_and_only_shared_folders(monkeypa
     assert details['email'] == 'viewer@example.org'
     assert details['shared_libraries'] == ('42',)
     assert details['is_admin'] == 0
+
+
+def test_unlinked_emby_users_can_keep_a_manual_delivery_address(monkeypatch, app_config, app_db):
+    app_config.PMS_IDENTIFIER = 'server-id'
+    monkeypatch.setattr(newsletters.newsletter_handler, 'schedule_newsletters', lambda **kwargs: None)
+
+    class Client(EmbyUsers):
+        def _get(self, path):
+            if path == '/Users/Query':
+                return {'Items': [{'Id': USER, 'Name': 'Unlinked viewer'}]}
+            assert path == '/Library/VirtualFolders/Query'
+            return {'Items': []}
+
+    monkeypatch.setattr('plexpy.plextv.PlexTV', Client)
+    assert webauth.refresh_users()
+    user_id = emby_user_id(USER)
+    assert Users().get_user_details(user_id=user_id)['email'] == ''
+
+    web = webserve.WebInterface()
+    assert web.edit_user(user_id=user_id, newsletter_email='manual@example.org') == 'Successfully updated user.'
+    newsletter_id = newsletters.add_newsletter_config(newsletters.AGENT_IDS['recently_added'])
+    assert newsletters.set_newsletter_config(newsletter_id, newsletter_email_bcc=['manual@example.org'])
+    assert web.edit_user(user_id=user_id, newsletter_email='new@example.org') == 'Successfully updated user.'
+    assert webauth.refresh_users()
+    assert newsletter_delivery.user_recipients()['new@example.org']['user_id'] == user_id
+    assert newsletters.get_newsletter_config(newsletter_id)['email_config']['bcc'] == ['new@example.org']
+    assert Users().get_user_details(user_id=user_id)['emby_email'] == ''
 
 
 def test_emby_credentials_use_user_auth_and_do_not_send_app_credentials(app_config):

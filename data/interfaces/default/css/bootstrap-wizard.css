@@ -3,7 +3,9 @@
 	display:none;	
 }
 
-.wizard-dialog {}
+.wizard-dialog {
+	max-width: calc(100vw - 30px);
+}
 .wizard-content {
 	background-color: #282828;
 }
@@ -104,6 +106,11 @@ li.wizard-nav-item {
 	margin: 0;
 }
 
+.wizard-cards {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto;
+}
+
 /* WIZARD PROGRESS BAR */
 .wizard-progress-container {
 	margin-top: 20px;
@@ -115,6 +122,10 @@ li.wizard-nav-item {
 
 .wizard-card-container {
 	margin-left: 28%;
+	/* The plugin measures a floating footer before drawing the buttons. */
+	height: auto !important;
+	min-height: 0;
+	overflow-y: auto;
 }
 
 /* WIZARD CARDS */
@@ -149,15 +160,28 @@ li.wizard-nav-item {
 
 /* WIZARD FOOTER */
 .wizard-footer {
-	padding:0;
+	margin-left: 28%;
 }
 
 .wizard-buttons-container {
-	padding:20px;
+	display: flex;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 16px 20px;
 }
 
 .wizard-cancel {
-	margin-left: 12px;
+	margin-right: auto;
+}
+
+@media (max-width: 560px) {
+	.wizard-card {
+		padding-inline: 16px;
+	}
+	.wizard-buttons-container {
+		padding-inline: 12px;
+	}
 }
 
 /* Inner Card */

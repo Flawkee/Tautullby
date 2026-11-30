@@ -33,7 +33,6 @@ except ImportError:
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-from ga4mp import GtagMP
 from hashing_passwords import make_hash
 
 from plexpy import activity_handler
@@ -45,7 +44,6 @@ from plexpy import exporter
 from plexpy import helpers
 from plexpy import libraries
 from plexpy import logger
-from plexpy import mobile_app
 from plexpy import newsletters
 from plexpy import newsletter_handler
 from plexpy import newsletter_delivery
@@ -123,7 +121,6 @@ WS_CONNECTED = False
 PLEX_SERVER_UP = None
 PLEX_REMOTE_ACCESS_UP = None
 
-TRACKER = None
 
 WIN_SYS_TRAY_ICON = None
 MAC_SYS_TRAY_ICON = None
@@ -268,7 +265,6 @@ def initialize(config_file):
         # Add notifier configs to logger blacklist
         newsletters.blacklist_logger()
         notifiers.blacklist_logger()
-        mobile_app.blacklist_logger()
 
         # Check if Tautulli has a uuid
         if CONFIG.PMS_UUID == '' or not CONFIG.PMS_UUID:
@@ -463,7 +459,7 @@ def initialize_scheduler():
                      hours=0, minutes=2 * monitor_enabled, seconds=0)
 
         if PLEX_SERVER_UP and monitor_enabled:
-            schedule_job(plextv.get_server_resources, 'Refresh Plex server URLs',
+            schedule_job(plextv.get_server_resources, 'Refresh Emby server URLs',
                          hours=12 * (not bool(CONFIG.PMS_URL_MANUAL)), minutes=0, seconds=0)
 
             schedule_job(activity_pinger.check_server_updates, 'Check for Plex updates',
@@ -483,12 +479,12 @@ def initialize_scheduler():
             schedule_job(web_socket.send_ping, 'Websocket ping',
                          hours=0, minutes=0, seconds=10 * bool(WS_CONNECTED and CONFIG.WEBSOCKET_MONITOR_PING_PONG))
 
-            schedule_job(plextv.notify_token_expired, 'Check Tautulli Plex token',
+            schedule_job(plextv.notify_token_expired, 'Check Emby API key',
                          hours=1, minutes=0, seconds=0)
 
         else:
             # Cancel all jobs
-            schedule_job(plextv.get_server_resources, 'Refresh Plex server URLs',
+            schedule_job(plextv.get_server_resources, 'Refresh Emby server URLs',
                          hours=0, minutes=0, seconds=0)
 
             schedule_job(activity_pinger.check_server_updates, 'Check for Plex updates',
@@ -505,7 +501,7 @@ def initialize_scheduler():
             schedule_job(web_socket.send_ping, 'Websocket ping',
                          hours=0, minutes=0, seconds=0)
 
-            schedule_job(plextv.notify_token_expired, 'Check Tautulli Plex token',
+            schedule_job(plextv.notify_token_expired, 'Check Emby API key',
                          hours=0, minutes=0, seconds=0)
 
         # Start scheduler
@@ -565,9 +561,6 @@ def start():
         notification_handler.start_threads(num_threads=CONFIG.NOTIFICATION_THREADS)
         notifiers.check_browser_enabled()
 
-        # Repair any device left unvalidated by an earlier outage
-        mobile_app.revalidate_devices()
-
         # Start background newsletter thread
         newsletter_handler.start_thread()
 
@@ -577,9 +570,6 @@ def start():
 
         # Cancel processing exports
         exporter.cancel_exports()
-
-        if CONFIG.FIRST_RUN_COMPLETE:
-            run_analytics()
 
         _STARTED = True
         threading.Thread(target=startup_refresh, name="startup-refresh").start()
@@ -829,13 +819,6 @@ def dbcheck():
         "media_info TEXT)"
     )
 
-    # mobile_devices table :: This table keeps record of devices linked with the mobile app
-    c_db.execute(
-        "CREATE TABLE IF NOT EXISTS mobile_devices (id INTEGER PRIMARY KEY AUTOINCREMENT, "
-        "device_id TEXT NOT NULL UNIQUE, device_token TEXT, device_name TEXT, "
-        "platform TEXT, version TEXT, friendly_name TEXT, "
-        "push_token TEXT, last_seen INTEGER, official INTEGER DEFAULT 0)"
-    )
 
     # tvmaze_lookup table :: This table keeps record of the TVmaze lookups
     c_db.execute(
@@ -2408,95 +2391,6 @@ def dbcheck():
         except:
             pass
 
-    # Upgrade mobile_devices table from earlier versions
-    try:
-        result = c_db.execute("SELECT SQL FROM sqlite_master WHERE type='table' AND name='mobile_devices'").fetchone()
-        if "device_token TEXT NOT NULL UNIQUE" in result[0]:
-            logger.info("Altering database. Dropping and recreating mobile_devices table.")
-            c_db.execute(
-                "DROP TABLE mobile_devices"
-            )
-            c_db.execute(
-                "CREATE TABLE IF NOT EXISTS mobile_devices (id INTEGER PRIMARY KEY AUTOINCREMENT, "
-                "device_id TEXT NOT NULL UNIQUE, device_token TEXT, device_name TEXT, friendly_name TEXT)"
-            )
-    except sqlite3.OperationalError:
-        logger.warn("Failed to recreate mobile_devices table.")
-        pass
-
-    # Upgrade mobile_devices table from earlier versions
-    try:
-        c_db.execute("SELECT last_seen FROM mobile_devices")
-    except sqlite3.OperationalError:
-        logger.info("Altering database. Updating database table mobile_devices.")
-        c_db.execute(
-            "ALTER TABLE mobile_devices ADD COLUMN last_seen INTEGER"
-        )
-
-    # Upgrade mobile_devices table from earlier versions
-    try:
-        c_db.execute("SELECT official FROM mobile_devices")
-    except sqlite3.OperationalError:
-        logger.info("Altering database. Updating database table mobile_devices.")
-        c_db.execute(
-            "ALTER TABLE mobile_devices ADD COLUMN official INTEGER DEFAULT 0"
-        )
-
-    # Upgrade mobile_devices table from earlier versions
-    try:
-        c_db.execute("SELECT platform FROM mobile_devices")
-    except sqlite3.OperationalError:
-        logger.info("Altering database. Updating database table mobile_devices.")
-        c_db.execute(
-            "ALTER TABLE mobile_devices ADD COLUMN platform TEXT"
-        )
-        c_db.execute(
-            "ALTER TABLE mobile_devices ADD COLUMN version TEXT"
-        )
-        # Update mobile device platforms
-        for device_id, in c_db.execute(
-                "SELECT device_id FROM mobile_devices WHERE official > 0").fetchall():
-            c_db.execute("UPDATE mobile_devices SET platform = ? WHERE device_id = ?",
-                         ["android", device_id])
-
-    # Upgrade mobile_devices table from earlier versions
-    try:
-        c_db.execute("SELECT push_token FROM mobile_devices")
-    except sqlite3.OperationalError:
-        logger.info("Altering database. Updating database table mobile_devices.")
-        c_db.execute(
-            "ALTER TABLE mobile_devices ADD COLUMN push_token TEXT"
-        )
-
-    # Upgrade mobile_devices table from earlier versions (remove onesignal_id)
-    try:
-        result = c_db.execute("SELECT SQL FROM sqlite_master WHERE type='table' AND name='mobile_devices'").fetchone()
-        if "onesignal_id" in result[0]:
-            logger.info("Altering database. Removing onesignal_id from mobile_devices table.")
-            c_db.execute(
-                "DROP TABLE IF EXISTS mobile_devices_temp"
-            )
-            c_db.execute(
-                "CREATE TABLE mobile_devices_temp (id INTEGER PRIMARY KEY AUTOINCREMENT, "
-                "device_id TEXT NOT NULL UNIQUE, device_token TEXT, device_name TEXT, "
-                "platform TEXT, version TEXT, friendly_name TEXT, "
-                "push_token TEXT, last_seen INTEGER, official INTEGER DEFAULT 0)"
-            )
-            c_db.execute(
-                "INSERT INTO mobile_devices_temp (id, device_id, device_token, device_name, platform, version, "
-                "friendly_name, push_token, last_seen, official) "
-                "SELECT id, device_id, device_token, device_name, platform, version, "
-                "friendly_name, push_token, last_seen, official "
-                "FROM mobile_devices"
-            )
-            c_db.execute(
-                "DROP TABLE mobile_devices"
-            )
-            c_db.execute(
-                "ALTER TABLE mobile_devices_temp RENAME TO mobile_devices"
-            )
-    except sqlite3.OperationalError:
-        logger.warn("Unable to remove onesignal_id from mobile_devices.")
 
     # Upgrade notifiers table from earlier versions
     try:
@@ -2663,8 +2557,7 @@ def dbcheck():
     # Rename notifiers in the database
     result = c_db.execute("SELECT agent_label FROM notifiers "
                           "WHERE agent_label = 'XBMC' "
-                          "OR agent_label = 'OSX Notify' "
-                          "OR agent_name = 'androidapp'").fetchone()
+                          "OR agent_label = 'OSX Notify'").fetchone()
     if result:
         logger.info("Altering database. Renaming notifiers.")
         c_db.execute(
@@ -2673,10 +2566,9 @@ def dbcheck():
         c_db.execute(
             "UPDATE notifiers SET agent_label = 'macOS Notification Center' WHERE agent_label = 'OSX Notify'"
         )
-        c_db.execute(
-            "UPDATE notifiers SET agent_name = 'remoteapp', agent_label = 'Tautulli Remote App' "
-            "WHERE agent_name = 'androidapp'"
-        )
+
+    c_db.execute("UPDATE notifiers SET agent_name = 'embyclient', agent_label = 'Emby Client' "
+                 "WHERE agent_id = 26 AND (agent_name != 'embyclient' OR agent_label != 'Emby Client')")
 
     # Upgrade exports table from earlier versions
     try:
@@ -3016,6 +2908,9 @@ def dbcheck():
             [common.RELEASE]
         )
 
+    if 'newsletter_email' not in {column[1] for column in c_db.execute('PRAGMA table_info(users)')}:
+        c_db.execute('ALTER TABLE users ADD COLUMN newsletter_email TEXT')
+
     conn_db.commit()
     c_db.close()
 
@@ -3041,7 +2936,7 @@ def dbcheck():
         pass
 
 
-def shutdown(restart=False, update=False, checkout=False, reset=False):
+def shutdown(restart=False, update=False, checkout=False, reset=False, factory=False):
     webstart.stop()
 
     # Shutdown the websocket connection
@@ -3100,6 +2995,12 @@ def shutdown(restart=False, update=False, checkout=False, reset=False):
         if '--nolaunch' not in args:
             args += ['--nolaunch']
 
+        if factory:
+            # The library eagerly opens its inherited log path during import.
+            # A reset must be able to remove the old log directory at startup.
+            for name in ('PLEXAPI_CONFIG_PATH', 'PLEXAPI_LOG_PATH', 'PLEXAPI_LOG_LEVEL'):
+                os.environ.pop(name, None)
+
         # Separate out logger so we can shutdown logger after
         if NOFORK:
             logger.info("Running as service, not forking. Exiting...")
@@ -3125,7 +3026,7 @@ def shutdown(restart=False, update=False, checkout=False, reset=False):
     elif MAC_SYS_TRAY_ICON:
         MAC_SYS_TRAY_ICON.shutdown()
 
-    os._exit(0)
+    os._exit(1 if factory and NOFORK else 0)
 
 
 def generate_first_run_password():
@@ -3144,6 +3045,10 @@ def generate_first_run_password():
     CONFIG.JWT_SECRET = generate_uuid()
     CONFIG.write()
     title = "Tautullby login" if CONFIG.FIRST_RUN_COMPLETE else "Setup wizard login"
+    log_setup_credentials(password, title)
+
+
+def log_setup_credentials(password, title):
     lines = [title, "Username: %s    Password: %s" % (CONFIG.HTTP_USERNAME, password)]
     width = max(len(x) for x in lines) + 4
     for line in ["*" * width] + ["* " + x.ljust(width - 4) + " *" for x in lines] + ["*" * width]:
@@ -3152,84 +3057,6 @@ def generate_first_run_password():
 
 def generate_uuid():
     return uuid.uuid4().hex
-
-
-def run_analytics(first_run=False):
-    if not CONFIG.SYSTEM_ANALYTICS:
-        logger.info("System analytics disabled. No analytics events will be sent.")
-        return
-
-    logger.info("System analytics enabled. Sending analytics events...")
-
-    global TRACKER
-    TRACKER = initialize_tracker()
-
-    # Send system analytics events
-    if first_run:
-        send_analytics(name='install')
-    elif _UPDATE:
-        send_analytics(name='update')
-
-    send_analytics(name='start')
-
-
-def initialize_tracker():
-    tracker = GtagMP(
-        api_secret='Cl_LjAKUT26AS22YZwqaPw',
-        measurement_id='G-NH1M4BYM2P',
-        client_id=CONFIG.PMS_UUID
-    )
-    return tracker
-
-
-def send_analytics(name, **kwargs):
-    if not TRACKER:
-        return
-
-    threading.Thread(target=analytics_event, args=(name,), kwargs=kwargs).start()
-
-
-def analytics_event(name, **kwargs):
-    if not TRACKER:
-        return
-    
-    event = TRACKER.create_new_event(name=name)
-    event.set_event_param('name', common.PRODUCT)
-    event.set_event_param('version', common.RELEASE)
-    event.set_event_param('install', INSTALL_TYPE)
-    event.set_event_param('branch', CONFIG.GIT_BRANCH)
-    event.set_event_param('platform', common.PLATFORM)
-    event.set_event_param('platformArchitecture', common.PLATFORM_ARCHITECTURE)
-    event.set_event_param('platformRelease', common.PLATFORM_RELEASE)
-    event.set_event_param('platformVersion', common.PLATFORM_VERSION[:100])
-    event.set_event_param('linuxDistro', common.PLATFORM_LINUX_DISTRO)
-    event.set_event_param('pythonVersion', common.PYTHON_VERSION)
-    event.set_event_param('sqliteVersion', common.SQLITE_VERSION)
-    event.set_event_param('language', SYS_LANGUAGE)
-    event.set_event_param('encoding', SYS_ENCODING)
-    event.set_event_param('timezone', str(SYS_TIMEZONE))
-    event.set_event_param('timezoneUTCOffset', f'UTC{SYS_UTC_OFFSET}')
-
-    for key, value in kwargs.items():
-        event.set_event_param(key, value)
-
-    try:
-        plex_tv = plextv.PlexTV()
-        ip_address = plex_tv.get_public_ip(output_format='text')
-        geolocation = plex_tv.get_geoip_lookup(ip_address) or {}
-
-        event.set_event_param('country', geolocation.get('country', 'Unknown'))
-        event.set_event_param('countryCode', geolocation.get('code', 'Unknown'))
-    except Exception as e:
-        logger.warn("Failed to get country location information: %s", e)
-        event.set_event_param('country', 'Unknown')
-        event.set_event_param('countryCode', 'Unknown')
-
-    try:
-        TRACKER.send(events=[event])
-        logger.info("Sent analytics event for name '%s'", name)
-    except Exception as e:
-        logger.warn("Failed to send analytics event for name '%s': %s", name, e)
 
 
 def check_folder_writable(folder, fallback, name):

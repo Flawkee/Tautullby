@@ -152,6 +152,12 @@ def get_newsletter_config(newsletter_id=None, mask_passwords=False, load_config_
     if load_config_options:
         result['config_options'] = newsletter_agent.return_config_options(mask_passwords=mask_passwords)
         result['email_config_options'] = newsletter_agent.return_email_config_options(mask_passwords=mask_passwords)
+        fields = newsletter_delivery.recipient_lists(result['email_config'], result['agent_id'] in PERSONAL_AGENT_IDS)
+        blocked = newsletter_delivery.blocked_recipients(db, newsletter_id)
+        for option in result['email_config_options']:
+            field = option['name'].removeprefix('newsletter_email_')
+            if field in fields:
+                option['value'] = [value for value in fields[field] if newsletter_delivery.address(value) not in blocked]
     else:
         result['config_options'] = []
         result['email_config_options'] = []
@@ -206,7 +212,24 @@ def add_newsletter_config(agent_id=None, **kwargs):
 
 
 def set_newsletter_config(newsletter_id=None, **kwargs):
-    newsletter = get_newsletter_config(newsletter_id=newsletter_id)
+    db = database.MonitorDatabase()
+    try:
+        with db.transaction():
+            newsletter = _save_newsletter_config(db, newsletter_id, kwargs)
+        if not newsletter:
+            return False
+        logger.info("Tautullby Newsletters :: Updated newsletter agent: %s (newsletter_id %s)."
+                    % (newsletter['agent_label'], newsletter_id))
+        newsletter_handler.schedule_newsletters(newsletter_id=newsletter_id)
+        blacklist_logger()
+        return True
+    except Exception as e:
+        logger.exception("Tautullby Newsletters :: Unable to update newsletter agent: %s." % e)
+        return False
+
+
+def _save_newsletter_config(db, newsletter_id, kwargs):
+    newsletter = get_newsletter_config(newsletter_id=newsletter_id, load_config_options=False)
     if not newsletter:
         logger.error("Tautullby Newsletters :: Unable to update newsletter agent: invalid newsletter_id %s."
                      % newsletter_id)
@@ -219,6 +242,33 @@ def set_newsletter_config(newsletter_id=None, **kwargs):
                          for k in list(kwargs.keys()) if k.startswith(config_prefix)}
     email_config = {k[len(email_config_prefix):]: kwargs.pop(k)
                     for k in list(kwargs.keys()) if k.startswith(email_config_prefix)}
+    recipient_edit = kwargs.pop('newsletter_edit_recipients', None)
+    recipient_baseline = kwargs.pop('newsletter_recipient_baseline', None)
+    personal = newsletter['agent_id'] in PERSONAL_AGENT_IDS
+    previous_fields = newsletter_delivery.recipient_lists(newsletter['email_config'], personal)
+    previous_addresses = set(newsletter_delivery.configured_addresses(previous_fields))
+    previous_addresses -= newsletter_delivery.blocked_recipients(db, newsletter_id)
+    recipient_change = recipient_edit == '1' or (
+        recipient_edit is None and any(field in email_config for field in newsletter_delivery.RECIPIENT_FIELDS))
+    baseline = json.loads(recipient_baseline) if recipient_edit == '1' and recipient_baseline else None
+    added = set()
+    for field in newsletter_delivery.RECIPIENT_FIELDS:
+        if not recipient_change:
+            email_config.pop(field, None)
+        elif field in email_config or recipient_edit == '1':
+            value = email_config.get(field, [])
+            requested = value if isinstance(value, list) else [value] if value else []
+            if baseline is None:
+                previous_fields[field] = requested
+            else:
+                original = set(baseline.get(field, []))
+                removed = original - set(requested)
+                additions = [value for value in requested if value not in original]
+                added.update(newsletter_delivery.configured_addresses({field: additions}))
+                previous_fields[field] = list(dict.fromkeys(
+                    [value for value in previous_fields[field] if value not in removed] + additions))
+    if recipient_change:
+        email_config.update(previous_fields, recipients_configured=1)
 
     for cfg in newsletter['config']:
         if cfg in newsletter_config:
@@ -268,17 +318,15 @@ def set_newsletter_config(newsletter_id=None, **kwargs):
         'active': newsletter['active']
     }
 
-    db = database.MonitorDatabase()
-    try:
-        db.upsert(table_name='newsletters', key_dict=keys, value_dict=values)
-        logger.info("Tautullby Newsletters :: Updated newsletter agent: %s (newsletter_id %s)."
-                    % (newsletter['agent_label'], newsletter_id))
-        newsletter_handler.schedule_newsletters(newsletter_id=newsletter_id)
-        blacklist_logger()
-        return True
-    except Exception as e:
-        logger.exception("Tautullby Newsletters :: Unable to update newsletter agent: %s." % e)
-        return False
+    db.upsert(table_name='newsletters', key_dict=keys, value_dict=values)
+    if recipient_change:
+        if baseline is None:
+            added = set(newsletter_delivery.configured_addresses(newsletter['email_config'])) - previous_addresses
+        for email in added:
+            newsletter_delivery.subscriber_for(email)
+            db.upsert('newsletter_preferences', {'subscribed': 1},
+                      {'email': email, 'newsletter_id': newsletter_id})
+    return newsletter
 
 
 def blacklist_logger():
@@ -354,6 +402,7 @@ class Newsletter(object):
     _DEFAULT_EMAIL_CONFIG = EMAIL().return_default_config()
     _DEFAULT_EMAIL_CONFIG['from_name'] = 'Tautullby Newsletter'
     _DEFAULT_EMAIL_CONFIG['notifier_id'] = 0
+    _DEFAULT_EMAIL_CONFIG['recipients_configured'] = 0
     _DEFAULT_SUBJECT = 'Tautullby Newsletter'
     _DEFAULT_BODY = 'View the newsletter here: {newsletter_url}'
     _DEFAULT_MESSAGE = ''
@@ -602,7 +651,7 @@ class Newsletter(object):
             if self.newsletter_id:
                 settings = newsletter_delivery.email_settings(self.email_config)
                 addresses = newsletter_delivery.configured_addresses(settings)
-                if addresses:
+                if settings is not None:
                     sent = False
                     for email in addresses:
                         subscriber = newsletter_delivery.subscriber_for(email)

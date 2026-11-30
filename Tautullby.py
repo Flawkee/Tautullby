@@ -246,6 +246,9 @@ def main():
         except OSError:
             pass
 
+    from plexpy import factory_reset
+    reset_password = factory_reset.apply_pending(plexpy.DATA_DIR, config_file)
+
     # Put the database in the DATA_DIR
     plexpy.DB_FILE = os.path.join(plexpy.DATA_DIR, database.FILENAME)
 
@@ -262,6 +265,8 @@ def main():
 
     # Read config and start logging
     plexpy.initialize(config_file)
+    if reset_password:
+        plexpy.log_setup_credentials(reset_password, 'Setup wizard login')
 
     # Start the background threads
     plexpy.start()
@@ -331,6 +336,8 @@ def wait():
                 plexpy.shutdown(restart=True, checkout=True)
             elif plexpy.SIGNAL == 'reset':
                 plexpy.shutdown(restart=True, reset=True)
+            elif plexpy.SIGNAL == 'factory_reset':
+                plexpy.shutdown(restart=True, factory=True)
             elif plexpy.SIGNAL == 'update':
                 plexpy.shutdown(restart=True, update=True)
             else:

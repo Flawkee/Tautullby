@@ -3,9 +3,95 @@ title: Installation
 sidebar_position: 2
 ---
 
+## Docker
+
+### Pick an image tag
+
+Images are published to [Docker Hub](https://hub.docker.com/r/flawkeee/tautullby/tags) and GitHub Container Registry as `ghcr.io/flawkee/tautullby`. The Docker Hub account is spelled `flawkeee`.
+
+| Use case | Tag | Example image |
+| --- | --- | --- |
+| Track stable releases from `main` | `latest` | `flawkeee/tautullby:latest` |
+| Track staging releases from `nightly` | `nightly-latest` | `flawkeee/tautullby:nightly-latest` |
+| Pin a stable release | `YYYY.MMDD.BBBB` | `flawkeee/tautullby:YYYY.MMDD.BBBB` |
+| Pin a nightly release | `YYYY.MMDD.BBBB-nightly` | `flawkeee/tautullby:2026.1130.2019-nightly` |
+
+Use a tag listed on Docker Hub. For a pinned deployment, replace the version pattern with a published version. Each channel's moving tag is created with its first release and advances with subsequent releases. The examples below use `nightly-latest`. Switch to `latest` when you want the stable channel and that tag is available.
+
+### Option A: Docker Compose
+
+Create a folder for this deployment and save the following as `compose.yaml`.
+
+~~~yaml
+services:
+  tautullby:
+    image: flawkeee/tautullby:nightly-latest
+    restart: unless-stopped
+    ports:
+      - "8181:8181"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - tautullby-config:/config
+
+volumes:
+  tautullby-config:
+    name: tautullby-config
+~~~
+
+Run these commands in the folder containing `compose.yaml`.
+
+~~~sh
+docker compose up -d
+docker compose logs tautullby
+~~~
+
+### Option B: Docker CLI
+
+Run the following as one command. It creates the same named data volume as the Compose example. Use one deployment method per container.
+
+~~~sh
+docker run -d --name tautullby --restart unless-stopped -p 8181:8181 --add-host host.docker.internal:host-gateway --mount source=tautullby-config,target=/config flawkeee/tautullby:nightly-latest
+docker logs tautullby
+~~~
+
+### Finish setup
+
+1. Find the generated `tautullby` username and password in the startup log from the preceding commands.
+2. Open [http://localhost:8181](http://localhost:8181). From another device, use the Docker host's IP address and port 8181.
+3. In Emby, create a dedicated API key in the server dashboard under **API Keys**. Enter it and the Emby URL in the setup wizard.
+
+| Where Emby runs | Example Emby URL |
+| --- | --- |
+| Directly on the Docker host | `http://host.docker.internal:8096` |
+| In another container on the same Docker network | `http://emby:8096`, using the service name |
+| On another machine | `http://192.168.1.10:8096`, using its LAN address |
+
+Inside the container, `localhost` refers to Tautullby itself. For newsletter links and posters, enter the addresses recipients can reach in **Emby Web URL** and **Public Tautullby Domain**. See [Newsletters](./newsletters.md).
+
+If Tautullby cannot reach Emby on the host, confirm Emby listens on an interface reachable from Docker and that the host firewall allows port 8096 from the container.
+
+### Ports, storage, and environment variables
+
+- **Port**. If host port 8181 is busy, change the left side of the mapping to a free port such as `8282:8181`. Open port 8282 in your browser.
+- **Storage**. Keep a writable volume at `/config`. It contains your configuration, database, branding, and default backups. The named volume is sufficient for most installs. To store data in a specific host folder, replace `tautullby-config:/config` with `./config:/config` in Compose, or use `--mount type=bind,source=/absolute/path,target=/config` with `docker run`.
+- **Environment**. The defaults are enough to start. Set optional values under `environment:` in Compose or with `-e NAME=value` in `docker run`.
+
+| Variable | Default | When to set it |
+| --- | --- | --- |
+| `TZ` | `UTC` | Set the container time zone, for example `Asia/Jerusalem`. |
+| `PUID` | `1000` | Set the numeric host user ID that should own files in a bind-mounted data folder. |
+| `PGID` | `1000` | Set the numeric host group ID that should own those files. |
+
+### Update the container
+
+**Compose**. Run `docker compose pull` and `docker compose up -d` from the deployment folder. To change channels or pinned versions, update `image:` first.
+
+**Docker CLI**. Pull the desired image with `docker pull flawkeee/tautullby:nightly-latest`, stop the container with `docker stop tautullby`, run `docker rm tautullby`, and run the original `docker run` command with the desired tag and the same volume. Removing the container keeps the named volume. Removing the volume erases its data.
+
 ## Install from source
 
-Clone the project and run it with Python 3.11 or later.
+Install Python 3.11 or later, then run the following commands.
 
 ~~~sh
 git clone https://github.com/Flawkee/Tautullby.git
@@ -13,25 +99,12 @@ cd Tautullby
 python3 Tautullby.py
 ~~~
 
-On Windows, you can use python Tautullby.py or run start.bat. The first time you run Tautullby, open [the setup wizard](http://localhost:8181). Enter the URL and API key for your Emby server and create a Tautullby administrator login.
-
-## Docker
-
-Build the image from the checkout and mount a persistent directory at /config.
-
-~~~sh
-docker build -t tautullby .
-docker run -d --name tautullby -p 8181:8181 -v tautullby-config:/config tautullby
-~~~
-
-The Emby URL must be reachable from inside the container. If Emby runs on the host, use a host address reachable from the container. If Emby runs on the same Docker network, use its network name and port.
+On Windows, use `python Tautullby.py`. The startup log provides your first setup credentials. Open port 8181, sign in, and enter your Emby URL and API key. For unreleased changes, clone with `git clone --branch nightly https://github.com/Flawkee/Tautullby.git`.
 
 ## Installers
 
-Check the [project releases](https://github.com/Flawkee/Tautullby/releases) for builds for your platform.
+Use [GitHub Releases](https://github.com/Flawkee/Tautullby/releases) to find the Windows, macOS, and Flatpak builds for your channel and architecture. Releases tagged `-nightly` are staging builds.
 
 ## Using an existing configuration
 
-Stop the old installation and keep a backup of config.ini and tautulli.db. To retain your history and settings, copy them into the Tautullby data directory or point the launcher at that directory using --datadir. In the Emby Server settings, enter the Emby URL and an Emby API key. Your separate Tautullby API keys stay in your configuration, so existing API clients can use the same credentials.
-
-Emby uses its own media and user identifiers. Item and user links in imported playback history may need to be matched to their Emby counterparts.
+Stop the previous instance and back up its data directory before moving it. Copy the data directory to the new installation or launch from source with `--datadir` pointing to it. At minimum, keep `config.ini` and `tautulli.db` together. Confirm the Emby URL and API key in **Settings → Emby Server** after starting the new instance.

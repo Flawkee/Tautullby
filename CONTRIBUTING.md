@@ -8,7 +8,21 @@ If you think you can contribute code to the Tautullby repository, do not hesitat
 
 #### Branches
 
-All pull requests should be based on the `nightly` branch, to minimize cross merges. When you want to develop a new feature, clone the repository with `git clone origin/nightly -b FEATURE_NAME`. Use meaningful commit messages.
+Open contributor pull requests against `nightly`. Clone with `git clone --branch nightly https://github.com/Flawkee/Tautullby.git`, then create your feature branch. Production changes reach `main` through a promotion pull request from the repository's own `nightly` branch.
+
+### Local validation
+
+Install Python 3.11 or later and the development dependencies with `python -m pip install -r requirements-dev.txt`. Install [Node.js](https://nodejs.org/) for JavaScript checks and [actionlint](https://github.com/rhysd/actionlint/blob/main/docs/install.md) for workflow checks.
+
+Enable the shared hook once per clone.
+
+```sh
+git config --local core.hooksPath .githooks
+```
+
+The hook checks staged whitespace, Python lint, JavaScript syntax, and GitHub Actions workflows. Fix errors and restage the affected files before committing. Run `python scripts/check.py` to check the full source tree. GitHub Actions uses the same checker and runs the test suite. Run `python -m pytest` locally for application changes.
+
+When `package/requirements-package.txt` changes, regenerate the Flatpak dependency manifest with `python package/flatpak/generate-python-sources.py` and include it in the same change.
 
 ## AI Assistance Notice
 

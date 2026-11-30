@@ -175,7 +175,7 @@ class Users(object):
                    "(CASE WHEN users.friendly_name IS NULL OR TRIM(users.friendly_name) = '' \
                     THEN users.username ELSE users.friendly_name END) AS friendly_name",
                    "users.title",
-                   "users.email",
+                   "COALESCE(users.newsletter_email, users.email) AS email",
                    "users.thumb AS user_thumb",
                    "users.custom_avatar_url AS custom_thumb",
                    "COALESCE(history_agg.plays, 0) AS plays",
@@ -530,7 +530,8 @@ class Users(object):
 
             query = "SELECT users.id AS row_id, users.user_id, username, friendly_name, " \
                     "thumb AS user_thumb, custom_avatar_url AS custom_thumb, " \
-                    "email, is_active, is_admin, is_home_user, is_allow_sync, is_restricted, " \
+                    "COALESCE(newsletter_email, email) AS email, users.email AS emby_email, newsletter_email, " \
+                    "is_active, is_admin, is_home_user, is_allow_sync, is_restricted, " \
                     "keep_history, deleted_user, is_archived, " \
                     "allow_guest, shared_libraries, %s AS last_seen " \
                     "FROM users %s " \
@@ -566,6 +567,8 @@ class Users(object):
                                 'friendly_name': friendly_name,
                                 'user_thumb': user_thumb,
                                 'email': item['email'],
+                                'emby_email': item['emby_email'],
+                                'newsletter_email': item['newsletter_email'],
                                 'is_active': item['is_active'],
                                 'is_admin': item['is_admin'],
                                 'is_home_user': item['is_home_user'],
@@ -777,7 +780,8 @@ class Users(object):
         where = '' if include_deleted else 'WHERE deleted_user = 0'
 
         try:
-            query = "SELECT id AS row_id, user_id, username, friendly_name, thumb, custom_avatar_url, email, " \
+            query = "SELECT id AS row_id, user_id, username, friendly_name, thumb, custom_avatar_url, " \
+                    "COALESCE(newsletter_email, email) AS email, " \
                     "is_active, is_admin, is_home_user, is_allow_sync, is_restricted, " \
                     "keep_history, allow_guest, is_archived, shared_libraries, " \
                     "filter_all, filter_movies, filter_tv, filter_music, filter_photos " \

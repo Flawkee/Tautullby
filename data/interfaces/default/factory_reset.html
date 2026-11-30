@@ -1,0 +1,36 @@
+<style>
+    #factory-reset-modal [hidden] { display: none !important; }
+</style>
+<div class="modal fade" id="factory-reset-modal" tabindex="-1" role="dialog" aria-labelledby="factory-reset-title"
+     data-prepare-url="${http_root}prepare_factory_reset" data-reset-url="${http_root}execute_factory_reset"
+     data-login-url="${http_root}auth/login">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">×</button>
+                <h4 class="modal-title" id="factory-reset-title">Factory Reset</h4>
+            </div>
+            <div class="modal-body">
+                <div id="factory-reset-warning">
+                    <p><strong>This permanently erases Tautullby configuration and data in its managed directories.</strong></p>
+                    <p>Watch history, users, newsletter preferences, notifications, backups, exports, logs, cached images, and custom branding will be removed. Tautullby keeps its web address so you can sign back in. Files in custom directories outside the app’s managed folders stay where they are.</p>
+                    <label for="factory-reset-confirmation">Type RESET to confirm</label>
+                    <input id="factory-reset-confirmation" class="form-control" type="text" autocomplete="off" spellcheck="false">
+                </div>
+                <div id="factory-reset-credentials" hidden>
+                    <p>Copy these one-time setup credentials before restarting. They will also appear in the new service log.</p>
+                    <label for="factory-reset-login">Setup credentials</label>
+                    <textarea id="factory-reset-login" class="form-control" rows="2" readonly spellcheck="false"></textarea>
+                    <button type="button" class="btn btn-dark" id="factory-reset-copy">Copy credentials</button>
+                </div>
+                <p id="factory-reset-status" class="help-block" role="status"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-dark" data-dismiss="modal" id="factory-reset-cancel">Cancel</button>
+                <button type="button" class="btn btn-bright" id="factory-reset-prepare" disabled>Prepare reset</button>
+                <button type="button" class="btn btn-danger" id="factory-reset-execute" hidden>Erase data and restart</button>
+                <a class="btn btn-bright" id="factory-reset-continue" href="${http_root}auth/login" hidden>Open setup sign-in</a>
+            </div>
+        </div>
+    </div>
+</div>

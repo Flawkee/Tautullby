@@ -3,6 +3,8 @@ title: 3rd Party APIs Guide
 sidebar_position: 10
 ---
 
+For newsletter artwork, choose a provider under **Settings → 3rd Party APIs → Image Hosting**. Self-hosted and embedded images work without a third-party account. See [Newsletters](./newsletters.md#set-up-email-and-images).
+
 ## Imgur
 
 Note: Imgur no longer allows registering new applications. Previously registered applications still appear to be working for now.

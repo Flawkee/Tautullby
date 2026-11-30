@@ -1,5 +1,4 @@
-// Same order and groups as the wiki _Sidebar.md. Every page is listed by
-// id, so a missing page fails the build.
+// Every page is listed by ID so a missing page fails the build.
 
 const separator = {type: 'html', value: '<hr>', defaultStyle: true};
 
@@ -8,6 +7,8 @@ module.exports = {
   docs: [
     'index',
     'installation',
+    'administration',
+    'newsletters',
     separator,
     'asking-for-support',
     'frequently-asked-questions',

@@ -1,4 +1,4 @@
-FROM ghcr.io/tautulli/tautulli-baseimage:python3
+FROM docker.io/tautulli/tautulli-baseimage:python3
 
 LABEL org.opencontainers.image.source="https://github.com/Flawkee/Tautullby"
 

@@ -8,6 +8,8 @@ slug: /
 
 Need to know how to install Tautullby?
 * [Installation](./installation.md)
+* [Administration](./administration.md)
+* [Newsletters](./newsletters.md)
 
 Something isn't working properly?
 * [Asking for Support](./asking-for-support.md)

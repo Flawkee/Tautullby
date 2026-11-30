@@ -3,40 +3,95 @@ name: Publish Docker
 on:
   workflow_dispatch: ~
   push:
-    branches: [master, beta, nightly]
-    tags: [v*]
+    branches: [main, nightly]
+    tags: ['20*']
 
 jobs:
   build-docker:
     name: Build Docker Image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Prepare
         id: prepare
+        env:
+          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKER_REPO }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKER_TOKEN }}
         run: |
-          if [[ $GITHUB_REF == refs/tags/* ]]; then
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-          elif [[ $GITHUB_REF == refs/heads/master ]]; then
-            echo "tag=latest" >> $GITHUB_OUTPUT
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          version_pattern='^20[0-9]{2}\.[0-9]{4}\.[0-9]{4}(-nightly)?$'
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            tag=$GITHUB_REF_NAME
+          elif [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            if [[ $GITHUB_REF_NAME != nightly && $GITHUB_REF_NAME != main ]]; then
+              echo '::error::Select nightly or main to publish a Docker release.'
+              exit 1
+            fi
+            tag=''
+            while IFS= read -r candidate; do
+              if [[ ! $candidate =~ $version_pattern ]]; then continue; fi
+              if [[ $GITHUB_REF_NAME == nightly && $candidate != *-nightly ]]; then continue; fi
+              if [[ $GITHUB_REF_NAME == main && $candidate == *-nightly ]]; then continue; fi
+              tag=$candidate
+              break
+            done < <(git tag --merged HEAD --sort=-version:refname)
+            if [[ -z $tag ]]; then
+              echo "::error::No $GITHUB_REF_NAME release tag exists on this branch."
+              exit 1
+            fi
+
+            # Reuse the maintained Docker recipe when republishing an older release.
+            recipe_commit=$(git rev-parse HEAD)
+            git switch --detach "refs/tags/$tag"
+            git show "$recipe_commit:Dockerfile" > Dockerfile
           else
-            echo "tag=${GITHUB_REF#refs/heads/}" >> $GITHUB_OUTPUT
+            echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            echo "tags=$image:ci" >> "$GITHUB_OUTPUT"
+            echo "platforms=linux/amd64" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          if [[ $GITHUB_REF == refs/tags/*-beta ]]; then
-            echo "branch=beta" >> $GITHUB_OUTPUT
-          elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            echo "branch=master" >> $GITHUB_OUTPUT
+
+          if [[ ! $tag =~ $version_pattern ]]; then
+            echo "::error::Unsupported Docker release tag: $tag"
+            exit 1
+          fi
+          branch=main
+          channel=latest
+          if [[ $tag == *-nightly ]]; then
+            branch=nightly
+            channel=nightly-latest
+          fi
+          git merge-base --is-ancestor HEAD "refs/remotes/origin/$branch"
+          version=${tag%-nightly}
+          grep -Fxq "PLEXPY_RELEASE_VERSION = \"$version\"" plexpy/version.py
+          {
+            echo 'release=true'
+            echo "branch=$branch"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "tag=$tag"
+            echo "channel=$channel"
+            echo "platforms=linux/amd64,linux/arm64,linux/arm/v7"
+            printf 'tags<<TAGS\n%s:%s\n%s:%s\nTAGS\n' "$image" "$tag" "$image" "$channel"
+          } >> "$GITHUB_OUTPUT"
+          if [[ -n "$DOCKERHUB_REPOSITORY" && -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
+            echo 'dockerhub=true' >> "$GITHUB_OUTPUT"
           else
-            echo "branch=${GITHUB_REF#refs/heads/}" >> $GITHUB_OUTPUT
+            echo '::notice::Docker Hub mirror skipped. Set DOCKER_REPO, DOCKER_USERNAME, and DOCKER_TOKEN to enable it.'
           fi
-          echo "commit=${GITHUB_SHA}" >> $GITHUB_OUTPUT
-          echo "docker_platforms=linux/amd64,linux/arm64,linux/arm/v7" >> $GITHUB_OUTPUT
-          echo "docker_image=${{ secrets.DOCKER_REPO }}/tautullby" >> $GITHUB_OUTPUT
 
       - name: Set Up QEMU
+        if: steps.prepare.outputs.release == 'true'
         uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
@@ -45,56 +100,73 @@ jobs:
         with:
           version: latest
 
-      - name: Login to DockerHub
-        uses: docker/login-action@v4.8.0
-        if: success()
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_TOKEN }}
-
       - name: Login to GitHub Container Registry
+        if: steps.prepare.outputs.release == 'true'
         uses: docker/login-action@v4.8.0
-        if: success()
         with:
           registry: ghcr.io
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
-      - name: Extract Docker Metadata
-        id: metadata
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ steps.prepare.outputs.docker_image }}
-
-      - name: Docker Build and Push
+      - name: Build Docker Image
+        id: build
         uses: docker/build-push-action@v7
-        if: success()
         with:
           context: .
           file: ./Dockerfile
-          push: true
-          platforms: ${{ steps.prepare.outputs.docker_platforms }}
+          push: ${{ steps.prepare.outputs.release == 'true' }}
+          load: ${{ steps.prepare.outputs.release != 'true' }}
+          platforms: ${{ steps.prepare.outputs.platforms }}
           build-args: |
-            TAG=${{ steps.prepare.outputs.tag }}
             BRANCH=${{ steps.prepare.outputs.branch }}
             COMMIT=${{ steps.prepare.outputs.commit }}
-          tags: |
-            ${{ steps.prepare.outputs.docker_image }}:${{ steps.prepare.outputs.tag }}
-            ghcr.io/${{ steps.prepare.outputs.docker_image }}:${{ steps.prepare.outputs.tag }}
-          labels: ${{ steps.metadata.outputs.labels }}
+          tags: ${{ steps.prepare.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  discord:
-    name: Discord Notification
-    needs: build-docker
-    if: always() && !contains(github.event.head_commit.message, '[skip ci]')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Post Status to Discord
-        uses: sarisia/actions-status-discord@v1
-        with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
-          status: ${{ needs.build-docker.result == 'success' && 'success' || contains(needs.*.result, 'failure') && 'failure' || 'cancelled' }}
-          title: ${{ github.workflow }}
-          nofail: true
+      - name: Smoke-test container startup
+        if: steps.prepare.outputs.release != 'true'
+        env:
+          IMAGE: ${{ steps.prepare.outputs.image }}
+        run: |
+          container=$(docker run -d -p 127.0.0.1:8181:8181 "$IMAGE:ci")
+          trap 'docker rm -fv "$container" >/dev/null' EXIT
+          if ! curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:8181/status >/dev/null; then
+            echo '::error::Tautullby did not start in the container'
+            exit 1
+          fi
+
+      - name: Mirror release to Docker Hub
+        id: mirror
+        if: steps.prepare.outputs.dockerhub == 'true'
+        continue-on-error: true
+        env:
+          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKER_REPO }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+          IMAGE: ${{ steps.prepare.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION_TAG: ${{ steps.prepare.outputs.tag }}
+          CHANNEL_TAG: ${{ steps.prepare.outputs.channel }}
+        run: |
+          repository=${DOCKERHUB_REPOSITORY,,}
+          if [[ $repository != */* ]]; then
+            repository+=/tautullby
+          fi
+          if [[ ! $repository =~ ^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$ ]]; then
+            echo '::error::DOCKER_REPO must contain a Docker Hub namespace or a namespace/repository path.'
+            exit 1
+          fi
+          target="docker.io/$repository"
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
+          skopeo copy --all --authfile "${DOCKER_CONFIG:-$HOME/.docker}/config.json" \
+            "docker://$IMAGE@$DIGEST" "docker://$target:$VERSION_TAG"
+          docker buildx imagetools create --tag "$target:$CHANNEL_TAG" "$target:$VERSION_TAG"
+
+      - name: Report Docker Hub mirror failure
+        if: steps.mirror.outcome == 'failure'
+        run: echo '::warning::The release is available in GitHub Container Registry. The optional Docker Hub mirror failed.'

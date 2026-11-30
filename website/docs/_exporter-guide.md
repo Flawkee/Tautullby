@@ -31,15 +31,15 @@ sidebar_position: 11
 
 ## Introduction
 
-The exporter feature of Tautullby allows you to export metadata and media info from your Plex library. The exporter can be accessed from various locations:
+The exporter feature of Tautullby allows you to export metadata and media info from your Emby library. The exporter can be accessed from various locations:
 
-1. On any library page from the [Collections](./images/exporter_library_collections.png), [Playlists](./images/exporter_library_playlists.png), or [Export](./images/exporter_library_export.png) tabs. This will allow you to export all of your collections, playlists or all items for any library on your Plex server.
-1. On any user page from the [Playlists](./images/exporter_user_playlists.png) tab. This will allow you to export all of a user's playlists for any user on your Plex server.
-1. On any media info page from the [Export](./images/exporter_media_info.png) tab. This will allow you to export the metadata for any single media item on your Plex server.
+1. On any library page from the **Collections**, **Playlists**, or **Export** tabs. This will allow you to export all of your collections, playlists or all items for any library on your Emby server.
+1. On any user page from the **Playlists** tab. This will allow you to export all of a user's playlists for any user on your Emby server.
+1. On any media info page from the **Export** tab. This will allow you to export the metadata for any single media item on your Emby server.
 
-Clicking on the export button on any of those pages will open up the [export metadata modal](./images/exporter_modal.png) where you can customize your export. All the customization options are described in the sections below.
+Clicking on the export button on any of those pages will open up the **export metadata modal** where you can customize your export. All the customization options are described in the sections below.
 
-The [metadata exports table](./images/exporter_table.png) on the library, user, or media info page will list all your previous exports and allow you to view or download a copy of the exported files. The download will return the exported file if only a single data file is exported, otherwise the download will return a `zip` archive containing all the exported data files and images. A progress percentage will be shown in the downloads column while an export is in progress. Exports are processed in the background so you may leave the page and check back later when it is complete.
+The **metadata exports table** on the library, user, or media info page will list all your previous exports and allow you to view or download a copy of the exported files. The download will return the exported file if only a single data file is exported, otherwise the download will return a `zip` archive containing all the exported data files and images. A progress percentage will be shown in the downloads column while an export is in progress. Exports are processed in the background so you may leave the page and check back later when it is complete.
 
 * **Note:** The exporter only exports metadata. There is no import feature available in Tautullby.
 
@@ -52,7 +52,7 @@ Metadata can be exported to various file formats. Notes about each file format i
 | :---: | --- |
 | `csv` | Export a comma-separated values file.<ul><li>**Note:** Each row in the `csv` file is unique so there may be multiple rows for the same media item (e.g. each `genres.tag` will be on it's own row so a single movie may have multiple rows).</li></ul> |
 | `json` | Export a `json` format file. |
-| `xml` | Export a `xml` format file.<ul><li>**Note:** The `xml` export is not the same as the [Plex XML data](https://support.plex.tv/articles/201998867-investigate-media-information-and-formats/).</li></ul> |
+| `xml` | Export structured metadata as XML. |
 | `m3u` | Only export a `m3u` playlist file with the paths to all the media items without any additional metadata.<ul><li>**Note:** All files will be added to the playlist if there are multiple parts/versions.</li><li>**Note:** Export level selections are not allowed.</li></ul> |
 
 
@@ -75,7 +75,7 @@ The exporter has several predefined export levels. The export levels are separat
 | **Level 0** | None / Custom | No metadata will be exported. Specify custom metadata fields to select which fields to export. |
 | **Level 1** | Basic Metadata | Only basic metadata such as `title`, `year`, `summary`, etc. |
 | **Level 2** | Extended Metadata | Tags such as `genres.tag`, `collections.tag`, `roles.tag`, etc. |
-| **Level 3** | Advanced Metadata | Fields such as Plex API keys for `art`, `thumb`, `theme`, etc. |
+| **Level 3** | Advanced Metadata | Includes references for artwork, thumbnails, and themes. |
 | **Level 9** | All Metadata | All metadata will be exported. |
 
 | Media Info Export Level | Name | Description |
@@ -89,7 +89,7 @@ The exporter has several predefined export levels. The export levels are separat
 
 ### Custom Fields
 
-[Custom fields](./images/exporter_custom_fields.png) can be added *in addition* to any export level. All fields from the selected metadata or media info level *plus* the custom fields will be exported. Start typing in the custom field box to search for a specific field to add. Some fields will be disabled to indicate that it is already included in the selected export level. All the available fields are listed in the [Media Type Fields](#media-type-fields) sections below.
+**Custom fields** can be added *in addition* to any export level. All fields from the selected metadata or media info level *plus* the custom fields will be exported. Start typing in the custom field box to search for a specific field to add. Some fields will be disabled to indicate that it is already included in the selected export level. All the available fields are listed in the [Media Type Fields](#media-type-fields) sections below.
 
 * **Note:** Custom fields for child media types are prefixed with the media type and separated with periods (`.`). The periods also delineate the tree structure in the `json` or `xml` file.
   * e.g. The `seasons.episodes.title` field will export the episode title for all seasons and all episodes for a TV show.
@@ -100,14 +100,14 @@ The exporter has several predefined export levels. The export levels are separat
 
 ## Resource Exports
 
-[Image and theme resources](./images/exporter_images.png) can be exported along with the metadata. Resources will be exported to a `.resources` folder alongside the data file with the following extensions:
+**Image and theme resources** can be exported along with the metadata. Resources will be exported to a `.resources` folder alongside the data file with the following extensions:
   * Posters and Covers: `.thumb.jpg`
   * Background Artwork: `.art.jpg`
   * Logos: `.logo.png`
   * Square Art: `.squareArt.jpg`
   * Theme Music: `.theme.mp3`
   
-When downloading an export from the [metadata exports table](./images/exporter_table.png), the resources will be included in a `zip` archive with the data file.
+When downloading an export from the **metadata exports table**, the resources will be included in a `zip` archive with the data file.
 
 * **Warning:** Exporting resources may take a long time!
 

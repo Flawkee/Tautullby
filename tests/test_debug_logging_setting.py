@@ -59,7 +59,6 @@ def test_a_first_run_save_leaves_the_logger_alone(init_calls, monkeypatch):
     # The setup wizard has no debug logging box, so the save omits the key.
     monkeypatch.setattr(webstart, "restart", lambda: None)
     monkeypatch.setattr(activity_pinger, "connect_server", lambda **kwargs: None)
-    monkeypatch.setattr(plexpy, "run_analytics", lambda **kwargs: None)
     plexpy.CONFIG.VERBOSE_LOGS = 1
 
     webserve.WebInterface().configUpdate(first_run="1")

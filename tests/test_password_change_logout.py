@@ -80,8 +80,7 @@ def test_saving_other_settings_keeps_existing_sessions(web):
 
 
 def test_the_setup_wizard_keeps_the_new_session(web, monkeypatch):
-    # The setup wizard also sends analytics and restarts the web server.
-    monkeypatch.setattr(plexpy, "run_analytics", lambda **kwargs: None)
+    # The setup wizard restarts the web server.
     monkeypatch.setattr(webstart, "restart", lambda: None)
     monkeypatch.setattr(activity_pinger, "connect_server", lambda **kwargs: None)
     old_secret = plexpy.CONFIG.JWT_SECRET = "old-secret"

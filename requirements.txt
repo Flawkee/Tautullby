@@ -9,7 +9,6 @@ cherrypy-cors==1.7.0
 cloudinary==1.47.0
 configobj==5.0.9
 distro==1.9.0
-ga4mp==2.0.4
 html5lib==1.1
 httpagentparser==1.9.9
 importlib-metadata==10.1.0

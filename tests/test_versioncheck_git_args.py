@@ -1,7 +1,6 @@
 import pytest
 
 import plexpy
-from plexpy import common
 from plexpy import versioncheck
 
 
@@ -12,7 +11,7 @@ def git(monkeypatch):
 
     def fake_run_git(args):
         calls.append(args)
-        return ('origin\nupstream' if args == 'remote' else 'ok'), None
+        return {'remote': 'origin\nupstream', 'branch --show-current': 'nightly'}.get(args, 'ok'), None
 
     class Config:
         GIT_REMOTE = 'origin'
@@ -81,7 +80,7 @@ def test_valid_values_reach_git_unchanged(git):
     assert mutating(git) == [
         'fetch upstream',
         'checkout feature/x-1.2',
-        'pull upstream feature/x-1.2',
+        'pull --ff-only upstream feature/x-1.2',
     ]
 
 
@@ -93,6 +92,8 @@ def test_git_path_is_one_literal_executable(monkeypatch):
         GIT_PATH = malicious_path
 
     class Process:
+        returncode = 0
+
         def communicate(self):
             return b'ok', None
 
@@ -120,7 +121,7 @@ def _git_env(monkeypatch, respond):
 
     def fake_run_git(args):
         calls.append(args)
-        return respond(args)
+        return ('nightly', None) if args == 'branch --show-current' else respond(args)
 
     class Config:
         GIT_REMOTE = 'origin'
@@ -147,6 +148,8 @@ def _popen_env(monkeypatch, git_path):
             raise OSError('no such file')
 
         class Process:
+            returncode = 0
+
             def communicate(self):
                 return behavior, None
 
@@ -162,9 +165,9 @@ def _popen_env(monkeypatch, git_path):
     return calls, queue
 
 
-def test_update_runs_pull_and_clean_on_git_install(git):
+def test_update_fast_forwards_without_deleting_untracked_files(git):
     versioncheck.update()
-    assert git == ['remote', 'pull --ff-only origin nightly', 'clean -fd']
+    assert git == ['remote', 'branch --show-current', 'pull --ff-only origin nightly']
 
 
 def test_update_skips_clean_when_already_up_to_date(monkeypatch):
@@ -175,7 +178,7 @@ def test_update_skips_clean_when_already_up_to_date(monkeypatch):
 
     calls = _git_env(monkeypatch, respond)
     versioncheck.update()
-    assert calls == ['remote', 'pull --ff-only origin nightly']
+    assert calls == ['remote', 'branch --show-current', 'pull --ff-only origin nightly']
 
 
 def test_update_stops_when_pull_fails(monkeypatch):
@@ -186,19 +189,18 @@ def test_update_stops_when_pull_fails(monkeypatch):
 
     calls = _git_env(monkeypatch, respond)
     versioncheck.update()
-    assert calls == ['remote', 'pull --ff-only origin nightly']
+    assert calls == ['remote', 'branch --show-current', 'pull --ff-only origin nightly']
 
 
 def test_reset_runs_full_command_sequence(git):
     versioncheck.reset_git_install()
     assert git == [
         'remote',
+        'branch --show-current',
         'remote set-url origin https://github.com/Tautulli/Tautulli.git',
         'fetch origin',
-        'checkout nightly',
         'branch -u origin/nightly',
-        'reset --hard {}'.format(common.RELEASE),
-        'clean -fd',
+        'reset --hard origin/nightly',
     ]
 
 
@@ -216,7 +218,7 @@ def test_reset_returns_false_when_aborting(monkeypatch):
     def respond(args):
         if args == 'remote':
             return ('origin\nupstream', None)
-        return ('error: Aborting.', None)
+        return (None, None)
 
     _git_env(monkeypatch, respond)
     assert versioncheck.reset_git_install() is False

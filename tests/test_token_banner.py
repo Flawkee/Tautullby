@@ -52,6 +52,7 @@ def test_guest_gets_no_banner(pages, monkeypatch):
 
 def test_link_opens_the_emby_server_tab_from_any_page(pages, monkeypatch):
     monkeypatch.setattr(plexpy, "PLEXTV_BAD_TOKEN", "tok")
+    monkeypatch.setattr(plexpy, "HTTP_ROOT", "/tautullby/")
     page = pages.history()
     assert 'href="%ssettings#tabs_tabs-plex_media_server"' % plexpy.HTTP_ROOT in page
     assert 'data-tab-destination="plex_media_server" data-target="pms_token"' in page

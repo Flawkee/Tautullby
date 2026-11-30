@@ -106,7 +106,6 @@ MEDIA_TYPE_VALUES = {
 }
 
 PLATFORM_NAME_OVERRIDES = {
-    'Konvergo': 'Plex Media Player',
     'Mystery 3': 'Playstation 3',
     'Mystery 4': 'Playstation 4',
     'Mystery 5': 'Xbox 360',
@@ -140,11 +139,7 @@ PLATFORM_NAMES = {
     'opera': 'opera',
     'osx': 'macos',
     'playstation': 'playstation',
-    'plex home theater': 'plex',
-    'plex media player': 'plex',
-    'plexamp': 'plexamp',
     'emby': 'emby',
-    'plextogether': 'synclounge',
     'roku': 'roku',
     'safari': 'safari',
     'samsung': 'samsung',
@@ -259,8 +254,8 @@ SCHEDULER_LIST = [
     ('Check for Plex updates', 'scheduled'),
     ('Refresh users list', 'scheduled'),
     ('Refresh libraries list', 'scheduled'),
-    ('Refresh Plex server URLs', 'scheduled'),
-    ('Check Tautulli Plex token', 'scheduled'),
+    ('Refresh Emby server URLs', 'scheduled'),
+    ('Check Emby API key', 'scheduled'),
     ('Optimize Tautulli database', 'scheduled'),
     ('Backup Tautulli database', 'scheduled'),
     ('Backup Tautulli config', 'scheduled')

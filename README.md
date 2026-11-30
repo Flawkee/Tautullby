@@ -1,6 +1,8 @@
 # Tautullby
 
-Tautullby is a detached fork of [Tautulli](https://github.com/Tautulli/Tautulli) adapted for Emby Server. It keeps the familiar interface and API while tracking Emby playback, watch history, and recently added media. Use it to see who’s watching, review activity by user or library, and send notifications and newsletters.
+Tautullby monitors Emby Server playback, watch history, and recently added media. Use it to see who’s watching, review activity by user or library, and send notifications and newsletters.
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y4R82BKJBP)
 
 ## Quick start
 
@@ -18,7 +20,47 @@ Tautullby is a detached fork of [Tautulli](https://github.com/Tautulli/Tautulli)
 
 Paused sessions are hidden from Activity after 30 minutes at the same playback position. They reappear when playback resumes, and the pause is excluded from watch time.
 
-See the [installation guide](website/docs/installation.md) for Docker and existing installations.
+See the [installation guide](website/docs/installation.md) for existing installations.
+
+## Docker
+
+Save this as `compose.yaml` and run `docker compose up -d` in the same folder. The examples use the nightly channel, which is available now.
+
+```yaml
+services:
+  tautullby:
+    image: flawkeee/tautullby:nightly-latest
+    restart: unless-stopped
+    ports:
+      - "8181:8181"
+    volumes:
+      - tautullby-config:/config
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  tautullby-config:
+    name: tautullby-config
+```
+
+To deploy with the Docker CLI, run this command instead.
+
+```sh
+docker run -d --name tautullby --restart unless-stopped -p 8181:8181 --add-host host.docker.internal:host-gateway --mount source=tautullby-config,target=/config flawkeee/tautullby:nightly-latest
+```
+
+1. Run `docker compose logs tautullby` or `docker logs tautullby` to find the generated setup credentials.
+2. Open [Tautullby on port 8181](http://localhost:8181) and enter your Emby URL and API key. Use `http://host.docker.internal:8096` when Emby runs on the Docker host. For another container on the same network, use its service name. For a separate server, use its reachable address.
+3. Keep the `/config` volume when you update. It holds your settings and history.
+
+Environment variables are optional. Set `TZ` to your time zone, such as `Asia/Jerusalem`. If you replace the named volume with a bind mount like `./config:/config`, set `PUID` and `PGID` to the directory owner's UID and GID as needed. Both default to `1000`.
+
+| Channel | Latest image tag | Pin to a release |
+| --- | --- | --- |
+| Stable (`main`) | `latest` | `YYYY.MMDD.BBBB` |
+| Nightly (`nightly`) | `nightly-latest` | `YYYY.MMDD.BBBB-nightly` |
+
+The first release on each channel creates its moving tag. See [Docker Hub tags](https://hub.docker.com/r/flawkeee/tautullby/tags) for published versions. Run `docker compose pull` and then `docker compose up -d` to update a Compose deployment. The [Docker installation guide](website/docs/installation.md#docker) covers CLI updates, ports, networking, and bind mounts.
 
 ## Newsletters
 
@@ -31,7 +73,9 @@ Add a newsletter under **Settings → Newsletter Agents**. Choose its send time 
 
 Counts use the configured watched threshold. Watch time includes recorded partial plays and excludes paused time. Recaps draw from retained playback history, so keep at least one complete year for a full yearly recap. Playback records remain available until removed through the history controls.
 
-Set **Public Tautullby Domain** to the URL recipients can reach, including any public path such as `https://example.com/tautullby/`. Each recipient can change newsletters individually or manage all subscriptions at once. Select **Embed posters in newsletters** under **Settings → 3rd Party APIs → Image Hosting** to include posters directly in saved HTML and emails.
+In the setup wizard, set **Public Tautullby Domain** to the URL recipients can reach, including any public path such as `https://example.com/tautullby/`. Set **Emby Web URL** to the public address recipients should open from media links. The wizard defaults to self-hosted poster images. Select **Embed posters in newsletters** under **Settings → 3rd Party APIs → Image Hosting** to include posters directly in saved HTML and emails.
+
+Use **Edit user details → Email for Delivery** on a user profile to supply an address or override their Emby Connect email. Recipients can use the link in a newsletter to join or leave any enabled email newsletter they’re eligible for. Subscription changes update that agent’s recipient list.
 
 ## Integrations
 
@@ -41,6 +85,8 @@ Emby client notifications use messages to connected clients that support them. T
 
 See [API.md](API.md) for the API reference, or [open an issue](https://github.com/Flawkee/Tautullby/issues) for Tautullby support.
 
-## License and attribution
+See [Releasing Tautullby](RELEASING.md) for the staging and production release process.
 
-Credit for the original project goes to the Tautulli contributors. Tautullby is distributed under the [GNU General Public License v3.0](LICENSE).
+## License
+
+Tautullby is distributed under the [GNU General Public License v3.0](LICENSE).

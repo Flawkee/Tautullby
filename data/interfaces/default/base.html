@@ -178,7 +178,7 @@
                             <li><a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/frequently-asked-questions.md')}" target="_blank" rel="noreferrer"><i class="fa fa-fw fa-question-circle"></i> FAQ</a></li>
                             <li><a href="support"><i class="fa fa-fw fa-comment"></i> Support</a></li>
                             <li role="separator" class="divider"></li>
-                            <li><a href="#" data-target="#donate-modal" data-toggle="modal"><i class="fa fa-fw fa-heart"></i> Donate to Tautulli</a></li>
+                            <li><a href="https://ko-fi.com/flawkee" target="_blank" rel="noopener noreferrer"><i class="fa fa-fw fa-heart"></i> Support on Ko-fi</a></li>
                             <li role="separator" class="divider"></li>
                             % if plexpy.CONFIG.CHECK_GITHUB:
                             <li><a href="#" id="nav-update"><i class="fa fa-fw fa-arrow-alt-circle-up"></i> Check for Updates</a></li>
@@ -253,96 +253,6 @@ ${next.modalIncludes()}
     </div>
 </div>
 % endif
-% else:
-<div id="donate-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="donate-modal">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"><i class="fa fa-remove"></i></button>
-                <h4 class="modal-title">Support the Upstream Project</h4>
-            </div>
-            <div class="modal-body">
-                <div class="row">
-                    <div class="col-md-12 text-center">
-                        <h4>
-                            <strong>Thank you for supporting the upstream Tautulli project.</strong>
-                        </h4>
-                        <p>
-                            Please select a donation method.
-                        </p>
-                    </div>
-                </div>
-                <ul id="donation_type" class="nav nav-pills" role="tablist">
-                    <li class="active"><a href="#github-donation" role="tab" data-toggle="tab">GitHub</a></li>
-                    <li><a href="#patreon-donation" role="tab" data-toggle="tab">Patreon</a></li>
-                    <li><a href="#stripe-donation" role="tab" data-toggle="tab">Stripe</a></li>
-                    <li><a href="#paypal-donation" role="tab" data-toggle="tab">PayPal</a></li>
-                    <li><a href="#crypto-donation" role="tab" data-toggle="tab" id="crypto-donation-tab">Crypto</a></li>
-                </ul>
-                <div class="tab-content">
-                    <div role="tabpanel" class="tab-pane active text-center" id="github-donation">
-                        <p>
-                            Click the button below to continue to GitHub.
-                        </p>
-                        <p>
-                            <a href="${anon_url('https://github.com/sponsors/JonnyWong16')}" target="_blank" rel="noreferrer" class="btn btn-default donate-btn donate-btn-github">
-                                <img src="images/octicons-heart-16.svg" alt="" aria-hidden="true" height="24"> Sponsor
-                            </a>
-                        </p>
-                        <p class="small-muted">(GitHub does not have a fee)</p>
-                    </div>
-                    <div role="tabpanel" class="tab-pane text-center" id="patreon-donation">
-                        <p>
-                            Click the button below to continue to Patreon.
-                        </p>
-                        <p>
-                            <a href="${anon_url('https://www.patreon.com/join/tautulli')}" target="_blank" rel="noreferrer" class="donate-btn donate-btn-patreon">
-                                <img src="images/patreon-lockup-horizontal.svg" alt="Patreon" height="36">
-                            </a>
-                        </p>
-                        <p class="small-muted">(Patreon has a fee)</p>
-                    </div>
-                    <div role="tabpanel" class="tab-pane text-center" id="stripe-donation">
-                        <p>
-                            Click the button below to continue to Stripe.
-                        </p>
-                        <p>
-                            <a href="${anon_url('https://donate.stripe.com/5kA7vnb7dczVbxC9AA')}" target="_blank" rel="noreferrer" class="donate-btn donate-btn-stripe">
-                                <img src="images/stripe-wordmark-white.svg" alt="Stripe" height="36">
-                            </a>
-                        </p>
-                        <p class="small-muted">(Stripe has a fee)</p>
-                    </div>
-                    <div role="tabpanel" class="tab-pane text-center" id="paypal-donation">
-                        <p>
-                            Click the button below to continue to PayPal.
-                        </p>
-                        <p>
-                            <a href="${anon_url('https://www.paypal.com/donate/?hosted_button_id=CUHSQ99KAKC5Q')}" target="_blank" rel="noreferrer" class="donate-btn donate-btn-paypal">
-                                <img src="images/paypal-logo-black.svg" alt="PayPal" height="36">
-                            </a>
-                        </p>
-                        <p class="small-muted">(PayPal has a fee)</p>
-                    </div>
-                    <div role="tabpanel" class="tab-pane text-center" id="crypto-donation">
-                        <p>
-                            Select a cryptocurrency.
-                        </p>
-                        <select class="form-control" id="crypto-select"></select>
-                        <div id="crypto-qrcode"></div>
-                        <div id="crypto-address" class="form-group">
-                            <label>Address:</label>
-                            <span class="inline-pre" id="crypto-address-value"></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <input type="button" class="btn btn-bright" data-dismiss="modal" value="Close">
-            </div>
-        </div>
-    </div>
-</div>
 % endif
 
 <div id="confirm-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="confirm-modal">
@@ -377,7 +287,6 @@ ${next.modalIncludes()}
 <script src="${http_root}js/blurhash_pure_js_port.min.js"></script>
 <script src="${http_root}js/script.js${cache_param}"></script>
 <script src="${http_root}js/ajaxNotifications.js"></script>
-<script src="${http_root}js/kjua.min.js"></script>
 <script>
     // Every page sends this with its stats. The browser keeps it across pages.
     var include_archived = 0;
@@ -473,42 +382,6 @@ ${next.modalIncludes()}
         $(this).html('<i class="fa fa-fw fa-spin fa-refresh"></i> Checking');
         checkUpdate(function () { $('#nav-update').html('<i class="fa fa-fw fa-arrow-alt-circle-up"></i> Check for Updates'); });
     });
-
-    $('#crypto-donation-tab').one('shown.bs.tab', function (e) {
-        $.ajax({
-            url: 'https://tautulli.com/donate/crypto-addresses.json',
-            type: 'GET',
-            dataType: 'json',
-            cache: false,
-            async: true,
-            success: function (data) {
-                $('#crypto-select').empty().append('<option selected disabled>Select Cryptocurrency</option>');
-                $.each(data, function (index, crypto) {
-                    $('<option/>', {
-                        text: crypto.name + ' (' + crypto.symbol + ')',
-                        value: crypto.address
-                    }).appendTo('#crypto-select');
-                });
-            },
-            error: function () {
-                $('#crypto-select').empty().append('<option selected disabled>Error: Unable to load addresses</option>');
-            }
-        });
-    });
-
-    $('#crypto-select').change(function() {
-        var address = $(this).val();
-        $('#crypto-qrcode').empty().kjua({
-            text: address,
-            render: 'canvas',
-            ecLevel: 'H',
-            size: 256,
-            fill: '#000',
-            back: '#eee'
-        }).show();
-        $('#crypto-address-value').text(address);
-        $('#crypto-address').show();
-    })
 
     % endif
 

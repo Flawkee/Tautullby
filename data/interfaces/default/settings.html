@@ -4,7 +4,7 @@
     import sys
 
     import plexpy
-    from plexpy import branding, common, notifiers, newsletters
+    from plexpy import common, notifiers, newsletters
     from plexpy.helpers import anon_url, checked, json_dumps_for_html
 
     docker_setting = 'disabled' if plexpy.DOCKER else ''
@@ -66,7 +66,6 @@
                 <li role="presentation"><a id="nav-tabs-newsletter_agents" href="#tabs-newsletter_agents" aria-controls="tabs-newsletter_agents" role="tab" data-toggle="tab">Newsletter Agents</a></li>
                 <li role="presentation"><a id="nav-tabs-3rd_party_apis" href="#tabs-3rd_party_apis" aria-controls="tabs-3rd_party_apis" role="tab" data-toggle="tab">3rd Party APIs</a></li>
                 <li role="presentation"><a id="nav-tabs-import_backups" href="#tabs-import_backups" aria-controls="tabs-import_backups" role="tab" data-toggle="tab">Import & Backups</a></li>
-                <li role="presentation"><a id="nav-tabs-remote_app" href="#tabs-remote_app" aria-controls="tabs-remote_app" role="tab" data-toggle="tab">Tautulli Remote App <span class="pull-right"><i class="fa fa-fw fa-android"></i><i class="fa fa-fw fa-apple"></i></span></a></li>
             </ul>
         </div>
         <div class="col-md-9">
@@ -107,16 +106,7 @@
                         <div class="padded-header">
                             <h3>Branding</h3>
                         </div>
-                        <div class="form-group">
-                            <% default_branding_logo = http_root + 'images/newsletter/newsletter-logo.png' + cache_param %>
-                            <p><img id="branding-logo-preview" src="${branding_logo or default_branding_logo}" data-default-logo="${default_branding_logo}" width="60" height="60" alt="Current logo"></p>
-                            <label for="branding-logo-file">Custom logo</label>
-                            <input id="branding-logo-file" type="file" accept="image/png,.png" aria-describedby="branding-logo-requirements">
-                            <p class="help-block" id="branding-logo-requirements">Use a ${branding.LOGO_SIZE} × ${branding.LOGO_SIZE} pixel PNG, up to ${branding.MAX_LOGO_BYTES // 1024} KiB (${format(branding.MAX_LOGO_BYTES, ',')} bytes). The logo appears in Tautullby and in new newsletters.</p>
-                            <button id="branding-logo-upload" type="button" class="btn btn-bright" disabled>Upload logo</button>
-                            <button id="branding-logo-reset" type="button" class="btn btn-dark" ${'' if branding_logo else 'disabled'}>Restore default</button>
-                            <p id="branding-logo-status" class="help-block" role="status"></p>
-                        </div>
+                        <%include file="branding_controls.html"/>
 
                         <div class="padded-header">
                             <h3>Display Settings</h3>
@@ -307,15 +297,16 @@
                             </div>
                         </div>
 
-                        % if plexpy.INSTALL_TYPE == 'git':
-                        <div class="form-group advanced-setting">
+                        <div class="form-group">
                             <label for="git_branch">Git Remote / Branch</label> ${docker_msg | n}
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="input-group git-group">
-                                        <input type="text" class="form-control" id="git_remote" name="git_remote" value="${config['git_remote']}" data-parsley-trigger="change" ${docker_setting}>
+                                        % if plexpy.INSTALL_TYPE == 'git':
+                                        <input type="text" class="form-control" aria-label="Git remote" id="git_remote" name="git_remote" value="${config['git_remote']}" data-parsley-trigger="change" ${docker_setting}>
+                                        % endif
                                         <select class="form-control" id="git_branch" name="git_branch" ${docker_setting}>
-                                            <% branches = ('master', 'beta', 'nightly') %>
+                                            <% branches = ('main', 'nightly') %>
                                             % for branch in branches:
                                             <option value="${branch}" ${'selected' if config['git_branch'] == branch else ''}>${branch}</option>
                                             % endfor
@@ -323,28 +314,30 @@
                                             <option value="${config['git_branch']}" selected>${config['git_branch']}</option>
                                             % endif
                                         </select>
+                                        % if plexpy.INSTALL_TYPE == 'git':
                                         <span class="input-group-btn">
                                             <button class="btn btn-form" type="button" id="switch_git_branch" ${docker_setting}>Checkout Branch</button>
                                         </span>
+                                        % endif
                                     </div>
                                 </div>
                             </div>
-                            <p class="help-block">The git tracking remote and branch (default "origin/master"). Select to switch the git branch (requires restart).</p>
+                            <p class="help-block"><a href="https://github.com/Flawkee/Tautullby" target="_blank" rel="noreferrer">Flawkee/Tautullby</a> uses <strong>main</strong> for production updates and <strong>nightly</strong> for staging. Git installs default to <strong>origin</strong>. Use Checkout Branch to switch the local checkout and restart.</p>
                         </div>
-                        <div class="form-group advanced-setting">
+                        % if plexpy.INSTALL_TYPE == 'git':
+                        <div class="form-group">
                             <label for="git_path">Git Path</label> ${docker_msg | n}
                             <div class="row">
                                 <div class="col-md-4">
                                     <input type="text" class="form-control" id="git_path" name="git_path" value="${config['git_path']}" size="30" ${docker_setting}>
                                 </div>
                             </div>
-                            <p class="help-block">Optional: The path to your git environment variable. Leave blank for default.</p>
+                            <p class="help-block">Optional path to the Git executable. Leave blank to use Git from the system PATH.</p>
                         </div>
-                        <div class="form-group advanced-setting">
+                        <div class="form-group">
                             <label>Repair Git Install</label>
                             <p class="help-block">
-                                Attempt to fix updating by resetting your Tautullby installation back to <strong>${common.RELEASE}</strong>.<br />
-                                Note: This will not affect any saved history or settings.
+                                Restore the checked-out branch from the configured branch on Flawkee/Tautullby. This discards local changes to tracked source files.
                             </p>
                             <div class="row">
                                 <div class="col-md-4">
@@ -392,18 +385,6 @@
                                 Unmask IP addresses for failed login attempts in the logs (e.g. for use with fail2ban). Only applies when Mask Sensitive Information in Logs is also enabled.
                             </p>
                         </div>
-                        <div class="checkbox advanced-setting">
-                            <label>
-                                <input type="checkbox" id="system_analytics" name="system_analytics" value="1" ${config['system_analytics']}> Send Anonymous System Analytics
-                            </label>
-                            <p class="help-block">Enable anonymous system analytics to help improve Tautullby. No personal information is collected. Refer to the
-                                <a href="${anon_url('https://docs.tautulli.com/frequently-asked-questions#general-q21')}" target="_blank" rel="noreferrer">
-                                    FAQ
-                                </a>
-                                to see what data is being collected. You can disable this at any time.
-                            </p>
-                        </div>
-
                         <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
 
                     </div>
@@ -1325,7 +1306,7 @@
                             Add a new notification agent, or configure an existing notification agent by clicking on the item below.
                         </p>
                         <p class="help-block">
-                            Please see the <a href="${anon_url('https://docs.tautulli.com/notification-agents-guide')}" target="_blank" rel="noreferrer">Notification Agents Guide</a> for instructions on setting up each notification agent.
+                            Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/notification-agents-guide.md')}" target="_blank" rel="noreferrer">Notification Agents Guide</a> for instructions on setting up each notification agent.
                         </p>
                         <br />
                         <div id="plexpy-notifiers-table">
@@ -1388,7 +1369,7 @@
                         <div id="imgur_upload_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 1 else 'block'}">
                             <div class="form-group">
                                 <p class="help-block">
-                                    Please see the <a href="${anon_url('https://docs.tautulli.com/3rd-party-apis-guide')}" target="_blank" rel="noreferrer">3rd Party APIs Guide</a> for instructions on setting up Imgur.<br>
+                                    Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/3rd-party-apis-guide.md')}" target="_blank" rel="noreferrer">3rd Party APIs Guide</a> for instructions on setting up Imgur.<br>
                                     Warning: Imgur uploads are rate-limited and newsletters may exceed the limit. Please use Cloudinary for newsletters instead.
                                 </p>
                             </div>
@@ -1416,7 +1397,7 @@
                         <div id="cloudinary_upload_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 3 else 'block'}">
                             <div class="form-group">
                                 <p class="help-block">
-                                    Please see the <a href="${anon_url('https://docs.tautulli.com/3rd-party-apis-guide')}" target="_blank" rel="noreferrer">3rd Party APIs Guide</a> for instructions on setting up Cloudinary.
+                                    Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/3rd-party-apis-guide.md')}" target="_blank" rel="noreferrer">3rd Party APIs Guide</a> for instructions on setting up Cloudinary.
                                 </p>
                             </div>
                             <div class="form-group">
@@ -1638,53 +1619,14 @@
 
                         <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
 
-                    </div>
-
-                    <div role="tabpanel" class="tab-pane" id="tabs-remote_app">
-
-                        <div class="padded-header">
-                            <h3>Tautulli Remote App</h3>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Get the App</label>
-                            <p class="help-block">
-                                Get the Tautulli Remote app on
-                                <a href="${anon_url('https://play.google.com/store/apps/details?id=com.tautulli.tautulli_remote')}" target="_blank" rel="noreferrer">Google Play</a>
-                                or the
-                                <a href="${anon_url('https://apps.apple.com/us/app/tautulli-remote/id1570909086?platform=iphone')}" target="_blank" rel="noreferrer">App Store</a>
-                                to access Tautullby from your mobile device.
-                                <br />
-                            </p>
-                            <p class="help-block">
-                                <span class="app-badge">
-                                    <a href="${anon_url('https://play.google.com/store/apps/details?id=com.tautulli.tautulli_remote')}" target="_blank" rel="noreferrer"><img alt="Get it on Google Play" src="images/google-play-badge.svg" /></a>
-                                </span>
-                                <span class="app-badge">
-                                    <a href="${anon_url('https://apps.apple.com/us/app/tautulli-remote/id1570909086?platform=iphone')}" target="_blank" rel="noreferrer"><img alt="Download on the App Store" src="images/app-store-badge.svg" /></a>
-                                </span>
-                                <span class="app-badge">
-                                    <small>Google Play and the Google Play logo are trademarks of Google LLC.</small>
-                                    <br>
-                                    <small>Apple and the Apple Logo are trademarks of Apple Inc.</small>
-                                </span>
-                            </p>
-                            <br style="clear: both">
-                        </div>
-                        <div class="form-group">
-                            <label>Registered Devices</label>
-                            <p class="help-block">Register a new device using a QR code, or configure an existing device by clicking on the item below.</p>
-                            <p id="app_api_msg" style="color: #eb8600;">Warning: The API must be enabled under <a data-tab-destination="web_interface" data-target="api_enabled">Web Interface</a> to use the app.</p>
-                            <br />
-                            <div class="row">
-                                <div id="plexpy-mobile-devices-table" class="col-md-12">
-                                    <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading registered devices...</div>
-                                    <br>
-                                </div>
-                            </div>
-                        </div>
+                        % if plexpy.CONFIG.FIRST_RUN_COMPLETE:
+                        <div class="padded-header"><h3>Factory Reset</h3></div>
+                        <p class="help-block">Erase this installation’s data and return to the setup wizard.</p>
+                        <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#factory-reset-modal">Factory Reset</button>
+                        % endif
 
                     </div>
+
                 </div>
             </form>
         </div>
@@ -1693,6 +1635,9 @@
 </%def>
 
 <%def name="modalIncludes()">
+% if plexpy.CONFIG.FIRST_RUN_COMPLETE:
+<%include file="factory_reset.html"/>
+% endif
 <div id="queue-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="queue-modal"></div>
 <div id="guidelines-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="guidelines-modal">
     <div class="modal-dialog" role="document">
@@ -1725,7 +1670,7 @@
             </div>
             <div class="modal-body">
                 <div style="text-align: center; margin-top: 20px; margin-bottom: 20px;">
-                    <strong>Please read the <a href="${anon_url('https://docs.tautulli.com/frequently-asked-questions')}" target="_blank" rel="noreferrer">FAQ</a>
+                    <strong>Please read the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/frequently-asked-questions.md')}" target="_blank" rel="noreferrer">FAQ</a>
                         before asking for help!</strong>
                 </div>
             </div>
@@ -2154,48 +2099,6 @@ Rating: {rating}/10   --> Rating: /10
         </div>
     </div>
 </div>
-<div id="api-qr-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="api-qr-modal">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"><i class="fa fa-remove"></i></button>
-                <h4 class="modal-title">Register Tautulli Remote App</h4>
-            </div>
-            <div class="modal-body">
-                <label>Instructions</label>
-                <p class="help-block">
-                    Scan the QR code below with the Tautulli Remote app to automatically register it with the server (make sure the Tautullby Address below is correct)
-                    or manually enter the connection info and device token into the app settings. This window will automatically close once device registration is successful.
-                </p>
-                <p class="help-block">
-                    Note: Tautullby must be able to reach relay.tautulliremote.com (e.g. not blocked in Pi-hole) to validate the device and deliver notifications.
-                </p>
-                <label>QR Code</label>
-                <div id="api_qr_code"></div>
-                <label>Tautullby Address</label>
-                <input type="text" class="form-control" id="api_qr_address">
-                <p class="help-block" id="api_qr_localhost" style="display: none;">
-                    Note: <span class="inline-pre">127.0.0.1</span> and <span class="inline-pre">localhost</span> will not work.
-                    Please enter an internal or external IP address, or hostname or domain instead.
-                </p>
-                <p class="help-block" id="api_qr_private" style="display: none;">
-                    Note: This is a private IP address. Tautullby will not be reachable outside of your home network.
-                    Access Tautullby via an external address or manually enter the address above to generate the QR code for remote access.
-                </p>
-                <p class="help-block" id="api_qr_https" style="display: none;">
-                    Note: This URL is not secure. Requests between the app and the server will not be encrypted.
-                    Enable HTTPS to connect the app securely.
-                </p>
-                <label>Device Token</label>
-                <input type="text" class="form-control" id="api_qr_token" readonly>
-            </div>
-            <div class="modal-footer">
-                <input type="button" class="btn btn-bright" data-dismiss="modal" value="Cancel">
-            </div>
-        </div>
-    </div>
-</div>
-<div id="mobile-device-config-modal" class="modal fade wide" tabindex="-1" role="dialog" aria-labelledby="mobile-device-config-modal"></div>
 <div id="browse-path-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="browse-path-modal">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -2231,9 +2134,13 @@ Rating: {rating}/10   --> Rating: /10
 </%def>
 
 <%def name="javascriptIncludes()">
+% if plexpy.CONFIG.FIRST_RUN_COMPLETE:
+<script src="${http_root}js/factory_reset.js${cache_param}"></script>
+% endif
 <script src="${http_root}js/parsley.min.js"></script>
 <script src="${http_root}js/Sortable.min.js"></script>
 <script src="${http_root}js/jquery.inputaffix.min.js"></script>
+<script src="${http_root}js/branding.js${cache_param}"></script>
 <script>
     function getConfigurationTable() {
         $.ajax({
@@ -2302,31 +2209,6 @@ Rating: {rating}/10   --> Rating: /10
             async: true,
             complete: function (xhr, status) {
                 $("#newsletter-config-modal").html(xhr.responseText).modal('show');
-                showMsg('<i class="fa fa-check"></i> Configuration Loaded', false, true, 2000);
-            }
-        });
-    }
-
-    function getMobileDevicesTable() {
-        $.ajax({
-            url: 'get_mobile_devices_table',
-            cache: false,
-            async: true,
-            complete: function(xhr, status) {
-                $("#plexpy-mobile-devices-table").html(xhr.responseText);
-            }
-        });
-    }
-
-    function loadMobileDeviceConfig(mobile_device_id) {
-        showMsg('<i class="fa fa-refresh fa-spin"></i>&nbsp; Loading Configuration', false);
-        $.ajax({
-            url: 'get_mobile_device_config_modal',
-            data: { mobile_device_id: mobile_device_id },
-            cache: false,
-            async: true,
-            complete: function (xhr, status) {
-                $("#mobile-device-config-modal").html(xhr.responseText).modal('show');
                 showMsg('<i class="fa fa-check"></i> Configuration Loaded', false, true, 2000);
             }
         });
@@ -2428,7 +2310,6 @@ $(document).ready(function() {
         getSchedulerTable();
         getNotifiersTable();
         getNewslettersTable();
-        getMobileDevicesTable();
         loadUpdateDistros();
         toggleRevealTokens();
         if ($('#pms_token').val()) {
@@ -2439,62 +2320,6 @@ $(document).ready(function() {
     }
 
     var configForm = $("#configUpdate");
-    var logoFile = $('#branding-logo-file');
-    var uploadLogo = $('#branding-logo-upload');
-    var resetLogo = $('#branding-logo-reset');
-    var logoStatus = $('#branding-logo-status');
-    var hasCustomLogo = !resetLogo.prop('disabled');
-
-    logoFile.on('change', function (event) {
-        event.stopPropagation();
-        uploadLogo.prop('disabled', !this.files.length);
-        logoStatus.text('');
-    });
-
-    function updateBrandingLogo(reset) {
-        var file = logoFile[0].files[0];
-        if (!reset && !file) {
-            return;
-        }
-        if (!reset && file.size > ${branding.MAX_LOGO_BYTES}) {
-            logoStatus.text('The logo must be ${format(branding.MAX_LOGO_BYTES, ',')} bytes or smaller.');
-            return;
-        }
-
-        var data = new FormData();
-        if (reset) {
-            data.append('reset', '1');
-        } else {
-            data.append('logo', file);
-        }
-        uploadLogo.add(resetLogo).add(logoFile).prop('disabled', true);
-        logoStatus.text(reset ? 'Restoring the default logo…' : 'Uploading logo…');
-        $.ajax({
-            url: 'update_branding_logo',
-            type: 'POST',
-            data: data,
-            processData: false,
-            contentType: false,
-            dataType: 'json'
-        }).done(function (response) {
-            hasCustomLogo = Boolean(response.logo_url);
-            $('#app-brand-logo, #branding-logo-preview').each(function () {
-                this.src = response.logo_url || this.dataset.defaultLogo;
-            });
-            logoFile.val('');
-            logoStatus.text(reset ? 'Default logo restored.' : 'Custom logo saved.');
-        }).fail(function (xhr) {
-            logoStatus.text((xhr.responseJSON && xhr.responseJSON.message) || 'Unable to update the logo.');
-        }).always(function () {
-            logoFile.prop('disabled', false);
-            uploadLogo.prop('disabled', !logoFile[0].files.length);
-            resetLogo.prop('disabled', !hasCustomLogo);
-        });
-    }
-
-    uploadLogo.on('click', function () { updateBrandingLogo(false); });
-    resetLogo.on('click', function () { updateBrandingLogo(true); });
-
     configForm.change(function () {
         settingsChanged = true;
     });
@@ -2574,7 +2399,6 @@ $(document).ready(function() {
     getSchedulerTable();
     getNotifiersTable();
     getNewslettersTable();
-    getMobileDevicesTable();
 
     $('#changelog-modal-link').on('click', function (e) {
         e.preventDefault();
@@ -2638,29 +2462,18 @@ $(document).ready(function() {
     });
 
     $("#switch_git_branch").click(function () {
-        var current_remote = "${config['git_remote']}";
-        var current_branch = "${config['git_branch']}";
-        var new_remote = $("#git_remote").val();
-        var new_branch = $("#git_branch option:selected").val();
-
-        if (new_remote === current_remote && new_branch === current_branch) {
-            showMsg('<i class="fa fa-exclamation-circle"></i> Already on the ' + current_remote + ' ' + current_branch + ' branch.', false, true, 5000, true)
-        } else {
-            var msg = 'Are you sure you want to switch to the <strong>' + new_remote + '/' + new_branch + '</strong> branch?' +
-                '<br />Switching branches may cause Tautullby to become unstable.<br /><br />Tautullby will restart.';
-            $('#confirm-message').html(msg);
-            $('#confirm-modal').modal();
-            $('#confirm-modal').one('click', '#confirm-button', function () {
-                settingsChanged = false;
-                postAndShowPage('checkout_git_branch', {git_remote: new_remote, git_branch: new_branch});
-            });
-        }
+        const remote = $("#git_remote").val();
+        const branch = $("#git_branch").val();
+        $('#confirm-message').text('Check out ' + remote + '/' + branch + ' and restart Tautullby?');
+        $('#confirm-modal').modal();
+        $('#confirm-modal').one('click', '#confirm-button', function () {
+            settingsChanged = false;
+            postAndShowPage('checkout_git_branch', {git_remote: remote, git_branch: branch});
+        });
     });
 
     $("#reset_git_install").click(function () {
-        var msg = 'Are you sure you want to reset your Tautullby installtion back to <strong>${common.RELEASE}</strong>?' +
-                '<br /><br />Tautullby will restart.';
-        $('#confirm-message').html(msg);
+        $('#confirm-message').text('Restore tracked Tautullby source files from the configured branch? Local changes to those files will be discarded.');
         $('#confirm-modal').modal();
         $('#confirm-modal').one('click', '#confirm-button', function () {
             settingsChanged = false;
@@ -3186,7 +2999,6 @@ $(document).ready(function() {
 
     function apiEnabled() {
         var api_enabled = $('#api_enabled').prop('checked');
-        $('#app_api_msg').toggle(!(api_enabled));
     }
     apiEnabled();
     $('#api_enabled').click(function () {

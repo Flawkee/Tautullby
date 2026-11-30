@@ -1,3 +1,4 @@
+import json
 from datetime import timezone
 from pathlib import Path
 from queue import Queue
@@ -13,7 +14,7 @@ import plexpy
 from plexpy import newsletter_delivery as delivery
 from plexpy import newsletter_handler as handler
 from plexpy import newsletter_reporting as reporting
-from plexpy import newsletters, webserve
+from plexpy import newsletters, notifiers, webserve
 from plexpy.emby_users import emby_user_id
 
 
@@ -196,10 +197,12 @@ def test_catch_up_uses_emby_watched_status_and_sends_each_episode_once(setup, mo
 
 
 def test_preferences_are_scoped_to_address_and_allow_resubscribe(setup, monkeypatch):
+    monkeypatch.setattr(handler, 'NEWSLETTER_SCHED', BackgroundScheduler(timezone=timezone.utc))
     first = newsletters.add_newsletter_config(newsletters.AGENT_IDS['most_watched'])
     second = newsletters.add_newsletter_config(newsletters.AGENT_IDS['viewing_recap'])
     setup.action("UPDATE newsletters SET active = 1, email_config = ? WHERE id = ?",
-                 ['{"to":["outside@example.test"]}', first])
+                 [json.dumps({'to': ['outside@example.test'], 'cc': ['OUTSIDE@EXAMPLE.TEST'],
+                              'bcc': ['outside@example.test']}), first])
     setup.action('UPDATE newsletters SET active = 1 WHERE id = ?', [second])
     outside = delivery.subscriber_for('outside@example.test')
     viewer = delivery.subscriber_for('avery@example.test')
@@ -207,20 +210,22 @@ def test_preferences_are_scoped_to_address_and_allow_resubscribe(setup, monkeypa
     viewer_token = delivery.issue_preference_token(viewer['email'])
     assert delivery.subscriber_from_token(outside_token)['email'] == 'outside@example.test'
     assert {row['id'] for row in delivery.preference_options(outside)} == {first}
-    assert {row['id'] for row in delivery.preference_options(viewer)} == {second}
+    assert {row['id']: row['subscribed'] for row in delivery.preference_options(viewer)} == {first: False, second: True}
     delivery.save_preferences(outside, delivery.preference_options(outside), 'save', {str(second)})
     assert not delivery.subscribed(outside, first)
+    assert not delivery.configured_addresses(newsletters.get_newsletter_config(first)['email_config'])
     assert delivery.subscribed(viewer, second)
-    delivery.save_preferences(outside, [], 'subscribe_all', set())
-    assert delivery.subscribed(outside, first)
-    delivery.save_preferences(viewer, [], 'unsubscribe_all', set())
+    assert newsletters.set_newsletter_config(first, newsletter_email_bcc=['outside@example.test'])
+    assert delivery.preference_options(outside)[0]['subscribed']
+    delivery.save_preferences(viewer, delivery.preference_options(viewer), 'unsubscribe_all', set())
     assert not delivery.subscribed(viewer, second)
 
     monkeypatch.setattr(webserve, 'get_session_csrf_token', lambda: 'csrf-key')
     monkeypatch.setattr(webserve, 'serve_template', lambda **kwargs: kwargs)
     monkeypatch.setattr(webserve.cherrypy.request, 'method', 'GET')
     route = webserve.WebInterface()
-    assert not route.newsletter_preferences(token=viewer_token, operation='subscribe_all')['options'][0]['subscribed']
+    assert not any(row['subscribed'] for row in route.newsletter_preferences(
+        token=viewer_token, operation='subscribe_all')['options'])
     monkeypatch.setattr(webserve.cherrypy.request, 'method', 'POST')
     with pytest.raises(webserve.cherrypy.HTTPError) as error:
         route.newsletter_preferences(token=viewer_token, operation='subscribe_all')
@@ -238,7 +243,45 @@ def test_preferences_are_scoped_to_address_and_allow_resubscribe(setup, monkeypa
         assert query == {'token': viewer_token, 'newsletter_id': str(second), 'saved': '1'}
         monkeypatch.setattr(webserve.cherrypy.request, 'method', 'GET')
         result = route.newsletter_preferences(**query)
-        assert result['saved'] and result['options'][0]['subscribed'] is subscribed
+        assert result['saved'] and next(row for row in result['options'] if row['id'] == second)['subscribed'] is subscribed
+
+
+def test_signup_and_admin_concurrent_edit_do_not_restore_an_opted_out_recipient(setup, monkeypatch):
+    monkeypatch.setattr(handler, 'NEWSLETTER_SCHED', BackgroundScheduler(timezone=timezone.utc))
+    first, second = [newsletters.add_newsletter_config(newsletters.AGENT_IDS['most_watched']) for _ in range(2)]
+    existing = 'reader@example.test'
+    assert newsletters.set_newsletter_config(first, active='1', newsletter_email_to=[existing])
+    assert newsletters.set_newsletter_config(second, active='1')
+    subscriber = delivery.subscriber_for(existing)
+    delivery.save_preferences(subscriber, delivery.preference_options(subscriber), 'save', {str(second)})
+    assert delivery.configured_addresses(newsletters.get_newsletter_config(second)['email_config']) == [existing]
+
+    extra = 'extra@example.test'
+    assert newsletters.set_newsletter_config(
+        first, newsletter_edit_recipients='1', newsletter_email_to=[existing, extra],
+        newsletter_recipient_baseline=json.dumps({'to': [existing], 'cc': [], 'bcc': []}),
+    )
+    assert delivery.configured_addresses(newsletters.get_newsletter_config(first)['email_config']) == [extra]
+
+
+def test_newsletter_unsubscribe_keeps_the_shared_email_notifier_intact(setup, monkeypatch):
+    monkeypatch.setattr(handler, 'NEWSLETTER_SCHED', BackgroundScheduler(timezone=timezone.utc))
+    email = 'reader@example.test'
+    notifier_id = notifiers.add_notifier_config(notifiers.AGENT_IDS['email'])
+    setup.action('UPDATE notifiers SET notifier_config = ? WHERE id = ?',
+                 [json.dumps({'to': [email], 'smtp_server': 'mail.example.test'}), notifier_id])
+    first, second = [newsletters.add_newsletter_config(newsletters.AGENT_IDS['recently_added']) for _ in range(2)]
+    for newsletter_id in (first, second):
+        assert newsletters.set_newsletter_config(newsletter_id, active='1', newsletter_email_notifier_id=notifier_id)
+
+    subscriber = delivery.subscriber_for(email)
+    delivery.save_preferences(subscriber, delivery.preference_options(subscriber), 'save', {str(second)})
+    first_email = newsletters.get_newsletter_config(first)['email_config']
+    assert first_email['recipients_configured'] == 1 and not first_email['to']
+    first_settings = delivery.email_settings(first_email)
+    assert first_settings['smtp_server'] == 'mail.example.test'
+    assert not delivery.configured_addresses(first_settings)
+    assert delivery.configured_addresses(delivery.email_settings(newsletters.get_newsletter_config(second)['email_config'])) == [email]
 
 
 def test_each_emailed_preference_link_is_valid_for_30_days(setup, monkeypatch):

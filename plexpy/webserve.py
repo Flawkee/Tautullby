@@ -31,7 +31,7 @@ import tempfile
 import threading
 import time
 import zipfile
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import cherrypy
 from cherrypy.lib.static import serve_file, serve_fileobj, serve_download
@@ -57,6 +57,7 @@ from plexpy import config
 from plexpy import database
 from plexpy import datafactory
 from plexpy import exporter
+from plexpy import factory_reset
 from plexpy import graphs
 from plexpy import helpers
 from plexpy import libraries
@@ -64,11 +65,12 @@ from plexpy import log_reader
 from plexpy import logger
 from plexpy import newsletter_handler, newsletter_delivery
 from plexpy import newsletters
-from plexpy import mobile_app
 from plexpy import notification_handler
 from plexpy import notifiers
 from plexpy import plextv
 from plexpy import pmsconnect
+from plexpy import process_monitor
+from plexpy import system_usage
 from plexpy import users
 from plexpy import versioncheck
 from plexpy import web_socket
@@ -122,7 +124,7 @@ def serve_template(template_name, **kwargs):
         TEMPLATE_LOOKUP = TemplateLookup(directories=[template_dir], default_filters=['unicode', 'h'],
                             error_handler=mako_error_handler)
 
-    http_root = plexpy.HTTP_ROOT
+    http_root = plexpy.HTTP_ROOT or '/'
     server_name = helpers.pms_name()
     cache_param = '?' + (plexpy.CURRENT_VERSION or common.RELEASE)
 
@@ -213,7 +215,8 @@ class WebInterface(object):
             "pms_ssl": plexpy.CONFIG.PMS_SSL,
             "pms_name": helpers.pms_name(),
             "logging_ignore_interval": plexpy.CONFIG.LOGGING_IGNORE_INTERVAL,
-            "system_analytics": plexpy.CONFIG.SYSTEM_ANALYTICS,
+            "http_base_url": plexpy.CONFIG.HTTP_BASE_URL,
+            "pms_web_url": plexpy.CONFIG.PMS_WEB_URL,
         }
 
         # The setup wizard just refreshes the page on submit so we must redirect to home if config set.
@@ -250,7 +253,7 @@ class WebInterface(object):
 
             Optional parameters:
                 all_servers (str):      "false" to list only local connections for servers behind the same
-                                        public address as Tautulli, and only remote connections for the others
+                                        public address as Tautullby, and only remote connections for the others
 
             Returns:
                 json:
@@ -292,10 +295,42 @@ class WebInterface(object):
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def get_system_usage(self):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        return system_usage.snapshot()
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def get_process_snapshot(self):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if not process_monitor.supported():
+            raise cherrypy.HTTPError(501, 'Process monitoring is unavailable on this operating system.')
+        return process_monitor.snapshot()
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def get_process_details(self, pid='', identity=''):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if not process_monitor.supported():
+            raise cherrypy.HTTPError(501, 'Process monitoring is unavailable on this operating system.')
+        if not re.fullmatch(r'[0-9]{1,10}', pid) or not re.fullmatch(r'[0-9]{1,20}', identity) or int(pid) > 0xffffffff:
+            raise cherrypy.HTTPError(400, 'Invalid process identity.')
+        detail = process_monitor.details(int(pid), identity)
+        if detail is None:
+            raise cherrypy.HTTPError(404, 'The process exited or its details are unavailable.')
+        return detail
+
+    @cherrypy.expose
+    @cherrypy.tools.json_out()
     @requireAuth()
     @addtoapi()
     def get_date_formats(self, **kwargs):
-        """ Get the date and time formats used by Tautulli.
+        """ Get the date and time formats used by Tautullby.
 
              ```
             Required parameters:
@@ -539,7 +574,7 @@ class WebInterface(object):
                           "count": 62,
                           "deleted_section": 0,
                           "duration": 1578037,
-                          "guid": "com.plexapp.agents.thetvdb://121361/6/1?lang=en",
+                          "guid": "emby://episode/17632",
                           "histroy_row_id": 1128,
                           "is_active": 1,
                           "is_archived": 0,
@@ -693,11 +728,11 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def edit_library(self, section_id=None, **kwargs):
-        """ Update a library section on Tautulli.
+        """ Update a library section on Tautullby.
 
             ```
             Required parameters:
-                section_id (str):           The id of the Plex library section
+                section_id (str):           The id of the Emby library section
 
             Optional parameters:
                 WARNING: On v.2.17.2 and older, optional parameters are reset to default if not provided.
@@ -816,7 +851,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):               The id of the Plex library section
+                section_id (str):               The id of the Emby library section
 
             Optional parameters:
                 rating_key (str):               The grandparent or parent rating key
@@ -917,7 +952,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):               The id of the Plex library section
+                section_id (str):               The id of the Emby library section
 
             Optional parameters:
                 None
@@ -955,8 +990,8 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):               The section id of the Plex library, OR
-                user_id (str):                  The user id of the Plex user
+                section_id (str):               The section id of the Emby library, OR
+                user_id (str):                  The user id of the Emby user
 
             Optional parameters:
                 None
@@ -1027,7 +1062,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):               The id of the Plex library section
+                section_id (str):               The id of the Emby library section
 
             Optional parameters:
                 include_last_accessed (bool):   True to include the last_accessed value for the library.
@@ -1077,7 +1112,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):       The id of the Plex library section
+                section_id (str):       The id of the Emby library section
 
             Optional parameters:
                 grouping (int):         0 or 1
@@ -1129,7 +1164,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):       The id of the Plex library section
+                section_id (str):       The id of the Emby library section
 
             Optional parameters:
                 grouping (int):         0 or 1
@@ -1141,14 +1176,14 @@ class WebInterface(object):
                       "total_plays": 170,
                       "total_time": 349618,
                       "user_id": 133788,
-                      "user_thumb": "https://plex.tv/users/k10w42309cynaopq/avatar",
+                      "user_thumb": "https://emby.example.com/Users/2c8d8df1596e4404b35c68376556508f/Images/Primary",
                       "username": "LordCommanderSnow"
                       },
                      {"friendly_name": "DanyKhaleesi69",
                       "total_plays": 42,
                       "total_time": 50185,
                       "user_id": 8008135,
-                      "user_thumb": "https://plex.tv/users/568gwwoib5t98a3a/avatar",
+                      "user_thumb": "https://emby.example.com/Users/834c338fb0374cb392f209f44e13ef25/Images/Primary",
                       "username: "DanyKhaleesi69"
                       },
                      {...},
@@ -1180,8 +1215,8 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                server_id (str):        The Plex server identifier of the library section
-                section_id (str):       The id of the Plex library section
+                server_id (str):        The Emby server identifier of the library section
+                section_id (str):       The id of the Emby library section
 
             Optional parameters:
                 row_ids (str):          Comma separated library row_id values from get_libraries_table, e.g. "2,3,8"
@@ -1208,12 +1243,12 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_library(self, server_id=None, section_id=None, row_ids=None, **kwargs):
-        """ Delete a library section from Tautulli. Also erases all history for the library.
+        """ Delete a library section from Tautullby. Also erases all history for the library.
 
             ```
             Required parameters:
-                server_id (str):        The Plex server identifier of the library section
-                section_id (str):       The id of the Plex library section
+                server_id (str):        The Emby server identifier of the library section
+                section_id (str):       The id of the Emby library section
                 or
                 row_ids (str):          Comma separated library row_id values from get_libraries_table, e.g. "2,3,8"
 
@@ -1239,12 +1274,12 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def undelete_library(self, section_id=None, section_name=None, row_ids=None, **kwargs):
-        """ Restore a deleted library section to Tautulli.
+        """ Restore a deleted library section to Tautullby.
 
             ```
             Required parameters:
-                section_id (str):       The id of the Plex library section, OR
-                section_name (str):     The name of the Plex library section, OR
+                section_id (str):       The id of the Emby library section, OR
+                section_name (str):     The name of the Emby library section, OR
                 row_ids (str):          Comma separated row ids to restore, e.g. "2,3,8"
 
             Optional parameters:
@@ -1276,7 +1311,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):       The id of the Plex library section
+                section_id (str):       The id of the Emby library section
 
             Optional parameters:
                 None
@@ -1341,7 +1376,7 @@ class WebInterface(object):
                           "duration": 2998290,
                           "email": "Jon.Snow.1337@CastleBlack.com",
                           "friendly_name": "Jon Snow",
-                          "guid": "com.plexapp.agents.thetvdb://121361/6/1?lang=en",
+                          "guid": "emby://episode/17632",
                           "history_row_id": 1121,
                           "ip_address": "xxx.xxx.xxx.xxx",
                           "is_active": 1,
@@ -1356,7 +1391,7 @@ class WebInterface(object):
                           "parent_media_index": 6,
                           "parent_title": "",
                           "platform": "Chrome",
-                          "player": "Plex Web (Chrome)",
+                          "player": "Emby Web (Chrome)",
                           "plays": 487,
                           "rating_key": 153037,
                           "row_id": 1,
@@ -1364,7 +1399,7 @@ class WebInterface(object):
                           "title": "Jon Snow",
                           "transcode_decision": "transcode",
                           "user_id": 133788,
-                          "user_thumb": "https://plex.tv/users/568gwwoib5t98a3a/avatar",
+                          "user_thumb": "https://emby.example.com/Users/834c338fb0374cb392f209f44e13ef25/Images/Primary",
                           "username": "LordCommanderSnow",
                           "year": 2016
                           },
@@ -1458,11 +1493,11 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def edit_user(self, user_id=None, **kwargs):
-        """ Update a user on Tautulli.
+        """ Update a user on Tautullby.
 
             ```
             Required parameters:
-                user_id (str):              The id of the Plex user
+                user_id (str):              The id of the Emby user
 
             Optional parameters:
                 WARNING: On v.2.17.2 and older, optional parameters are reset to default if not provided.
@@ -1481,18 +1516,42 @@ class WebInterface(object):
         keep_history = kwargs.get('keep_history')
         allow_guest = kwargs.get('allow_guest')
         is_archived = kwargs.get('is_archived')
+        newsletter_email = kwargs.get('newsletter_email')
+        if newsletter_email is not None:
+            newsletter_email = str(newsletter_email).strip()
+            if newsletter_email and not newsletter_delivery.address(newsletter_email):
+                raise cherrypy.HTTPError(400, 'Enter a valid email address.')
 
         if user_id:
             try:
                 user_data = users.Users()
-                user_data.set_config(user_id=user_id,
-                                     friendly_name=friendly_name,
-                                     custom_thumb=custom_thumb,
-                                     keep_history=keep_history,
-                                     allow_guest=allow_guest,
-                                     is_archived=is_archived)
+                db = database.MonitorDatabase()
+                with db.transaction():
+                    if newsletter_email is not None:
+                        user_row = db.select_single('SELECT email, newsletter_email FROM users WHERE user_id = ? AND deleted_user = 0',
+                                                    [user_id])
+                        if not user_row or str(user_id) == '0':
+                            raise cherrypy.HTTPError(404, 'User not found.')
+                        old_email = newsletter_delivery.address(user_row['newsletter_email'] or user_row['email'])
+                        replacement = newsletter_delivery.address(newsletter_email) or user_row['email']
+                        if old_email and not db.select_single(
+                            'SELECT user_id FROM users WHERE user_id != ? AND user_id > 0 AND deleted_user = 0 '
+                            'AND COALESCE(newsletter_email, email) = ? COLLATE NOCASE', [user_id, old_email]
+                        ):
+                            newsletter_delivery.replace_user_email(db, old_email, replacement)
+                        db.action('UPDATE users SET newsletter_email = ? WHERE user_id = ?',
+                                  [newsletter_delivery.address(newsletter_email), user_id])
+                    if any(value is not None for value in (friendly_name, custom_thumb, keep_history, allow_guest, is_archived)):
+                        user_data.set_config(user_id=user_id,
+                                             friendly_name=friendly_name,
+                                             custom_thumb=custom_thumb,
+                                             keep_history=keep_history,
+                                             allow_guest=allow_guest,
+                                             is_archived=is_archived)
                 status_message = "Successfully updated user."
                 return status_message
+            except cherrypy.HTTPError:
+                raise
             except Exception:
                 logger.exception("Unable to update user_id %r." % user_id)
                 status_message = "Failed to update user."
@@ -1565,7 +1624,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                user_id (str):                  The id of the Plex user
+                user_id (str):                  The id of the Emby user
 
             Optional parameters:
                 order_column (str):             "last_seen", "first_seen", "ip_address", "platform",
@@ -1583,7 +1642,7 @@ class WebInterface(object):
                      "recordsFiltered": 10,
                      "data":
                         [{"friendly_name": "Jon Snow",
-                          "guid": "com.plexapp.agents.thetvdb://121361/6/1?lang=en",
+                          "guid": "emby://episode/17632",
                           "id": 1121,
                           "ip_address": "xxx.xxx.xxx.xxx",
                           "last_played": "Game of Thrones - The Red Woman",
@@ -1597,7 +1656,7 @@ class WebInterface(object):
                           "parent_title": "",
                           "platform": "Chrome",
                           "play_count": 149,
-                          "player": "Plex Web (Chrome)",
+                          "player": "Emby Web (Chrome)",
                           "rating_key": 153037,
                           "thumb": "/library/metadata/153036/thumb/1462175062",
                           "transcode_decision": "transcode",
@@ -1643,7 +1702,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                user_id (str):                  The id of the Plex user
+                user_id (str):                  The id of the Emby user
 
             Optional parameters:
                 order_column (str):             "timestamp", "ip_address", "host"
@@ -1738,7 +1797,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                user_id (str):              The id of the Plex user
+                user_id (str):              The id of the Emby user
 
             Optional parameters:
                 include_last_seen (bool):   True to include the last_seen value for the user.
@@ -1761,7 +1820,7 @@ class WebInterface(object):
                      "row_id": 1,
                      "shared_libraries": ["10", "1", "4", "5", "15", "20", "2"],
                      "user_id": 133788,
-                     "user_thumb": "https://plex.tv/users/k10w42309cynaopq/avatar",
+                     "user_thumb": "https://emby.example.com/Users/2c8d8df1596e4404b35c68376556508f/Images/Primary",
                      "username": "LordCommanderSnow"
                      }
             ```
@@ -1790,7 +1849,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                user_id (str):          The id of the Plex user
+                user_id (str):          The id of the Emby user
 
             Optional parameters:
                 grouping (int):         0 or 1
@@ -1841,7 +1900,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                user_id (str):          The id of the Plex user
+                user_id (str):          The id of the Emby user
 
             Optional parameters:
                 grouping (int):         0 or 1
@@ -1851,7 +1910,7 @@ class WebInterface(object):
                 json:
                     [{"platform": "Chrome",
                       "platform_name": "chrome",
-                      "player_name": "Plex Web (Chrome)",
+                      "player_name": "Emby Web (Chrome)",
                       "result_id": 1,
                       "total_plays": 170,
                       "total_time": 349618
@@ -1892,7 +1951,7 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                user_id (str):          The id of the Plex user
+                user_id (str):          The id of the Emby user
 
             Optional parameters:
                 row_ids (str):          Comma separated user row_id values from get_users_table, e.g. "2,3,8"
@@ -1917,11 +1976,11 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_user(self, user_id=None, row_ids=None, **kwargs):
-        """ Delete a user from Tautulli. Also erases all history for the user.
+        """ Delete a user from Tautullby. Also erases all history for the user.
 
             ```
             Required parameters:
-                user_id (str):          The id of the Plex user
+                user_id (str):          The id of the Emby user
                 or
                 row_ids (str):          Comma separated user row_id values from get_users_table, e.g. "2,3,8"
 
@@ -1948,12 +2007,12 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def undelete_user(self, user_id=None, username=None, row_ids=None, **kwargs):
-        """ Restore a deleted user to Tautulli.
+        """ Restore a deleted user to Tautullby.
 
             ```
             Required parameters:
-                user_id (str):          The id of the Plex user, OR
-                username (str):         The username of the Plex user, OR
+                user_id (str):          The id of the Emby user, OR
+                username (str):         The username of the Emby user, OR
                 row_ids (str):          Comma separated row ids to restore, e.g. "2,3,8"
 
             Optional parameters:
@@ -2018,7 +2077,7 @@ class WebInterface(object):
                 section_id (int):               2
                 media_type (str):               "movie", "episode", "track", "live", "collection", "playlist"
                 transcode_decision (str):       "direct play", "copy", "transcode",
-                guid (str):                     Plex guid for an item, e.g. "com.plexapp.agents.thetvdb://121361/6/1"
+                guid (str):                     Emby media GUID for an item, e.g. "emby://episode/17632"
                 order_column (str):             "date", "friendly_name", "ip_address", "platform", "product", "player",
                                                 "full_title", "started", "paused_counter", "stopped", "duration"
                 order_dir (str):                "desc" or "asc"
@@ -2042,7 +2101,7 @@ class WebInterface(object):
                           "original_title": "",
                           "group_count": 1,
                           "group_ids": "1124",
-                          "guid": "com.plexapp.agents.thetvdb://121361/6/1?lang=en",
+                          "guid": "emby://episode/17632",
                           "ip_address": "xxx.xxx.xxx.xxx",
                           "library_is_archived": 0,
                           "live": 0,
@@ -2058,7 +2117,7 @@ class WebInterface(object):
                           "percent_complete": 84,
                           "platform": "Windows",
                           "play_duration": 263,
-                          "product": "Plex for Windows",
+                          "product": "Emby for Windows",
                           "player": "Castle-PC",
                           "rating_key": 4348,
                           "reference_id": 1123,
@@ -2309,7 +2368,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi("delete_history")
     def delete_history_rows(self, row_ids=None, **kwargs):
-        """ Delete history rows from Tautulli.
+        """ Delete history rows from Tautullby.
 
             ```
             Required parameters:
@@ -3084,8 +3143,8 @@ class WebInterface(object):
 
             Optional parameters:
                 window (int):           The number of tail lines to return
-                logfile (str):          The name of the Plex log file,
-                                        e.g. "Emby Server", "Plex Media Scanner"
+                logfile (str):          The name of the Emby log file,
+                                        e.g. "embyserver"
 
             Returns:
                 json:
@@ -3220,7 +3279,7 @@ class WebInterface(object):
                           "newsletter_id": 1,
                           "notify_action": "on_cron",
                           "start_date": "2018-03-05",
-                          "subject_text": "Recently Added to Plex (Winterfell-Server)! (2018-03-18)",
+                          "subject_text": "Recently Added to Emby (Winterfell-Server)! (2018-03-18)",
                           "success": 1,
                           "timestamp": 1462253821,
                           "uuid": "7fe4g65i"
@@ -3482,6 +3541,25 @@ class WebInterface(object):
         if first_run and not (kwargs.get('http_username', '').strip() and kwargs.get('http_password', '').strip()):
             return {'result': 'error', 'message': 'A username and password are required.'}
 
+        if first_run:
+            for field, label in (('http_base_url', 'Public Tautullby Domain'), ('pms_web_url', 'Emby Web URL')):
+                value = str(kwargs.get(field) or '').strip()
+                if value:
+                    try:
+                        url = urlsplit(value)
+                        valid = url.scheme in ('http', 'https') and url.hostname and url.username is None
+                        url.port  # Reject invalid ports.
+                    except ValueError:
+                        valid = False
+                    if not valid or any(char.isspace() for char in value):
+                        return {'result': 'error', 'message': f'Enter a valid HTTP or HTTPS URL for {label}.'}
+                if field in kwargs:
+                    kwargs[field] = value
+            image_host = str(kwargs.get('notify_upload_posters', 2))
+            if image_host not in {'0', '1', '2', '3', '4'}:
+                return {'result': 'error', 'message': 'Choose a valid image host.'}
+            kwargs['notify_upload_posters'] = image_host
+
         submitted_key = str(kwargs.get('pms_token') or '').strip()
         if not submitted_key:
             kwargs.pop('pms_token', None)
@@ -3512,10 +3590,7 @@ class WebInterface(object):
                 kwargs['pms_token'] = submitted_key
                 server_changed |= submitted_key != plexpy.CONFIG.PMS_TOKEN
 
-        if first_run:
-            # The wizard shows only this checkbox. Other checked settings keep their values.
-            kwargs['system_analytics'] = int('system_analytics' in kwargs)
-        else:
+        if not first_run:
             for checked_config in config.CHECKED_SETTINGS:
                 checked_config = checked_config.lower()
                 if checked_config not in kwargs:
@@ -3621,10 +3696,6 @@ class WebInterface(object):
 
         # Write the config
         plexpy.CONFIG.write()
-
-        # Send first run install analytics event
-        if first_run:
-            plexpy.run_analytics(first_run=True)
 
         # Enable or disable system startup
         if startup_changed:
@@ -3990,7 +4061,7 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
     def send_notification(self, notifier_id=None, subject='Tautulli', body='Test notification', notify_action='', **kwargs):
-        """ Send a notification using Tautulli.
+        """ Send a notification using Tautullby.
 
             ```
             Required parameters:
@@ -4116,88 +4187,6 @@ class WebInterface(object):
         else:
             return {'result': 'error', 'msg': 'Failed to send test Zapier webhook.'}
 
-    @cherrypy.expose
-    @requireAuth(member_of("admin"))
-    def get_mobile_devices_table(self, **kwargs):
-        result = mobile_app.get_mobile_devices()
-        return serve_template(template_name="mobile_devices_table.html", devices_list=result)
-
-    @cherrypy.expose
-    @cherrypy.tools.allow(methods=['POST'])
-    @cherrypy.tools.json_out()
-    @requireAuth(member_of("admin"))
-    def verify_mobile_device(self, device_token='', cancel=False, **kwargs):
-        if helpers.bool_true(cancel):
-            mobile_app.set_temp_device_token(device_token, remove=True)
-            return {'result': 'error', 'message': 'Device registration cancelled.'}
-
-        result = mobile_app.get_temp_device_token(device_token)
-        if result is True:
-            mobile_app.set_temp_device_token(device_token, remove=True)
-            return {'result': 'success', 'message': 'Device registered successfully.', 'data': result}
-        else:
-            return {'result': 'error', 'message': 'Device not registered.'}
-
-    @cherrypy.expose
-    @requireAuth(member_of("admin"))
-    def get_mobile_device_config_modal(self, mobile_device_id=None, **kwargs):
-        result = mobile_app.get_mobile_device_config(mobile_device_id=mobile_device_id)
-
-        return serve_template(template_name="mobile_device_config.html", device=result)
-
-    @cherrypy.expose
-    @cherrypy.tools.allow(methods=['POST'])
-    @cherrypy.tools.json_out()
-    @requireAuth(member_of("admin"))
-    @addtoapi()
-    def set_mobile_device_config(self, mobile_device_id=None, **kwargs):
-        """ Configure an existing mobile device.
-
-            ```
-            Required parameters:
-                mobile_device_id (int):        The mobile device config to update
-
-            Optional parameters:
-                friendly_name (str):           A friendly name to identify the mobile device
-
-            Returns:
-                None
-            ```
-        """
-        result = mobile_app.set_mobile_device_config(mobile_device_id=mobile_device_id, **kwargs)
-
-        if result:
-            return {'result': 'success', 'message': 'Saved mobile device.'}
-        else:
-            return {'result': 'error', 'message': 'Failed to save mobile device.'}
-
-    @cherrypy.expose
-    @cherrypy.tools.allow(methods=['POST'])
-    @cherrypy.tools.json_out()
-    @requireAuth(member_of("admin"))
-    @addtoapi()
-    def delete_mobile_device(self, mobile_device_id=None, device_id=None, **kwargs):
-        """ Remove a mobile device from the database.
-
-            ```
-            Required parameters:
-                mobile_device_id (int):        The mobile device database id to delete, OR
-                device_id (str):               The unique device identifier for the mobile device
-
-            Optional parameters:
-                None
-
-            Returns:
-                None
-            ```
-        """
-        result = mobile_app.delete_mobile_device(mobile_device_id=mobile_device_id,
-                                                 device_id=device_id)
-        if result:
-            return {'result': 'success', 'message': 'Deleted mobile device.'}
-        else:
-            return {'result': 'error', 'message': 'Failed to delete device.'}
-
     @cherrypy.config(**{'response.timeout': 3600})
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])
@@ -4205,7 +4194,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def import_database(self, database_file=None, database_path=None, method=None, backup=False, **kwargs):
-        """ Import a Tautullby database into Tautulli.
+        """ Import a Tautullby database into Tautullby.
 
             ```
             Required parameters:
@@ -4453,9 +4442,9 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
-    def generate_api_key(self, device=None, **kwargs):
+    def generate_api_key(self, **kwargs):
         apikey = ''
-        while not apikey or apikey == plexpy.CONFIG.API_KEY or mobile_app.get_mobile_device_by_token(device_token=apikey):
+        while not apikey or apikey == plexpy.CONFIG.API_KEY:
             if sys.version_info >= (3, 6):
                 apikey = secrets.token_urlsafe(24)
             else:
@@ -4463,9 +4452,6 @@ class WebInterface(object):
 
         logger.info("New API key generated.")
         logger._BLACKLIST_WORDS.add(apikey)
-
-        if helpers.bool_true(device):
-            mobile_app.set_temp_device_token(apikey, add=True)
 
         return apikey
 
@@ -4496,7 +4482,7 @@ class WebInterface(object):
         if plexpy.UPDATE_AVAILABLE is None:
             update = {'result': 'error',
                       'update': None,
-                      'message': 'You are running an unknown version of Tautulli.'
+                      'message': 'Could not check the configured Tautullby update branch.'
                       }
 
         elif plexpy.UPDATE_AVAILABLE == 'release':
@@ -4572,6 +4558,8 @@ class WebInterface(object):
     def update(self, **kwargs):
         if plexpy.DOCKER or plexpy.SNAP or plexpy.FLATPAK:
             raise cherrypy.HTTPRedirect(plexpy.HTTP_ROOT + "home")
+        if plexpy.INSTALL_TYPE == 'git' and versioncheck.checked_out_branch() != plexpy.CONFIG.GIT_BRANCH:
+            raise cherrypy.HTTPError(409, 'Use Checkout Branch in Settings before applying updates from that branch.')
 
         # Show changelog after updating
         plexpy.CONFIG.UPDATE_SHOW_CHANGELOG = 1
@@ -4582,9 +4570,9 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @requireAuth(member_of("admin"))
     def checkout_git_branch(self, git_remote=None, git_branch=None, **kwargs):
-        if git_branch == plexpy.CONFIG.GIT_BRANCH:
-            logger.warn("Already on the %s branch" % git_branch)
-            raise cherrypy.HTTPRedirect(plexpy.HTTP_ROOT + "home")
+        if (plexpy.INSTALL_TYPE != 'git' or not versioncheck.GIT_NAME_RE.fullmatch(git_remote or '')
+                or not versioncheck.GIT_NAME_RE.fullmatch(git_branch or '')):
+            raise cherrypy.HTTPError(400, 'Choose a valid Git remote and branch.')
 
         # Set the new git remote and branch
         plexpy.CONFIG.GIT_REMOTE = git_remote
@@ -4596,7 +4584,34 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @requireAuth(member_of("admin"))
     def reset_git_install(self, **kwargs):
-        return self.do_state_change('reset', 'Resetting to {}'.format(common.RELEASE), 120)
+        if plexpy.INSTALL_TYPE != 'git' or versioncheck.checked_out_branch() != plexpy.CONFIG.GIT_BRANCH:
+            raise cherrypy.HTTPError(400, 'Check out the configured Git branch before repairing it.')
+        return self.do_state_change('reset', f'Repairing {plexpy.CONFIG.GIT_BRANCH}', 120)
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def prepare_factory_reset(self, confirmation=''):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if confirmation != 'RESET':
+            raise cherrypy.HTTPError(400, 'Type RESET to confirm.')
+        if not plexpy.CONFIG.FIRST_RUN_COMPLETE or plexpy.SIGNAL:
+            raise cherrypy.HTTPError(409, 'Factory Reset is unavailable right now.')
+        return factory_reset.prepare(get_session_csrf_token())
+
+    @cherrypy.expose
+    @cherrypy.tools.allow(methods=['POST'])
+    @cherrypy.tools.json_out()
+    @requireAuth(member_of("admin"))
+    def execute_factory_reset(self, token=''):
+        cherrypy.response.headers['Cache-Control'] = 'no-store'
+        if not re.fullmatch(r'[a-f0-9]{48}', token):
+            raise cherrypy.HTTPError(400, 'Invalid reset request.')
+        if plexpy.SIGNAL or not factory_reset.queue(plexpy.DATA_DIR, plexpy.CONFIG, get_session_csrf_token(), token):
+            raise cherrypy.HTTPError(409, 'The reset request expired or a restart is already in progress.')
+        plexpy.SIGNAL = 'factory_reset'
+        return {'result': 'success'}
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])
@@ -4882,7 +4897,7 @@ class WebInterface(object):
                           "grandparent_rating_key": "",
                           "grandparent_thumb": "",
                           "grandparent_title": "",
-                          "guid": "com.plexapp.agents.thetvdb://121361/1?lang=en",
+                          "guid": "emby://episode/17632",
                           "labels": [],
                           "last_viewed_at": "1589992348",
                           "library_name": "TV Shows",
@@ -4931,7 +4946,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi('notify_recently_added')
     def send_manual_on_created(self, notifier_id='', rating_key='', **kwargs):
-        """ Send a recently added notification using Tautulli.
+        """ Send a recently added notification using Tautullby.
 
             ```
             Required parameters:
@@ -5323,15 +5338,15 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def download_plex_log(self, logfile='', **kwargs):
-        """ Download the Plex log file.
+        """ Download the Emby log file.
 
             ```
             Required parameters:
                 None
 
             Optional parameters:
-                logfile (int):          The name of the Plex log file,
-                                        e.g. "Emby Server", "Plex Media Scanner"
+                logfile (int):          The name of the Emby log file,
+                                        e.g. "embyserver"
 
             Returns:
                 download
@@ -5715,7 +5730,7 @@ class WebInterface(object):
                         "Fantasy",
                         "Romance"
                      ],
-                     "grandparent_guid": "plex://show/5d9c086c46115600200aa2fe",
+                     "grandparent_guid": "emby://show/17215",
                      "grandparent_guids": [
                          "imdb://tt0944947",
                          "tmdb://1399",
@@ -5726,7 +5741,7 @@ class WebInterface(object):
                      "grandparent_thumb": "/library/metadata/1219/thumb/1462175063",
                      "grandparent_title": "Game of Thrones",
                      "grandparent_year": "2011",
-                     "guid": "plex://episode/5d9c1276e9d5a1001f4ff2fa",
+                     "guid": "emby://episode/17632",
                      "guids": [
                          "imdb://tt3658014",
                          "tmdb://1156503",
@@ -5850,7 +5865,7 @@ class WebInterface(object):
                      "media_type": "episode",
                      "original_title": "",
                      "originally_available_at": "2016-04-24",
-                     "parent_guid": "plex://season/602e67e61d3358002c4120f7",
+                     "parent_guid": "emby://season/17609",
                      "parent_guids": [
                          "tvdb://651357"
                      ],
@@ -5895,7 +5910,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi("get_recently_added")
     def get_recently_added_details(self, start='0', count='0', media_type='', section_id='', **kwargs):
-        """ Get all items that where recently added to plex.
+        """ Get all items that were recently added to Emby.
 
             ```
             Required parameters:
@@ -5905,7 +5920,7 @@ class WebInterface(object):
                 start (str):        The item number to start at
                 media_type (str):   "movie", "show", "artist", "other_video",
                                     or a comma separated list, e.g. "movie,show"
-                section_id (str):   The id of the Plex library section.
+                section_id (str):   The id of the Emby library section.
                                     Send only one of media_type and section_id.
 
             Returns:
@@ -5937,7 +5952,7 @@ class WebInterface(object):
                           "grandparent_rating_key": "1219",
                           "grandparent_thumb": "/library/metadata/1219/thumb/1462175063",
                           "grandparent_title": "Game of Thrones",
-                          "guid": "com.plexapp.agents.thetvdb://121361/6/1?lang=en",
+                          "guid": "emby://episode/17632",
                           "guids": [],
                           "labels": [],
                           "last_viewed_at": "1462165717",
@@ -5991,7 +6006,7 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
     def get_friends_list(self, **kwargs):
-        """ Get the friends list of the server owner for Plex.tv. """
+        """ Get the friends list of the server owner for Emby Server. """
 
         plex_tv = plextv.PlexTV()
         result = plex_tv.get_plextv_friends('json')
@@ -6005,7 +6020,7 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
     def get_user_details(self, **kwargs):
-        """ Get all details about a the server's owner from Plex.tv. """
+        """ Get all details about a the server's owner from Emby Server. """
 
         plex_tv = plextv.PlexTV()
         result = plex_tv.get_plextv_user_details('json')
@@ -6019,7 +6034,7 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
     def get_server_list(self, **kwargs):
-        """ Find all servers published on Plex.tv """
+        """ Find all servers published on Emby Server """
 
         plex_tv = plextv.PlexTV()
         result = plex_tv.get_plextv_server_list('json')
@@ -6222,11 +6237,11 @@ class WebInterface(object):
                                  "Drama",
                                  "Fantasy"
                              ],
-                             "grandparent_guid": "com.plexapp.agents.thetvdb://121361?lang=en",
+                             "grandparent_guid": "emby://show/17215",
                              "grandparent_rating_key": "1219",
                              "grandparent_thumb": "/library/metadata/1219/thumb/1503306930",
                              "grandparent_title": "Game of Thrones",
-                             "guid": "com.plexapp.agents.thetvdb://121361/6/1?lang=en",
+                             "guid": "emby://episode/17632",
                              "height": "1078",
                              "id": "",
                              "indexes": 1,
@@ -6270,16 +6285,16 @@ class WebInterface(object):
                              "optimized_version_title": "",
                              "original_title": "",
                              "originally_available_at": "2016-04-24",
-                             "parent_guid": "com.plexapp.agents.thetvdb://121361/6?lang=en",
+                             "parent_guid": "emby://season/17609",
                              "parent_media_index": "6",
                              "parent_rating_key": "153036",
                              "parent_thumb": "/library/metadata/153036/thumb/1503889210",
                              "parent_title": "Season 6",
-                             "platform": "Plex Media Player",
-                             "platform_name": "plex",
+                             "platform": "Emby Theater",
+                             "platform_name": "emby",
                              "platform_version": "2.4.1.787-54a020cd",
                              "player": "Castle-PC",
-                             "product": "Plex Media Player",
+                             "product": "Emby Theater",
                              "product_version": "3.35.2",
                              "profile": "Konvergo",
                              "progress_percent": "0",
@@ -6399,7 +6414,7 @@ class WebInterface(object):
                              "user": "LordCommanderSnow",
                              "user_id": 133788,
                              "user_rating": "",
-                             "user_thumb": "https://plex.tv/users/k10w42309cynaopq/avatar",
+                             "user_thumb": "https://emby.example.com/Users/2c8d8df1596e4404b35c68376556508f/Images/Primary",
                              "username": "LordCommanderSnow",
                              "video_bit_depth": "8",
                              "video_bitrate": "10233",
@@ -6559,7 +6574,7 @@ class WebInterface(object):
                       "keep_history": 1,
                       "row_id": 1,
                       "shared_libraries": ["1", "2", "3"],
-                      "thumb": "https://plex.tv/users/k10w42309cynaopq/avatar",
+                      "thumb": "https://emby.example.com/Users/2c8d8df1596e4404b35c68376556508f/Images/Primary",
                       "user_id": "133788",
                       "username": "Jon Snow"
                       },
@@ -6590,7 +6605,7 @@ class WebInterface(object):
 
             Optional parameters:
                 machine_id (str):       The PMS identifier
-                user_id (str):          The id of the Plex user
+                user_id (str):          The id of the Emby user
 
             Returns:
                 json:
@@ -6669,8 +6684,8 @@ class WebInterface(object):
                 stat_id (str):          A single stat to return, 'top_movies', 'popular_movies',
                                         'top_tv', 'popular_tv', 'top_music', 'popular_music', 'top_libraries',
                                         'top_users', 'top_platforms', 'last_watched', 'most_concurrent'
-                section_id (int):       The id of the Plex library section
-                user_id (int):          The id of the Plex user
+                section_id (int):       The id of the Emby library section
+                user_id (int):          The id of the Emby user
                 before (str):           Stats before and including the date, "YYYY-MM-DD"
                 after (str):            Stats after and including the date, "YYYY-MM-DD"
                 include_archived (int): 0 or 1, include archived users and libraries.
@@ -6692,7 +6707,7 @@ class WebInterface(object):
                         [{"content_rating": "TV-MA",
                           "friendly_name": "",
                           "grandparent_thumb": "/library/metadata/1219/thumb/1462175063",
-                          "guid": "com.plexapp.agents.thetvdb://121361/6/1?lang=en",
+                          "guid": "emby://episode/17632",
                           "labels": [],
                           "last_play": 1462380698,
                           "live": 0,
@@ -6855,15 +6870,15 @@ class WebInterface(object):
             Returns:
                 json:
                     {"tautulli_install_type": "git",
-                     "tautulli_version": "v2.8.1",
-                     "tautulli_branch": "master",
+                     "tautulli_version": "2026.1130.2019",
+                     "tautulli_branch": "main",
                      "tautulli_commit": "2410eb33805aaac4bd1c5dad0f71e4f15afaf742",
                      "tautulli_platform": "Windows",
                      "tautulli_platform_release": "10",
                      "tautulli_platform_version": "10.0.19043",
                      "tautulli_platform_linux_distro": "",
                      "tautulli_platform_device_name": "Winterfell-Server",
-                     "tautulli_python_version": "3.10.0"
+                     "tautulli_python_version": "3.13.0"
                      }
             ```
         """
@@ -6896,7 +6911,7 @@ class WebInterface(object):
                      "label": "Download",
                      "distro": "english",
                      "distro_build": "windows-i386",
-                     "download_url": "https://downloads.plex.tv/...",
+                     "download_url": "https://emby.media/download.html",
                      }
             ```
         """
@@ -7160,7 +7175,7 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
     def send_newsletter(self, newsletter_id=None, subject='', body='', message='', notify_action='', **kwargs):
-        """ Send a newsletter using Tautulli.
+        """ Send a newsletter using Tautullby.
 
             ```
             Required parameters:
@@ -7330,7 +7345,7 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @addtoapi()
     def status(self, *args, **kwargs):
-        """ Get the current status of Tautulli.
+        """ Get the current status of Tautullby.
 
             ```
             Required parameters:
@@ -7372,7 +7387,7 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @addtoapi()
     def server_status(self, *args, **kwargs):
-        """ Get the current status of Tautulli's connection to the Plex server.
+        """ Get the current status of Tautullby's connection to the Emby server.
 
             ```
             Required parameters:
@@ -7402,8 +7417,8 @@ class WebInterface(object):
 
             ```
             Required parameters:
-                section_id (str):               The id of the Plex library section, OR
-                user_id (str):                  The id of the Plex user, OR
+                section_id (str):               The id of the Emby library section, OR
+                user_id (str):                  The id of the Emby user, OR
                 rating_key (str):               The rating key of the exported item
 
             Optional parameters:
@@ -7705,7 +7720,7 @@ class WebInterface(object):
     @requireAuth(member_of("admin"))
     @addtoapi()
     def delete_export(self, export_id=None, delete_all=False, **kwargs):
-        """ Delete exports from Tautulli.
+        """ Delete exports from Tautullby.
 
             ```
             Required parameters:

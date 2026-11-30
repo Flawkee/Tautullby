@@ -202,17 +202,19 @@ def send_calendar_newsletter(agent, config, notify_action):
         logger.error("Set up SMTP delivery for newsletter %s.", agent.newsletter_id)
         return False
 
-    addresses = newsletter_delivery.configured_addresses(settings)
     personal = config['agent_id'] in newsletters.PERSONAL_AGENT_IDS
-    recipients = newsletter_delivery.user_recipients() if personal else dict.fromkeys(addresses)
+    viewers = newsletter_delivery.user_recipients() if personal else {}
+    addresses = newsletter_delivery.configured_addresses(
+        newsletter_delivery.recipient_lists(agent.email_config, personal, viewers))
+    recipients = {mail: viewers.get(mail) for mail in addresses if not personal or mail in viewers}
     test = notify_action == 'test'
     if test:
         destination = newsletter_delivery.address(agent.config.get('test_recipient'))
         destination = destination or next(iter(addresses), None)
-        if not destination or (personal and destination not in recipients):
+        if not destination or (personal and destination not in viewers):
             logger.error("Set an eligible test recipient for newsletter %s.", agent.newsletter_id)
             return False
-        recipients = {destination: recipients.get(destination)}
+        recipients = {destination: viewers.get(destination)}
     if not recipients:
         logger.info("Newsletter %s has no eligible recipients.", agent.newsletter_id)
         return False

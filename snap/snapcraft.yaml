@@ -53,27 +53,22 @@ parts:
     override-pull: |
       craftctl default
       git config --global --add safe.directory /data/parts/tautullby/src
-      TAG_FULL=$(git describe --tag)
-      TAG=$(echo $TAG_FULL | grep -oP '(v\d+\.\d+\.\d+(?>-beta)?)')
+      TAG=$(git describe --tags --exact-match --match '20[0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]*' HEAD 2>/dev/null || true)
       BRANCH=$(git rev-parse --abbrev-ref HEAD)
-      COMMIT=$(git rev-parse --short HEAD)
-      if [ "$TAG" = "$TAG_FULL" ]; then
+      COMMIT=$(git rev-parse HEAD)
+      VERSION="g${COMMIT:0:7}"
+      GRADE=devel
+      if [[ "$TAG" =~ ^20[0-9]{2}\.[0-9]{4}\.[0-9]{4}(-nightly)?$ ]]; then
         VERSION=$TAG
-      else
-        VERSION=g$(echo $COMMIT)
+        if [[ "$TAG" == *-nightly ]]; then
+          BRANCH=nightly
+        else
+          BRANCH=main
+          GRADE=stable
+        fi
       fi
-      if [ ! "$VERSION" = "$TAG" ] || [ ! "$VERSION" = "${VERSION%-beta}" ]; then
-        GRADE=devel
-      else
-        GRADE=stable
-      fi
-      if [ "$VERSION" = "$TAG" ] && [ ! "$VERSION" = "${VERSION%-beta}" ]; then
-        BRANCH=beta
-      elif [ "$VERSION" = "$TAG" ]; then
-        BRANCH=master
-      fi
-      echo $BRANCH > branch.txt
-      echo $COMMIT > version.txt
+      printf '%s\n' "$BRANCH" > branch.txt
+      printf '%s\n' "$COMMIT" > version.txt
       craftctl set version="$VERSION"
       craftctl set grade="$GRADE"
     override-prime: |

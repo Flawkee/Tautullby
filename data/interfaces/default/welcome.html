@@ -16,7 +16,7 @@
     <meta name="referrer" content="no-referrer">
     <meta name="csrf-token" content="${_csrf_token}">
     <link href="${http_root}css/bootstrap3/bootstrap.min.css" rel="stylesheet">
-    <link href="${http_root}css/bootstrap-wizard.css" rel="stylesheet">
+    <link href="${http_root}css/bootstrap-wizard.css?v=2" rel="stylesheet">
     <link href="${http_root}css/tautulli.css${cache_param}" rel="stylesheet">
     <link href="${http_root}css/selectize.bootstrap3.css" rel="stylesheet">
     <link href="${http_root}css/opensans.min.css" rel="stylesheet">
@@ -56,7 +56,8 @@
             <form>
                 <div class="wizard-card" data-cardname="card1">
                     <div style="float: right;">
-                        <img src="${branding_logo or http_root + 'images/logo-tautulli-45.png' + cache_param}" height="45" alt="Tautullby">
+                        <% default_logo = http_root + 'images/logo-tautulli-45.png' + cache_param %>
+                        <img src="${branding_logo or default_logo}" data-default-logo="${default_logo}" height="45" alt="Tautullby">
                     </div>
                     <h3 style="line-height: 50px;">Welcome!</h3>
                     <div class="wizard-input-section">
@@ -68,21 +69,8 @@
                         </p>
                     </div>
                     <div class="wizard-input-section">
-                        <div class="row">
-                            <div class="col-xs-12">
-                                <div class="checkbox">
-                                    <label>
-                                        <input type="checkbox" id="system_analytics" name="system_analytics" class="checkbox-toggle" value="1" ${checked(config['system_analytics'])}> Send Anonymous System Analytics
-                                    </label>
-                                </div>
-                                <p class="help-block">Enable anonymous system analytics to help improve Tautullby. No personal information is collected. Refer to the
-                                    <a href="${anon_url('https://docs.tautulli.com/frequently-asked-questions#general-q21')}" target="_blank" rel="noreferrer">
-                                        FAQ
-                                    </a>
-                                    to see what data is being collected. You can disable this in the settings at any time.
-                                </p>
-                            </div>
-                        </div>
+                        <h4>Branding <small>Optional</small></h4>
+                        <%include file="branding_controls.html"/>
                     </div>
                 </div>
 
@@ -154,6 +142,32 @@
                     <input type="hidden" id="pms_identifier" name="pms_identifier" value="${config['pms_identifier']}">
                     <a class="btn btn-dark" id="verify-plex-server" href="#" role="button">Verify</a>
                     <span style="margin-left: 10px; display: none;" id="pms-verify-status"></span>
+                </div>
+
+                <div class="wizard-card" data-cardname="newsletter-delivery">
+                    <h3>Newsletter Links and Images</h3>
+                    <p class="help-block">These settings are optional and can be changed later.</p>
+                    <div class="wizard-input-section">
+                        <label for="http_base_url">Public Tautullby Domain</label>
+                        <input type="url" class="form-control" id="http_base_url" name="http_base_url" value="${config['http_base_url']}" placeholder="https://reports.example.com/tautullby">
+                        <p class="help-block">Use the full public address recipients can open for newsletter preferences and self-hosted images.</p>
+                    </div>
+                    <div class="wizard-input-section">
+                        <label for="pms_web_url">Emby Web URL</label>
+                        <input type="url" class="form-control" id="pms_web_url" name="pms_web_url" value="${config['pms_web_url']}" placeholder="https://emby.example.com/web/index.html">
+                        <p class="help-block">Use the public Emby web address for View on Emby links in newsletters and notifications.</p>
+                    </div>
+                    <div class="wizard-input-section">
+                        <label for="notify_upload_posters">Image Host</label>
+                        <select class="form-control" id="notify_upload_posters" name="notify_upload_posters">
+                            <option value="2" selected>Self-hosted on public domain</option>
+                            <option value="4">Embed posters in newsletters</option>
+                            <option value="1">Imgur</option>
+                            <option value="3">Cloudinary</option>
+                            <option value="0">Disabled</option>
+                        </select>
+                        <p class="help-block">Self-hosted images use your public Tautullby address. Configure Imgur or Cloudinary in Settings if you choose either service.</p>
+                    </div>
                 </div>
 
                 <div class="wizard-card" data-cardname="card5">
@@ -390,6 +404,7 @@ $(document).ready(function() {
 
 });
 </script>
+<script src="${http_root}js/branding.js${cache_param}"></script>
 
 </body>
 </html>

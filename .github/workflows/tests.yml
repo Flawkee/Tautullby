@@ -11,6 +11,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Validate source and workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install validation tools
+        run: |
+          python -m pip install -r requirements-dev.txt
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Run shared checks
+        run: python scripts/check.py
+
   test:
     name: Run Tests (${{ matrix.python-version }})
     runs-on: ubuntu-latest
@@ -22,7 +44,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Set Up Python      
+      - name: Set Up Python
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
@@ -31,9 +53,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-
-      - name: Run Linter
-        run: ruff check --select=E9,F63,F7,F82 plexpy
 
       - name: Run Tests
         run: pytest --color=yes
@@ -46,23 +65,9 @@ jobs:
   # instead of the per-version matrix names, which change with the matrix.
   tests-passed:
     name: Check Test Results
-    needs: test
+    needs: [lint, test]
     if: always() && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     steps:
       - name: Check Test Results
-        run: test "${{ needs.test.result }}" = "success"
-
-  discord:
-    name: Discord Notification
-    needs: test
-    if: always() && !contains(github.event.head_commit.message, '[skip ci]') && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Post Status to Discord
-        uses: sarisia/actions-status-discord@v1
-        with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
-          status: ${{ needs.test.result == 'success' && 'success' || contains(needs.*.result, 'failure') && 'failure' || 'cancelled' }}
-          title: ${{ github.workflow }}
-          nofail: true
+        run: test "${{ needs.lint.result }}" = success && test "${{ needs.test.result }}" = success

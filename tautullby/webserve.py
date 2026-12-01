@@ -266,6 +266,7 @@ class WebInterface(object):
                     tautullby.start_instance(item)
                 else:
                     settings.pop('notify_upload_posters', None)
+                    settings['pms_identifier'] = item.record['emby_id']
                     with registry.lock, item.lock, instances.scope(item):
                         item.config.process_kwargs(settings)
                         item.config.write()
@@ -3766,6 +3767,9 @@ class WebInterface(object):
         submitted_key = str(kwargs.get('pms_token') or '').strip()
         if not submitted_key:
             kwargs.pop('pms_token', None)
+        registered_id = item.record['emby_id'] if item else ''
+        if registered_id:
+            kwargs.pop('pms_identifier', None)
         identity_changed = False
         candidate = {
             'pms_ip': tautullby.CONFIG.PMS_IP, 'pms_port': tautullby.CONFIG.PMS_PORT,
@@ -3783,10 +3787,9 @@ class WebInterface(object):
             url = candidate['pms_url_override'] or server_url(
                 candidate['pms_ip'], candidate['pms_port'], candidate['pms_ssl'])
             new_key = submitted_key or tautullby.CONFIG.PMS_TOKEN
-            expected = item.record['emby_id'] if item else None
             try:
-                if expected:
-                    info, _ = instance_web.verified_connection(url, new_key, expected=expected,
+                if registered_id:
+                    info, _ = instance_web.verified_connection(url, new_key, expected=registered_id,
                                                                verify=bool(tautullby.CONFIG.VERIFY_SSL_CERT))
                 else:
                     info = EmbyClient(url=url, token=new_key)._get('/System/Info') if new_key else None
@@ -3794,9 +3797,10 @@ class WebInterface(object):
                 return {'result': 'error', 'message': str(error)}
             if not isinstance(info, dict) or not info.get('Id'):
                 return {'result': 'error', 'message': 'Emby rejected the API key or could not be reached.'}
-            kwargs['pms_identifier'] = info['Id']
+            kwargs['pms_identifier'] = registered_id or info['Id']
             identity_changed = (bool(tautullby.CONFIG.PMS_IDENTIFIER)
-                                and str(tautullby.CONFIG.PMS_IDENTIFIER) != str(info['Id']))
+                                and str(tautullby.CONFIG.PMS_IDENTIFIER).casefold()
+                                != str(info['Id']).casefold())
             if registry and item and identity_changed:
                 return {'result': 'error', 'message': 'This URL identifies a different Emby server. Add a new instance instead.'}
             if submitted_key:

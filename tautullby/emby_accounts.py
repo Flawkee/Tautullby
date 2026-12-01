@@ -47,7 +47,9 @@ def get_server_resources(return_presence=False, return_server=False, return_info
         return int(connected and bool(client.token))
     if connected:
         server.update(pms_name=info.get('ServerName') or server['pms_name'],
-                      pms_identifier=info['Id'], pms_version=info.get('Version', ''),
+                      pms_identifier=(item.record['emby_id'] if item and not return_server
+                                      and item.record['emby_id'] else info['Id']),
+                      pms_version=info.get('Version', ''),
                       pms_platform=info.get('OperatingSystemDisplayName') or info.get('OperatingSystem', ''),
                       pms_is_remote=int(bool(info.get('RemoteAddresses') and not info.get('LocalAddresses'))),
                       pms_emby_premiere=int(client.get_emby_premiere_status()) if client.token else 0)

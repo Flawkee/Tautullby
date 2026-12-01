@@ -166,7 +166,7 @@ DOCUMENTATION :: END
                                 data-rating-key="${row.get('rating_key') or ''}" data-guid="${row.get('guid') or ''}" data-title="${row.get('title')}"
                                 data-art="${row.get('art')}" data-thumb="${row.get('thumb')}" data-platform="${row.get('platform_name')}" data-library-type="${row.get('section_type')}"
                                 data-user_id="${row.get('user_id')}" data-user="${row.get('user')}" data-friendly_name="${row.get('friendly_name')}" data-user_thumb="${row.get('user_thumb')}"
-                                data-started="${row.get('started')}" data-live="${row.get('live')}"
+                                data-started="${row.get('started')}" data-live="${1 if row.get('live') else 0}"
                                 data-library_art="${row.get('library_art', '')}" data-library_thumb="${row.get('library_thumb', '')}" data-instance-id="${row.get('instance_id', '')}">
                                 <div class="sub-list">${loop.index + 1}</div>
                                 <div class="sub-value">

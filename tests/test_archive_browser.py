@@ -303,6 +303,7 @@ def test_watch_statistics_hover_keeps_the_item_route_and_displays_viewer_text(se
     db.action("UPDATE users SET friendly_name = ? WHERE user_id = 1", [name])
     insert_history_row(db, 7, 15, 2, "bob", now - 200, now - 100, 204, "Newer Film", "movie", view_offset=1800)
     insert_history_row(db, 8, 16, 1, "alice", now - 400, now - 250, 205, "Earlier Film", "movie", view_offset=1800)
+    db.action("UPDATE session_history_metadata SET live = NULL WHERE id = 8")
 
     page.goto(server["url"] + "/home")
     card = page.locator("#stats-instance-last_watched")

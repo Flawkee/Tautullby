@@ -7,6 +7,7 @@
 - Each instance keeps its own Emby connection, user permissions, notification agents, newsletter deliveries, and subscriptions. Existing installations retain their data as the first instance.
 - Manage connections, monitoring, and the default server under Emby Instances, with per-setting help and the shared Settings toolbar. Instance-specific settings show the server name and open on the default instance from All.
 - Keep shared admin settings editable from every Emby instance and load dashboard artwork from the server that owns it.
+- Build Watch Statistics poster links from a fixed route and render hover labels as text.
 - Search within the selected Emby instance or across all enabled servers. Result badges open each server's copy of a title.
 - Emby administrators can manage all Tautullby instances and open release notes when Emby Admin Login is enabled on their sign-in instance.
 - Disable an instance, then archive its data or permanently delete it on restart.

@@ -17,7 +17,7 @@ import sqlite3
 import subprocess
 import sys
 import time
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -295,6 +295,31 @@ def test_home_page_follows_show_archived(server, db, page):
     toggle_show_archived(page)
     sync_api.expect(home_stats).to_contain_text("Delta Movie")
     sync_api.expect(card).to_have_attribute("data-thumb", "/thumb/7")
+
+
+def test_watch_statistics_hover_keeps_the_item_route_and_displays_viewer_text(server, db, page):
+    now = int(time.time())
+    name = "<b>Alice & Co.</b>"
+    db.action("UPDATE users SET friendly_name = ? WHERE user_id = 1", [name])
+    insert_history_row(db, 7, 15, 2, "bob", now - 200, now - 100, 204, "Newer Film", "movie", view_offset=1800)
+    insert_history_row(db, 8, 16, 1, "alice", now - 400, now - 250, 205, "Earlier Film", "movie", view_offset=1800)
+
+    page.goto(server["url"] + "/home")
+    card = page.locator("#stats-instance-last_watched")
+    row = card.locator("li").filter(has_text="Earlier Film")
+    row.evaluate("item => item.setAttribute('data-media-href', 'settings')")
+    row.hover()
+
+    link = urlsplit(card.locator("#stats-thumb-url-last_watched").get_attribute("href"))
+    assert link.path.endswith("info")
+    assert parse_qs(link.query) == {"rating_key": ["205"], "source": ["history"]}
+    header = card.locator("#last-watched-header-info")
+    sync_api.expect(header).to_have_text(name)
+    sync_api.expect(header.locator("b")).to_have_count(0)
+
+    card.locator("h4").hover()
+    restored = urlsplit(card.locator("#stats-thumb-url-last_watched").get_attribute("href"))
+    assert parse_qs(restored.query)["rating_key"] == ["204"]
 
 
 def test_libraries_table_follows_show_archived(server, db, page):

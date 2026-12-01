@@ -162,11 +162,11 @@ DOCUMENTATION :: END
                             %>
                             <li class="dashboard-stats-info-item ${'expanded' if loop.index == 0 else ''}" data-stat_id="${stat_id}"
                                 data-media-poster="${artwork.get('poster', '')}" data-media-backdrop="${artwork.get('backdrop', '')}"
-                                data-media-cover-blur="${artwork.get('cover_blur', '')}" data-media-href="${artwork.get('href', '')}"
-                                data-title="${row.get('title')}"
+                                data-media-cover-blur="${artwork.get('cover_blur', '')}"
+                                data-rating-key="${row.get('rating_key') or ''}" data-guid="${row.get('guid') or ''}" data-title="${row.get('title')}"
                                 data-art="${row.get('art')}" data-thumb="${row.get('thumb')}" data-platform="${row.get('platform_name')}" data-library-type="${row.get('section_type')}"
                                 data-user_id="${row.get('user_id')}" data-user="${row.get('user')}" data-friendly_name="${row.get('friendly_name')}" data-user_thumb="${row.get('user_thumb')}"
-                                data-last_watch="${row.get('last_watch')}" data-started="${row.get('started')}" data-live="${row.get('live')}"
+                                data-started="${row.get('started')}" data-live="${row.get('live')}"
                                 data-library_art="${row.get('library_art', '')}" data-library_thumb="${row.get('library_thumb', '')}" data-instance-id="${row.get('instance_id', '')}">
                                 <div class="sub-list">${loop.index + 1}</div>
                                 <div class="sub-value">

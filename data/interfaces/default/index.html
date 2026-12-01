@@ -819,7 +819,9 @@
                 $('#stats-background-' + stat_id).css('background-image', 'url(' + $(elem).attr('data-media-backdrop') + ')');
                 const coverBlur = $(elem).attr('data-media-cover-blur');
                 if (coverBlur) $('#stats-thumb-' + stat_id + '-bg').css('background-image', 'url(' + coverBlur + ')');
-                $('#stats-thumb-url-' + stat_id).attr('href', $(elem).attr('data-media-href')).prop('title', $(elem).data('title'));
+                const ratingKey = $(elem).attr('data-rating-key');
+                const href = ratingKey ? rowPage('info', ratingKey, $(elem).attr('data-guid'), true, $(elem).data('live')) : '#';
+                $('#stats-thumb-url-' + stat_id).attr('href', href).prop('title', $(elem).data('title'));
                 return;
             }
             var art = $(elem).data('art');
@@ -870,12 +872,10 @@
         $('.dashboard-stats-info-item').mouseenter(function () {
             changeImages(this);
             if ($(this).data('stat_id') === 'last_watched') {
-                var friendly_name = $(this).data('friendly_name');
-                var last_watch = moment($(this).data('last_watch'), 'X').format(date_format);
-                $('#last-watched-header-info').html(friendly_name);
+                $('#last-watched-header-info').text($(this).data('friendly_name'));
             } else if ($(this).data('stat_id') === 'most_concurrent') {
                 var started = moment($(this).data('started'), 'X').format(date_format + ' ' + time_format);
-                $('#most-concurrent-header-info').html(started);
+                $('#most-concurrent-header-info').text(started);
             }
         });
         $('.dashboard-stats-info-list').mouseleave(function () {

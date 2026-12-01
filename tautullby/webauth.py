@@ -162,7 +162,7 @@ def check_jwt_token():
     if not payload:
         return None
     registry = instances.registry
-    source = (registry.get(payload.get('instance_id') or registry.primary.id) if registry else None)
+    source = login_instance(registry, payload)
     if registry and (source is None or (payload.get('user_id') and not source.enabled)):
         return None
     with instances.scope(source):
@@ -183,6 +183,14 @@ def check_jwt_token():
     if registry:
         payload['instance_id'] = source.id
     return payload
+
+
+def login_instance(registry, payload):
+    if not registry:
+        return None
+    if not payload.get('user_id'):
+        return registry.primary
+    return registry.get(payload.get('instance_id') or registry.primary.id)
 
 
 def check_auth(*args, **kwargs):
@@ -356,7 +364,7 @@ class AuthController(object):
         if jwt_token:
             registry = instances.registry
             payload = decode_jwt_token() or {}
-            source = registry.get(payload.get('instance_id') or registry.primary.id) if registry else None
+            source = login_instance(registry, payload)
             with instances.scope(source):
                 Users().clear_user_login_token(jwt_token=jwt_token)
 

@@ -231,7 +231,8 @@ class WebInterface(object):
         new = {'id': '', 'name': '', 'host': '', 'port': 8096, 'secure': False, 'prefix': '', 'url': '',
                'web_url': '', 'verify': True, 'version': '', 'identifier': '',
                'settings': instance_web.instance_form_settings()}
-        return serve_template('emby_instances.html', title='Settings', rows=rows, new=new, show=show)
+        pending = [item.name for item in registry.pending_deletions()] if registry else []
+        return serve_template('emby_instances.html', title='Settings', rows=rows, new=new, show=show, pending=pending)
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -251,7 +252,10 @@ class WebInterface(object):
     def backup_emby_installation(self, **kwargs):
         if not instances.registry:
             raise cherrypy.HTTPError(409, 'The instance registry is unavailable.')
-        return {'result': 'success', 'file': instance_backup.create().name}
+        try:
+            return {'result': 'success', 'file': instance_backup.create().name}
+        except ValueError as error:
+            raise cherrypy.HTTPError(409, str(error))
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])
@@ -259,7 +263,7 @@ class WebInterface(object):
     @requireAuth(member_of('admin'))
     def update_emby_instance(self, operation, target='', name='', url='', key='', web_url='', verify='1',
                              host=None, port='', secure='0', prefix='', make_default='0',
-                             show_advanced_settings=None, **kwargs):
+                             show_advanced_settings=None, confirm_delete='0', **kwargs):
         registry = instances.registry
         if not registry or not tautullby.CONFIG.FIRST_RUN_COMPLETE:
             raise cherrypy.HTTPError(409, 'Complete setup before adding Emby servers.')
@@ -318,6 +322,11 @@ class WebInterface(object):
                         registry.app.write()
             elif operation == 'default':
                 registry.set_default(item)
+            elif operation == 'delete':
+                if not helpers.bool_true(confirm_delete):
+                    raise ValueError('Confirm permanent deletion before continuing.')
+                registry.queue_deletion(item)
+                return {'result': 'success', 'restart_instance': registry.default.id}
             elif operation in ('enabled', 'disabled', 'archived'):
                 with registry.lock:
                     registry.change_state(item, operation)
@@ -332,6 +341,10 @@ class WebInterface(object):
         except ValueError as error:
             cherrypy.response.status = 400
             return {'result': 'error', 'message': str(error)}
+        except OSError:
+            logger.exception('Could not save the Emby instance change.')
+            cherrypy.response.status = 500
+            return {'result': 'error', 'message': 'Could not save the Emby instance change.'}
         return {'result': 'success', 'instance': item.public_info()}
 
     @cherrypy.expose
@@ -424,12 +437,12 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def home(self, **kwargs):
-        if instance_web.combined():
-            return serve_template('multi_instance.html', title='Home', mode='home')
+        combined = instance_web.combined()
         config = {
             "home_sections": tautullby.CONFIG.HOME_SECTIONS,
             "home_refresh_interval": tautullby.CONFIG.HOME_REFRESH_INTERVAL,
-            "pms_name": helpers.pms_name(),
+            "pms_name": "All Emby instances" if combined else helpers.pms_name(),
+            "combined": combined,
             "update_show_changelog": tautullby.CONFIG.UPDATE_SHOW_CHANGELOG,
             "first_run_complete": tautullby.CONFIG.FIRST_RUN_COMPLETE
         }
@@ -516,12 +529,14 @@ class WebInterface(object):
 
     @cherrypy.expose
     @requireAuth()
-    def get_current_activity_instance(self, session_key=None, **kwargs):
+    def get_current_activity_instance(self, session_key=None, combined_card=False, **kwargs):
 
         result = get_current_activity_cached()
 
         if result:
             session = next((s for s in result['sessions'] if s['session_key'] == session_key), None)
+            if session and instances.current() and helpers.bool_true(combined_card):
+                session = multi_views.dashboard_session(instances.current(), session)
             return serve_template(template_name="current_activity_instance.html", session=session)
         else:
             return serve_template(template_name="current_activity_instance.html", session=None)
@@ -592,6 +607,10 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def home_stats(self, time_range=30, stats_type='plays', stats_count=10, include_archived=None, **kwargs):
+        if instance_web.selected() == 'all':
+            stats_data = multi_views.dashboard_stats(time_range, stats_type, stats_count,
+                                                    helpers.bool_true(include_archived))
+            return serve_template(template_name="home_stats.html", title="Stats", data=stats_data)
         data_factory = datafactory.DataFactory()
         stats_data = data_factory.get_home_stats(time_range=time_range,
                                                  stats_type=stats_type,
@@ -603,6 +622,9 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def library_stats(self, include_archived=None, **kwargs):
+        if instance_web.selected() == 'all':
+            stats_data = multi_views.dashboard_libraries(helpers.bool_true(include_archived))
+            return serve_template(template_name="library_stats.html", title="Library Stats", data=stats_data)
         data_factory = datafactory.DataFactory()
 
         library_cards = tautullby.CONFIG.HOME_LIBRARY_CARDS
@@ -615,6 +637,9 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def get_recently_added(self, count='0', media_type='', **kwargs):
+        if instance_web.selected() == 'all':
+            count = min(50, max(1, helpers.cast_to_int(count) or 50))
+            return serve_template(template_name="recently_added.html", data=multi_views.recently_added(count, media_type))
 
         try:
             pms_connect = pmsconnect.PmsConnect()
@@ -680,8 +705,6 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def libraries(self, **kwargs):
-        if instance_web.combined():
-            return serve_template('multi_instance.html', title='Libraries', mode='libraries')
         return serve_template(template_name="libraries.html", title="Libraries")
 
     @cherrypy.expose
@@ -751,6 +774,9 @@ class WebInterface(object):
                      }
             ```
         """
+        if instance_web.selected() == 'all':
+            return multi_views.table_page(lambda args, _: WebInterface.get_library_list(
+                self, grouping, include_archived, include_deleted, **args), kwargs, 'section_name')
         # Check if datatables json_data was received.
         # If not, then build the minimal amount of json data for a query
         if not kwargs.get('json_data'):
@@ -822,6 +848,11 @@ class WebInterface(object):
     def refresh_libraries_list(self, **kwargs):
         """ Manually refresh the libraries list. """
         logger.info("Manual libraries list refresh requested.")
+        if instance_web.selected() == 'all':
+            failed = [item.name for item, result in multi_views.over_instances(libraries.refresh_libraries) if not result]
+            if failed:
+                return {'result': 'error', 'message': 'Unable to refresh libraries on ' + ', '.join(failed) + '.'}
+            return {'result': 'success', 'message': 'Libraries list refreshed.'}
         result = libraries.refresh_libraries()
 
         if result:
@@ -1484,8 +1515,6 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def users(self, **kwargs):
-        if instance_web.combined():
-            return serve_template('multi_instance.html', title='Users', mode='users')
         return serve_template(template_name="users.html", title="Users")
 
     @cherrypy.expose
@@ -1555,6 +1584,9 @@ class WebInterface(object):
                      }
             ```
         """
+        if instance_web.selected() == 'all':
+            return multi_views.table_page(lambda args, _: WebInterface.get_user_list(
+                self, grouping, include_archived, include_deleted, **args), kwargs, 'friendly_name')
         # Check if datatables json_data was received.
         # If not, then build the minimal amount of json data for a query
         if not kwargs.get('json_data'):
@@ -1595,6 +1627,11 @@ class WebInterface(object):
     def refresh_users_list(self, **kwargs):
         """ Manually refresh the users list. """
         logger.info("Manual users list refresh requested.")
+        if instance_web.selected() == 'all':
+            failed = [item.name for item, result in multi_views.over_instances(users.refresh_users) if not result]
+            if failed:
+                return {'result': 'error', 'message': 'Unable to refresh users on ' + ', '.join(failed) + '.'}
+            return {'result': 'success', 'message': 'Users list refreshed.'}
         result = users.refresh_users()
 
         if result:
@@ -2186,8 +2223,6 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def history(self, **kwargs):
-        if instance_web.combined():
-            return serve_template('multi_instance.html', title='History', mode='history')
         config = {
             "database_is_importing": database.IS_IMPORTING,
         }
@@ -2292,12 +2327,13 @@ class WebInterface(object):
             ```
         """
         if instance_web.selected() == 'all':
-            if any((user_id, kwargs.get('rating_key'), kwargs.get('parent_rating_key'),
-                    kwargs.get('grandparent_rating_key'), kwargs.get('section_id'), kwargs.get('reference_id'))):
+            if any(kwargs.get(key) for key in ('rating_key', 'parent_rating_key', 'grandparent_rating_key',
+                                               'section_id', 'reference_id')):
                 raise cherrypy.HTTPError(400, 'Choose an instance to filter by a local ID.')
-            return multi_views.history_page(lambda args: self.get_history(
-                user=user, grouping=grouping, include_activity=include_activity,
-                include_archived=include_archived, **args), kwargs)
+            return multi_views.table_page(lambda args, local_user: self.get_history(
+                user=user, user_id=local_user, grouping=grouping, include_activity=include_activity,
+                include_archived=include_archived, **args), kwargs, 'date', 'desc',
+                filters=multi_views.qualified_ids(user_id), history=True)
         if user_id and not allow_session_user(user_id):
             return {'recordsFiltered': 0,
                     'recordsTotal': 0,
@@ -2408,7 +2444,8 @@ class WebInterface(object):
         data_factory = datafactory.DataFactory()
         history = data_factory.get_datatables_history(kwargs=kwargs, custom_where=custom_where,
                                                       grouping=grouping, include_activity=include_activity,
-                                                      include_archived=include_archived)
+                                                      include_archived=include_archived,
+                                                      duration_seconds=getattr(cherrypy.request, 'emby_combining', False))
 
         if history is None:
             cherrypy.response.status = 500
@@ -2554,8 +2591,6 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def graphs(self, **kwargs):
-        if instance_web.combined():
-            return serve_template('multi_instance.html', title='Graphs', mode='graphs')
         return serve_template(template_name="graphs.html", title="Graphs")
 
     @cherrypy.expose
@@ -2566,12 +2601,20 @@ class WebInterface(object):
         """ Get the top recorded genres by plays or watch time. Genre totals overlap. """
         if metric not in ('plays', 'duration') or media_type not in ('', 'movie', 'episode', 'track'):
             raise cherrypy.HTTPError(400, 'Invalid genre filter.')
-        if instance_web.selected() == 'all' and (section_id or user_id):
-            raise cherrypy.HTTPError(400, 'Choose an instance to filter by a library or viewer.')
         end = helpers.timestamp()
         start = end - min(366, max(1, helpers.cast_to_int(days))) * 86400
-        source = multi_views.recorded_rows if instance_web.selected() == 'all' else emby_analytics.history_rows
-        rows = source(start, end, media_type=media_type, section_id=section_id, user_id=user_id, device=device)
+        if instance_web.selected() == 'all':
+            sections, viewers = multi_views.qualified_ids(section_id), multi_views.qualified_ids(user_id)
+            filters = {item.id: (sections.get(item.id) if sections else '', viewers.get(item.id) if viewers else '')
+                       for item in instances.registry.enabled()
+                       if (not sections or item.id in sections) and (not viewers or item.id in viewers)}
+            rows = [row for _, result in multi_views.over_instances(
+                lambda ids: emby_analytics.history_rows(start, end, media_type=media_type,
+                                                       section_id=ids[0], user_id=ids[1], device=device), filters)
+                    for row in result]
+        else:
+            rows = emby_analytics.history_rows(start, end, media_type=media_type,
+                                               section_id=section_id, user_id=user_id, device=device)
         return {'genres': emby_analytics.genres(rows, start, end, metric=metric), 'start': start, 'end': end,
                 'metric': metric}
 
@@ -2581,8 +2624,14 @@ class WebInterface(object):
     def get_multi_instance_view(self, mode='', **kwargs):
         if mode == 'genre_filters':
             if instance_web.selected() == 'all':
-                return {'devices': sorted({device for _, values in multi_views.over_instances(multi_views.graph_options)
-                                           for device in values['devices']})}
+                output = {'devices': set(), 'libraries': [], 'viewers': []}
+                for item, options in multi_views.over_instances(multi_views.graph_options):
+                    output['devices'].update(options['devices'])
+                    for key in ('libraries', 'viewers'):
+                        output[key].extend({'id': f"{item.id}:{row['id']}", 'name': f"{row['name']} ({item.name})"}
+                                           for row in options[key])
+                output['devices'] = sorted(output['devices'])
+                return output
             if get_session_user_id():
                 return {}
             return multi_views.graph_options()
@@ -2630,6 +2679,13 @@ class WebInterface(object):
         """
         include_archived = helpers.bool_true(include_archived)
 
+        if instance_web.selected() == 'all':
+            return [dict(row, user_id=f"{item.id}:{row['user_id']}",
+                         friendly_name=f"{row['friendly_name']} ({item.name})")
+                    for item, names in multi_views.over_instances(
+                        lambda: users.Users().get_user_names(include_archived=include_archived))
+                    for row in names]
+
         user_data = users.Users()
         user_names = user_data.get_user_names(include_archived=include_archived)
 
@@ -2671,11 +2727,8 @@ class WebInterface(object):
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
         if instance_web.selected() == 'all':
-            if user_id:
-                raise cherrypy.HTTPError(400, 'Choose an instance to filter by a viewer.')
-            days = max(1, min(366, helpers.cast_to_int(time_range) or 30))
-            return multi_views.chart(lambda: graph.get_total_plays_per_day(time_range=days, y_axis=y_axis,
-                                                                          grouping=grouping))
+            return multi_views.chart(graph.get_total_plays_per_day,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping)
         result = graph.get_total_plays_per_day(time_range=time_range,
                                                y_axis=y_axis,
                                                user_id=user_id,
@@ -2722,6 +2775,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_total_plays_per_dayofweek,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping)
         result = graph.get_total_plays_per_dayofweek(time_range=time_range,
                                                      y_axis=y_axis,
                                                      user_id=user_id,
@@ -2768,6 +2824,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_total_plays_per_hourofday,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping)
         result = graph.get_total_plays_per_hourofday(time_range=time_range,
                                                      y_axis=y_axis,
                                                      user_id=user_id,
@@ -2815,11 +2874,8 @@ class WebInterface(object):
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
         if instance_web.selected() == 'all':
-            if user_id:
-                raise cherrypy.HTTPError(400, 'Choose an instance to filter by a viewer.')
-            months = max(1, min(120, helpers.cast_to_int(time_range) or 12))
-            return multi_views.chart(lambda: graph.get_total_plays_per_month(time_range=months, y_axis=y_axis,
-                                                                            grouping=grouping))
+            return multi_views.chart(graph.get_total_plays_per_month,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping, monthly=True)
         result = graph.get_total_plays_per_month(time_range=time_range,
                                                  y_axis=y_axis,
                                                  user_id=user_id,
@@ -2866,6 +2922,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_total_plays_by_top_10_platforms,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping, ranked=True)
         result = graph.get_total_plays_by_top_10_platforms(time_range=time_range,
                                                            y_axis=y_axis,
                                                            user_id=user_id,
@@ -2912,6 +2971,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_total_plays_by_top_10_users,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping, ranked=True, user_ranking=True)
         result = graph.get_total_plays_by_top_10_users(time_range=time_range,
                                                        y_axis=y_axis,
                                                        user_id=user_id,
@@ -2957,6 +3019,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_total_plays_per_stream_type,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping)
         result = graph.get_total_plays_per_stream_type(time_range=time_range,
                                                        y_axis=y_axis,
                                                        user_id=user_id,
@@ -3000,6 +3065,8 @@ class WebInterface(object):
         """
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.concurrent_chart(graph, user_id, time_range)
         result = graph.get_total_concurrent_streams_per_stream_type(time_range=time_range, user_id=user_id)
 
         if result:
@@ -3042,6 +3109,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_total_plays_by_source_resolution,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping, ranked=True)
         result = graph.get_total_plays_by_source_resolution(time_range=time_range,
                                                             y_axis=y_axis,
                                                             user_id=user_id,
@@ -3087,6 +3157,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_total_plays_by_stream_resolution,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping, ranked=True)
         result = graph.get_total_plays_by_stream_resolution(time_range=time_range,
                                                             y_axis=y_axis,
                                                             user_id=user_id,
@@ -3132,6 +3205,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_stream_type_by_top_10_users,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping, ranked=True, user_ranking=True)
         result = graph.get_stream_type_by_top_10_users(time_range=time_range,
                                                        y_axis=y_axis,
                                                        user_id=user_id,
@@ -3177,6 +3253,9 @@ class WebInterface(object):
         grouping = helpers.bool_true(grouping, return_none=True)
 
         graph = graphs.Graphs(include_archived=helpers.bool_true(include_archived))
+        if instance_web.selected() == 'all':
+            return multi_views.chart(graph.get_stream_type_by_top_10_platforms,
+                                     user_id, time_range, y_axis=y_axis, grouping=grouping, ranked=True)
         result = graph.get_stream_type_by_top_10_platforms(time_range=time_range,
                                                            y_axis=y_axis,
                                                            user_id=user_id,
@@ -3973,7 +4052,7 @@ class WebInterface(object):
         # Reconfigure scheduler if intervals changed
         if reschedule:
             if settings_mode == 'app':
-                for member in registry.registered():
+                for member in registry.runtime_members():
                     with instances.scope(member):
                         tautullby.initialize_scheduler()
             else:

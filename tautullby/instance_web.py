@@ -14,8 +14,12 @@ AGGREGATE_COMMANDS = frozenset({
     'get_plays_by_date', 'get_plays_per_month',
 })
 AGGREGATE_VIEWS = frozenset({
-    'home', 'current_activity', 'current_activity_header', 'home_stats', 'recently_added', 'history',
+    'home', 'get_activity', 'home_stats', 'library_stats', 'get_recently_added', 'history',
     'get_history', 'libraries', 'get_library_list', 'users', 'get_user_list', 'graphs', 'get_plays_by_genre',
+    'get_user_names', 'history_table_modal', 'refresh_users_list', 'refresh_libraries_list',
+    'get_plays_by_dayofweek', 'get_plays_by_hourofday', 'get_plays_by_top_10_platforms', 'get_plays_by_top_10_users',
+    'get_plays_by_stream_type', 'get_concurrent_streams_by_stream_type', 'get_plays_by_source_resolution',
+    'get_plays_by_stream_resolution', 'get_stream_type_by_top_10_platforms', 'get_stream_type_by_top_10_users',
     'settings', 'emby_instances', 'get_emby_instances', 'get_multi_instance_view', 'configUpdate',
     'get_plays_by_date', 'get_plays_per_month',
 })
@@ -120,7 +124,7 @@ def start_request():
         implicit = registry.default.id
     elif payload and payload.get('user_group') != 'admin' and payload.get('user_id'):
         implicit = origin.id if origin else registry.default.id
-    elif method in AGGREGATE_VIEWS and len(registry.enabled()) > 1:
+    elif method in ('home', 'libraries', 'users', 'history', 'graphs', 'settings', 'emby_instances') and len(registry.enabled()) > 1:
         implicit = 'all'
     else:
         implicit = registry.default.id

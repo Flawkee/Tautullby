@@ -101,4 +101,26 @@
             }).always(() => { button.disabled = false; });
         });
     });
+
+    const deleteModal = $('#delete-emby-instance-modal');
+    panel.querySelectorAll('[data-delete-instance]').forEach(button => {
+        button.addEventListener('click', () => {
+            deleteModal.data('instanceId', button.closest('[data-instance]').dataset.instance);
+            $('#delete-emby-instance-name').text(button.dataset.deleteInstance);
+            $('#delete-emby-instance-error').empty();
+            deleteModal.modal('show');
+        });
+    });
+    $('#confirm-delete-emby-instance').on('click', function () {
+        const target = deleteModal.data('instanceId');
+        this.disabled = true;
+        $.post('update_emby_instance?instance_id=' + encodeURIComponent(target), {
+            operation: 'delete', target, confirm_delete: '1'
+        }).done(data => {
+            deleteModal.modal('hide');
+            postAndShowPage('restart?instance_id=' + encodeURIComponent(data.restart_instance));
+        }).fail(xhr => {
+            $('#delete-emby-instance-error').text(xhr.responseJSON?.message || 'Could not delete the Emby instance.');
+        }).always(() => { this.disabled = false; });
+    });
 })();

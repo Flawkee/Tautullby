@@ -247,7 +247,7 @@ class DataFactory(object):
         pass
 
     def get_datatables_history(self, kwargs=None, custom_where=None, grouping=None, include_activity=None,
-                               include_archived=False):
+                               include_archived=False, duration_seconds=False):
         data_tables = datatables.DataTables()
 
         if custom_where is None:
@@ -639,6 +639,8 @@ class DataFactory(object):
                 'total_duration': helpers.human_duration(total_duration, units='s')
                 }
 
+        if duration_seconds:
+            dict['total_duration_seconds'] = total_duration
         return dict
 
     def get_home_stats(self, grouping=None, time_range=30, stats_type='plays',
@@ -1167,7 +1169,7 @@ class DataFactory(object):
 
                 for item in result:
                     # Rename Mystery platform names
-                    platform = common.PLATFORM_NAME_OVERRIDES.get(item['platform'], item['platform'])
+                    platform = common.PLATFORM_NAME_OVERRIDES.get(item['platform'], item['platform']) or 'Unknown'
                     platform_name = next((v for k, v in common.PLATFORM_NAMES.items() if k in platform.lower()), 'default')
 
                     row = {'total_plays': item['total_plays'],

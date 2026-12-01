@@ -40,10 +40,10 @@ history_table_options = {
             "targets": [0],
             "data": null,
             "createdCell": function (td, cellData, rowData, row, col) {
-                if (rowData['row_id'] === null) {
+                if (embyRowKey(rowData) === null) {
                     $(td).html('');
                 } else {
-                    $(td).html('<button class="btn btn-xs btn-warning" data-id="' + rowData['row_id'] + '"><i class="fa fa-trash-o fa-fw"></i> Delete</button>');
+                    $(td).html('<button class="btn btn-xs btn-warning" data-id="' + embyRowKey(rowData) + '"><i class="fa fa-trash-o fa-fw"></i> Delete</button>');
                 }
             },
             "width": "5%",
@@ -89,9 +89,9 @@ history_table_options = {
             "createdCell": function (td, cellData, rowData, row, col) {
                 if (cellData !== '') {
                     if (rowData['user_id']) {
-                        $(td).html('<a href="' + page('user', rowData['user_id']) + '" title="' + rowData['user'] + '">' + cellData + '</a>');
+                        $(td).html('<a href="' + embyRowPage(rowData, 'user', rowData['user_id']) + '" title="' + rowData['user'] + '">' + cellData + '</a>');
                     } else {
-                        $(td).html('<a href="' + page('user', null, rowData['user']) + '" title="' + rowData['user'] + '">' + cellData + '</a>');
+                        $(td).html('<a href="' + embyRowPage(rowData, 'user', null, rowData['user']) + '" title="' + rowData['user'] + '">' + cellData + '</a>');
                     }
                 } else {
                     $(td).html(cellData);
@@ -176,29 +176,31 @@ history_table_options = {
                         icon_title = (rowData['live']) ? 'Live TV' : 'Movie';
                         if (rowData['year']) { parent_info = ' (' + rowData['year'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="' + icon_title + '"><i class="fa ' + icon + ' fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], history, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], history, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type'] === 'episode') {
                         icon = (rowData['live']) ? 'fa-broadcast-tower' : 'fa-television';
                         icon_title = (rowData['live']) ? 'Live TV' : 'Episode';
                         if (!isNaN(parseInt(rowData['parent_media_index'])) && !isNaN(parseInt(rowData['media_index']))) { parent_info = ' (' + short_season(rowData['parent_title']) + ' &middot; E' + rowData['media_index'] + ')'; }
                         else if (rowData['live'] && rowData['originally_available_at']) { parent_info = ' (' + rowData['originally_available_at'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="' + icon_title + '"><i class="fa ' + icon + ' fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], history, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], history, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type'] === 'track') {
                         if (rowData['parent_title']) { parent_info = ' (' + rowData['parent_title'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="Track"><i class="fa fa-music fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 300, null, null, null, 'cover') + '" data-height="80" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], history, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 300, null, null, null, 'cover') + '" data-height="80" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], history, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type'] === 'clip') {
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="Clip"><i class="fa fa-video-camera fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
                         $(td).html('<div class="history-title">' + media_type + '&nbsp;' + thumb_popover + '</div>');
                     } else {
-                        $(td).html('<a href="' + page('info', rowData['rating_key']) + '">' + cellData + '</a>');
+                        $(td).html('<a href="' + embyRowPage(rowData, 'info', rowData['rating_key']) + '">' + cellData + '</a>');
                     }
                 }
+                const title = $(td).find('.history-title');
+                (title.length ? title : $(td)).append(embyRowBadge(rowData));
             },
             "width": "25%",
             "className": "datatable-wrap"
@@ -312,7 +314,7 @@ history_table_options = {
 
         history_table.rows().every(function () {
             var rowData = this.data();
-            if (rowData['group_count'] != 1 && rowData['reference_id'] in history_child_table) {
+            if (rowData['group_count'] != 1 && embyRowDomId(rowData, rowData.reference_id) in history_child_table) {
                 // if grouped row and a child table was already created
                 $(this.node()).find('i.fa.fa-plus-circle').toggleClass('fa-plus-circle').toggleClass('fa-minus-circle');
                 this.child(childTableFormat(rowData)).show();
@@ -332,24 +334,24 @@ history_table_options = {
     "rowCallback": function (row, rowData, rowIndex) {
         if (rowData['group_count'] == 1) {
             // if no grouped rows simply toggle the delete button
-            if ($.inArray(rowData['row_id'], history_to_delete) !== -1) {
-                $(row).find('button[data-id="' + rowData['row_id'] + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
+            if ($.inArray(embyRowKey(rowData), history_to_delete) !== -1) {
+                $(row).find('button[data-id="' + embyRowKey(rowData) + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
             }
-        } else if (rowData['row_id'] !== null) {
+        } else if (embyRowKey(rowData) !== null) {
             // if grouped rows
             // toggle the parent button to danger
-            $(row).find('button[data-id="' + rowData['row_id'] + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
+            $(row).find('button[data-id="' + embyRowKey(rowData) + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
             // check if any child rows are not selected
-            var group_ids = rowData['group_ids'].split(',').map(Number);
+            var group_ids = rowData['group_ids'].split(',').map(id => embyRowKey(rowData, Number(id)));
             group_ids.forEach(function (id) {
                 var index = $.inArray(id, history_to_delete);
                 if (index == -1) {
-                    $(row).find('button[data-id="' + rowData['row_id'] + '"]').addClass('btn-warning').removeClass('btn-danger');
+                    $(row).find('button[data-id="' + embyRowKey(rowData) + '"]').addClass('btn-warning').removeClass('btn-danger');
                 }
             });
         }
 
-        if (rowData['group_count'] != 1 && rowData['reference_id'] in history_child_table) {
+        if (rowData['group_count'] != 1 && embyRowDomId(rowData, rowData.reference_id) in history_child_table) {
             // if grouped row and a child table was already created
             $(row).addClass('shown')
             history_table.row(row).child(childTableFormat(rowData)).show();
@@ -375,7 +377,7 @@ $('.history_table').on('click', '> tbody > tr > td.modal-control', function () {
     var row = history_table.row( tr );
     var rowData = row.data();
 
-    $.get('get_stream_data', {
+    $.get(embyRowUrl('get_stream_data', rowData), {
         row_id: rowData['row_id'],
         session_key: rowData['session_key'],
         user: rowData['friendly_name']
@@ -408,9 +410,9 @@ $('.history_table').on('click', '> tbody > tr > td.delete-control > button', fun
 
     if (rowData['group_count'] == 1) {
         // if no grouped rows simply add or remove row from history_to_delete
-        var index = $.inArray(rowData['row_id'], history_to_delete);
+        var index = $.inArray(embyRowKey(rowData), history_to_delete);
         if (index === -1) {
-            history_to_delete.push(rowData['row_id']);
+            history_to_delete.push(embyRowKey(rowData));
         } else {
             history_to_delete.splice(index, 1);
         }
@@ -419,7 +421,7 @@ $('.history_table').on('click', '> tbody > tr > td.delete-control > button', fun
         // if grouped rows
         if ($(this).hasClass('btn-warning')) {
             // add all grouped rows to history_to_delete
-            var group_ids = rowData['group_ids'].split(',').map(Number);
+            var group_ids = rowData['group_ids'].split(',').map(id => embyRowKey(rowData, Number(id)));
             group_ids.forEach(function (id) {
                 var index = $.inArray(id, history_to_delete);
                 if (index == -1) {
@@ -433,7 +435,7 @@ $('.history_table').on('click', '> tbody > tr > td.delete-control > button', fun
             }
         } else {
             // remove all grouped rows to history_to_delete
-            var group_ids = rowData['group_ids'].split(',').map(Number);
+            var group_ids = rowData['group_ids'].split(',').map(id => embyRowKey(rowData, Number(id)));
             group_ids.forEach(function (id) {
                 var index = $.inArray(id, history_to_delete);
                 if (index != -1) {
@@ -461,7 +463,7 @@ $('.history_table').on('click', '> tbody > tr > td.expand-history a', function (
         $('div.slider', row.child()).slideUp(function () {
             row.child.hide();
             tr.removeClass('shown');
-            delete history_child_table[rowData['reference_id']];
+            delete history_child_table[embyRowDomId(rowData, rowData.reference_id)];
         });
     } else {
         tr.addClass('shown');
@@ -473,7 +475,7 @@ $('.history_table').on('click', '> tbody > tr > td.expand-history a', function (
 
 // Initialize the detailed history child table options using the parent table options
 function childTableOptions(rowData) {
-    history_child_options = history_table_options;
+    history_child_options = {...history_table_options};
     // Remove settings that are not necessary
     history_child_options.searching = false;
     history_child_options.lengthChange = false;
@@ -481,13 +483,22 @@ function childTableOptions(rowData) {
     history_child_options.pageLength = 10;
     history_child_options.saveState = false;
     history_child_options.ajax = {
-        url: 'get_history',
+        url: embyRowUrl('get_history', rowData),
+        dataSrc: function (response) {
+            if (rowData.instance_id) {
+                response.data.forEach(row => {
+                    row.instance_id = rowData.instance_id;
+                    row.instance_name = rowData.instance_name;
+                });
+            }
+            return response.data;
+        },
         type: 'post',
         data: function (d) {
             return {
                 json_data: JSON.stringify(d),
                 grouping: false,
-                reference_id: rowData['reference_id'],
+                reference_id: rowData.reference_id,
                 // The parent row is already shown, so show its plays even if the user is archived
                 include_archived: 1
             };
@@ -532,7 +543,7 @@ function childTableOptions(rowData) {
 // Format the detailed history child table
 function childTableFormat(rowData) {
     return '<div class="slider">' +
-            '<table id="history_child-' + rowData['reference_id'] + '" width="100%">' +
+            '<table id="history_child-' + embyRowDomId(rowData, rowData.reference_id) + '" width="100%">' +
             '<thead>' +
             '<tr>' +
                 '<th align="left" id="delete_row">Delete</th>' +
@@ -561,26 +572,26 @@ history_child_table = {};
 function createChildTable(row, rowData) {
     history_child_options = childTableOptions(rowData);
     // initialize the child table
-    history_child_table[rowData['reference_id']] = $('#history_child-' + rowData['reference_id']).DataTable(history_child_options);
+    history_child_table[embyRowDomId(rowData, rowData.reference_id)] = $('#history_child-' + embyRowDomId(rowData, rowData.reference_id)).DataTable(history_child_options);
 
     // Set child table column visibility to match parent table
     var visibility = history_table.columns().visible();
     for (var i = 0; i < visibility.length; i++) {
-        if (!(visibility[i])) { history_child_table[rowData['reference_id']].column(i).visible(visibility[i]); }
+        if (!(visibility[i])) { history_child_table[embyRowDomId(rowData, rowData.reference_id)].column(i).visible(visibility[i]); }
     }
     history_table.on('column-visibility', function (e, settings, colIdx, visibility) {
         if (row.child.isShown()) {
-            history_child_table[rowData['reference_id']].column(colIdx).visible(visibility);
+            history_child_table[embyRowDomId(rowData, rowData.reference_id)].column(colIdx).visible(visibility);
         }
     });
 
     // Child table platform modal
-    $('#history_child-' + rowData['reference_id']).on('click', 'td.modal-control', function () {
+    $('#history_child-' + embyRowDomId(rowData, rowData.reference_id)).on('click', 'td.modal-control', function () {
         var tr = $(this).closest('tr');
-        var childRow = history_child_table[rowData['reference_id']].row(tr);
+        var childRow = history_child_table[embyRowDomId(rowData, rowData.reference_id)].row(tr);
         var childRowData = childRow.data();
 
-        $.get('get_stream_data', {
+        $.get(embyRowUrl('get_stream_data', childRowData), {
             row_id: childRowData['row_id'],
             user: childRowData['friendly_name']
         }).then(function (jqXHR) {
@@ -589,9 +600,9 @@ function createChildTable(row, rowData) {
     });
 
     // Child table ip address modal
-    $('#history_child-' + rowData['reference_id']).on('click', 'td.modal-control-ip', function () {
+    $('#history_child-' + embyRowDomId(rowData, rowData.reference_id)).on('click', 'td.modal-control-ip', function () {
         var tr = $(this).closest('tr');
-        var childRow = history_child_table[rowData['reference_id']].row(tr);
+        var childRow = history_child_table[embyRowDomId(rowData, rowData.reference_id)].row(tr);
         var childRowData = childRow.data();
 
         $.get('get_ip_address_details', {
@@ -605,15 +616,15 @@ function createChildTable(row, rowData) {
     });
 
     // Child table delete mode
-    $('#history_child-' + rowData['reference_id']).on('click', 'td.delete-control > button', function () {
+    $('#history_child-' + embyRowDomId(rowData, rowData.reference_id)).on('click', 'td.delete-control > button', function () {
         var tr = $(this).closest('tr');
-        var childRow = history_child_table[rowData['reference_id']].row(tr);
+        var childRow = history_child_table[embyRowDomId(rowData, rowData.reference_id)].row(tr);
         var childRowData = childRow.data();
 
         // add or remove row from history_to_delete
-        var index = $.inArray(childRowData['row_id'], history_to_delete);
+        var index = $.inArray(embyRowKey(childRowData), history_to_delete);
         if (index === -1) {
-            history_to_delete.push(childRowData['row_id']);
+            history_to_delete.push(embyRowKey(childRowData));
         } else {
             history_to_delete.splice(index, 1);
         }
@@ -621,7 +632,7 @@ function createChildTable(row, rowData) {
 
         tr.parents('tr').prev().find('td.delete-control > button.btn-warning').toggleClass('btn-warning').toggleClass('btn-danger');
         // check if any child rows are not selected
-        var group_ids = rowData['group_ids'].split(',').map(Number);
+        var group_ids = rowData['group_ids'].split(',').map(id => embyRowKey(rowData, Number(id)));
         group_ids.forEach(function (id) {
             var index = $.inArray(id, history_to_delete);
             if (index == -1) {

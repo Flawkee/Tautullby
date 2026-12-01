@@ -1573,7 +1573,7 @@ def zipdir(path, ziph):
                                                os.path.join(path, '.')))
 
 
-def page(endpoint, *args, **kwargs):
+def page(endpoint, *args, instance_id=None, **kwargs):
     endpoints = {
         'pms_image_proxy': pms_image_proxy,
         'info': info_page,
@@ -1586,6 +1586,8 @@ def page(endpoint, *args, **kwargs):
     if endpoint in endpoints:
         params = endpoints[endpoint](*args, **kwargs)
 
+    if instance_id:
+        params['instance_id'] = instance_id
     return endpoint + '?' + urlencode(params)
 
 

@@ -7,10 +7,13 @@ import unicodedata
 from tautullby import database, instances, newsletter_reporting, session
 
 
-def history_rows(start, end, media_type='', section_id='', user_id='', device=''):
-    filters = ['h.started < ?', 'h.stopped > ?', 'COALESCE(h.live, 0) = 0',
-               'COALESCE(u.is_archived, 0) = 0', 'COALESCE(u.deleted_user, 0) = 0',
-               'COALESCE(l.is_archived, 0) = 0', 'COALESCE(l.deleted_section, 0) = 0']
+def history_rows(start, end, media_type='', section_id='', user_id='', device='', include_archived=False, include_live=False):
+    filters = ['h.started < ?', 'h.stopped > ?', 'COALESCE(u.deleted_user, 0) = 0',
+               'COALESCE(l.deleted_section, 0) = 0']
+    if not include_live:
+        filters.append('COALESCE(h.live, 0) = 0')
+    if not include_archived:
+        filters.extend(('COALESCE(u.is_archived, 0) = 0', 'COALESCE(l.is_archived, 0) = 0'))
     current = instances.current()
     import tautullby
     args = [tautullby.CONFIG.PMS_IDENTIFIER, end, start]
@@ -28,10 +31,11 @@ def history_rows(start, end, media_type='', section_id='', user_id='', device=''
     rows = database.MonitorDatabase().select(
         'SELECT h.id, h.reference_id, h.rating_key, h.grandparent_rating_key, h.media_type, '
         'h.user_id, h.user, h.player, h.section_id, h.started, h.stopped, h.paused_counter, '
-        'm.title, m.grandparent_title, m.genres, m.thumb, m.grandparent_thumb, '
+        'm.title, m.grandparent_title, m.genres, m.thumb, m.grandparent_thumb, m.art, m.guid, h.live, sm.transcode_decision, '
         'COALESCE(grouping.provider_ids, "[]") AS provider_ids, grouping.genres AS series_genres, '
         'u.connect_account_id '
         'FROM session_history h JOIN session_history_metadata m ON m.id = h.id '
+        'LEFT JOIN session_history_media_info sm ON sm.id = h.id '
         'LEFT JOIN users u ON u.user_id = h.user_id '
         'LEFT JOIN library_sections l ON l.section_id = h.section_id AND l.server_id = ? '
         'LEFT JOIN emby_item_identity grouping ON grouping.item_id = CASE '
@@ -73,7 +77,7 @@ def viewer_id(row):
             else ('instance', row.get('instance_id'), row['user_id']))
 
 
-def rankings(rows, start, end, metric='plays', limit=10):
+def rankings(rows, start, end, metric='plays', limit=10, *, include_art=False):
     copies = {}
     for row in rows:
         media_type = row['media_type']
@@ -88,6 +92,8 @@ def rankings(rows, start, end, metric='plays', limit=10):
             copies[key] = {'title': row['grandparent_title'] if kind == 'series' else row['title'], 'type': kind,
                            'copies': [{ 'instance_id': key[0], 'instance_name': row.get('instance_name'),
                                         'rating_key': rating_key }], 'seconds': 0.0, 'plays': set(),
+                           'thumb': row.get('grandparent_thumb' if kind == 'series' else 'thumb') or '',
+                           'art': row.get('art') or '',
                            'viewers': set(), 'providers': {tuple(entry) for entry in json.loads(row['provider_ids'])}}
         item = copies[key]
         seconds = newsletter_reporting._viewing_seconds(row, start, end)
@@ -120,12 +126,15 @@ def rankings(rows, start, end, metric='plays', limit=10):
         families = [{member} for member in sorted(component)] if any(len(values) > 1 for values in ids.values()) else [component]
         for family in families:
             items = [copies[member] for member in sorted(family)]
-            output.append({'title': items[0]['title'], 'type': items[0]['type'],
-                           'seconds': round(sum(item['seconds'] for item in items)),
-                           'plays': len(set().union(*(item['plays'] for item in items))),
-                           'viewers': len(set().union(*(item['viewers'] for item in items))),
-                           'copies': [copy for item in items for copy in item['copies']]})
-    field = 'plays' if metric == 'plays' else 'seconds'
+            result = {'title': items[0]['title'], 'type': items[0]['type'],
+                      'seconds': round(sum(item['seconds'] for item in items)),
+                      'plays': len(set().union(*(item['plays'] for item in items))),
+                      'viewers': len(set().union(*(item['viewers'] for item in items))),
+                      'copies': [copy for item in items for copy in item['copies']]}
+            if include_art:
+                result.update(thumb=items[0]['thumb'], art=items[0]['art'])
+            output.append(result)
+    field = {'plays': 'plays', 'viewers': 'viewers'}.get(metric, 'seconds')
     return {kind: sorted((row for row in output if row['type'] == kind),
                          key=lambda row: (-row[field], (row['title'] or '').casefold()))[:limit]
             for kind in ('movie', 'series')}

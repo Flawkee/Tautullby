@@ -17,6 +17,7 @@ from uuid import uuid4
 
 _current = ContextVar('emby_instance', default=None)
 registry = None
+_REMOVED_STATES = ('deleting', 'removed')
 
 # Settings owned by an Emby connection. App settings are read from the app's
 # config even when a request or background task is running on another server.
@@ -97,6 +98,8 @@ class Instance:
         self.started = False
         if primary:
             self.config = app
+        elif record['state'] == 'deleting':
+            self.config = None
         else:
             from tautullby.config import Config
 
@@ -114,6 +117,8 @@ class Instance:
 
     @property
     def name(self):
+        if self.config is None:
+            return self.record['name'] or 'Emby'
         return self.record['name'] or self.config.PMS_NAME_OVERRIDE or self.config.PMS_NAME or 'Emby'
 
     @property
@@ -242,11 +247,20 @@ class Registry:
             return self.instances[self.data['default']]
 
     def get(self, identifier):
-        return self.instances.get(identifier)
+        with self.lock:
+            item = self.instances.get(identifier)
+            return item if item and item.record['state'] not in _REMOVED_STATES else None
 
     def registered(self):
         with self.lock:
-            return tuple(self.instances.values())
+            return tuple(item for item in self.instances.values() if item.record['state'] not in _REMOVED_STATES)
+
+    def runtime_members(self):
+        return (self.primary, *(item for item in self.registered() if not item.primary))
+
+    def pending_deletions(self):
+        with self.lock:
+            return tuple(item for item in self.instances.values() if item.record['state'] == 'deleting')
 
     def enabled(self):
         with self.lock:
@@ -266,7 +280,7 @@ class Registry:
 
     def identify_primary(self, emby_id):
         with self.lock:
-            if not self.primary.record['emby_id']:
+            if self.primary.enabled and not self.primary.record['emby_id']:
                 self.primary.record['emby_id'] = str(emby_id)
                 self.save()
 
@@ -298,15 +312,45 @@ class Registry:
         with self.lock:
             if item is self.default and status != 'enabled':
                 raise ValueError('Select a different default instance first.')
+            if item.record['state'] in _REMOVED_STATES:
+                raise ValueError('This Emby instance is being deleted.')
+            if status == 'archived' and item.enabled:
+                raise ValueError('Disable this Emby instance before archiving it.')
+            previous = item.record['state']
             item.record['state'] = status
-            self.save()
+            try:
+                self.save()
+            except OSError:
+                item.record['state'] = previous
+                raise
 
     def set_default(self, item):
         with self.lock:
             if not item.enabled:
                 raise ValueError('The default Emby instance must be enabled.')
+            previous = self.data['default']
             self.data['default'] = item.id
-            self.save()
+            try:
+                self.save()
+            except OSError:
+                self.data['default'] = previous
+                raise
+
+    def queue_deletion(self, item):
+        with self.lock:
+            if item is self.default or item.record['state'] not in ('disabled', 'archived'):
+                raise ValueError('Disable this Emby instance before deleting it.')
+            previous = item.record['state']
+            previous_name = item.record['name']
+            item.record['name'] = item.name
+            item.record['state'] = 'deleting'
+            try:
+                self.save()
+            except OSError:
+                item.record['state'] = previous
+                item.record['name'] = previous_name
+                raise
+
 
 def initialize(root, config):
     global registry

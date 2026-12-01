@@ -53,7 +53,8 @@ DOCUMENTATION :: END
 </%doc>
 
 <%!
-    from tautullby.helpers import cast_to_int, page
+    from functools import partial
+    from tautullby.helpers import cast_to_int, page as build_page
 
     # Human readable duration
     def hd(seconds):
@@ -73,6 +74,7 @@ DOCUMENTATION :: END
 <%
     stat_id = top_stat['stat_id']
     row0 = top_stat['rows'][0]
+    page = partial(build_page, instance_id=row0.get('instance_id'))
 %>
 <div class="dashboard-stats-instance" id="stats-instance-${stat_id}" data-stat_id="${stat_id}">
     <div class="dashboard-stats-container">
@@ -147,12 +149,13 @@ DOCUMENTATION :: END
                     <div class="dashboard-stats-info scoller-content">
                         <ul class="list-unstyled dashboard-stats-info-list">
                             % for row in top_stat['rows']:
+                            <% page = partial(build_page, instance_id=row.get('instance_id')) %>
                             <li class="dashboard-stats-info-item ${'expanded' if loop.index == 0 else ''}" data-stat_id="${stat_id}"
                                 data-rating_key="${row.get('rating_key')}" data-grandparent_rating_key="${row.get('grandparent_rating_key')}" data-guid="${row.get('guid')}" data-title="${row.get('title')}"
                                 data-art="${row.get('art')}" data-thumb="${row.get('thumb')}" data-platform="${row.get('platform_name')}" data-library-type="${row.get('section_type')}"
                                 data-user_id="${row.get('user_id')}" data-user="${row.get('user')}" data-friendly_name="${row.get('friendly_name')}" data-user_thumb="${row.get('user_thumb')}"
                                 data-last_watch="${row.get('last_watch')}" data-started="${row.get('started')}" data-live="${row.get('live')}"
-                                data-library_art="${row.get('library_art', '')}" data-library_thumb="${row.get('library_thumb', '')}">
+                                data-library_art="${row.get('library_art', '')}" data-library_thumb="${row.get('library_thumb', '')}" data-instance-id="${row.get('instance_id', '')}">
                                 <div class="sub-list">${loop.index + 1}</div>
                                 <div class="sub-value">
                                     % if stat_id in ('top_movies', 'popular_movies', 'top_tv', 'popular_tv', 'top_music', 'popular_music', 'last_watched'):
@@ -185,6 +188,11 @@ DOCUMENTATION :: END
                                     </a>
                                     % endif
                                 </div>
+                                % if row.get('instance_id') or row.get('sources'):
+                                <span class="dashboard-stats-sources">
+                                    <%include file="instance_badges.html" args="sources=row.get('sources') or [row]"/>
+                                </span>
+                                % endif
                                 <div class="sub-count">
                                     % if stat_id.startswith('top') and top_stat.get('stat_type') == 'total_plays':
                                     ${row['total_plays']}

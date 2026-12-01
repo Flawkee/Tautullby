@@ -46,6 +46,8 @@ def create():
         scratch = Path(temporary)
         archive = scratch / 'backup.zip'
         with registry.lock, ZipFile(archive, 'w', compression=ZIP_DEFLATED) as bundle:
+            if registry.pending_deletions():
+                raise ValueError('Finish deleting Emby instances before creating a new installation backup.')
             bundle.writestr('manifest.json', json.dumps({'format': 1, 'registry': registry.data}))
             bundle.writestr('emby-instances.json', json.dumps(registry.data))
             if (registry.root / 'branding-logo.png').is_file():

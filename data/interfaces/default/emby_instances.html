@@ -111,9 +111,10 @@
                 <button class="btn btn-dark" name="operation" value="disabled" formnovalidate>Disable</button>
                 % else:
                 <button class="btn btn-dark" name="operation" value="enabled" formnovalidate>Enable</button>
-                % endif
-                % if item['state'] != 'archived':
-                <button class="btn btn-dark" name="operation" value="archived" formnovalidate>Archive</button>
+                    % if item['state'] == 'disabled':
+                    <button class="btn btn-dark" name="operation" value="archived" formnovalidate>Archive</button>
+                    % endif
+                <button class="btn btn-danger" type="button" data-delete-instance="${item['name']}">Delete permanently</button>
                 % endif
             % endif
         </div>
@@ -135,6 +136,9 @@
                     </div>
                 </div>
                 <p class="help-block">The default instance is preselected at sign-in and handles API requests that omit an instance.</p>
+                % if pending:
+                <p class="alert alert-warning">Deletion pending for ${', '.join(pending)}. Tautullby finishes deleting the data when it restarts.</p>
+                % endif
                 <p id="instance-status" role="status"></p>
                 <details class="emby-instance-card" name="emby-settings-instance" id="new-emby-instance" hidden>
                     <summary>New Emby instance</summary>
@@ -160,9 +164,28 @@
 
 <%def name="modalIncludes()">
 <%include file="browse_path_modal.html"/>
+<div class="modal fade" id="delete-emby-instance-modal" tabindex="-1" role="dialog" aria-labelledby="delete-emby-instance-title">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><i class="fa fa-remove" aria-hidden="true"></i></button>
+                <h4 class="modal-title" id="delete-emby-instance-title">Delete Emby instance</h4>
+            </div>
+            <div class="modal-body">
+                <p>Permanently delete <strong id="delete-emby-instance-name"></strong> and its Tautullby settings, history, and managed files?</p>
+                <p>Tautullby will restart to complete the deletion. Existing backups will be kept.</p>
+                <p id="delete-emby-instance-error" role="alert"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-dark" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirm-delete-emby-instance">Delete permanently</button>
+            </div>
+        </div>
+    </div>
+</div>
 </%def>
 
 <%def name="javascriptIncludes()">
 <script src="${http_root}js/browse-path.js${cache_param}"></script>
-<script src="${http_root}js/emby-instance-settings.js${cache_param}"></script>
+<script src="${http_root}js/emby-instance-settings.js${cache_param}&amp;delete-dialog=1"></script>
 </%def>

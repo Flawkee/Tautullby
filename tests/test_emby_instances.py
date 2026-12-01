@@ -13,7 +13,7 @@ import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 
 import tautullby
-from tautullby import database, emby_analytics, instance_backup, instance_web, instances, newsletter_delivery, newsletter_handler, newsletters, webauth
+from tautullby import database, emby_analytics, instance_backup, instance_removal, instance_web, instances, multi_views, newsletter_delivery, newsletter_handler, newsletters, webauth
 from tautullby.emby import EmbyClient
 from tests.test_newsletter_calendar import ANCHOR, NATIVE, VIEWER, add_play
 
@@ -125,6 +125,67 @@ def test_instance_registry_and_database_restore(catalog, tmp_path):
             assert db.execute('SELECT username FROM users WHERE user_id = 11').fetchone() == (item.id,)
     with pytest.raises(ValueError, match='empty data directory'):
         instance_backup.restore(archived, target)
+
+
+def test_secondary_removal_requires_disabling_and_erases_the_directory_on_startup(catalog):
+    registry, _ = catalog
+    other = registry.add('gamma', 'Gamma', {})
+    Path(other.db).touch()
+    with pytest.raises(ValueError, match='Disable'):
+        registry.change_state(other, 'archived')
+    with pytest.raises(ValueError, match='Disable'):
+        registry.queue_deletion(other)
+    registry.change_state(other, 'disabled')
+    registry.change_state(other, 'archived')
+    assert other.root.is_dir()
+    registry.queue_deletion(other)
+    reloaded = instances.Registry(registry.root, registry.app)
+    assert reloaded.get(other.id) is None
+    instance_removal.apply_pending(reloaded)
+    assert not reloaded.pending_deletions()
+    assert not other.root.exists()
+    assert Path(registry.primary.db).exists()
+    assert reloaded.add('gamma', 'Re-added', {}).id != other.id
+
+
+def test_primary_removal_preserves_local_login_and_other_instances(catalog):
+    registry, other = catalog
+    first = registry.primary
+    with closing(sqlite3.connect(first.db)) as db, db:
+        db.execute("INSERT INTO user_login (user_group, jwt_token) VALUES ('admin', 'local-cookie')")
+        db.execute("INSERT INTO user_login (user_id, user_group, jwt_token) VALUES (8, 'admin', 'emby-cookie')")
+        db.execute('INSERT INTO session_history (id, rating_key) VALUES (23, 5)')
+    registry.app.PMS_UUID = 'local-install'
+    registry.set_default(other)
+    registry.change_state(first, 'disabled')
+    registry.queue_deletion(first)
+    instance_removal.apply_pending(registry)
+    assert registry.registered() == (other,)
+    assert registry.runtime_members() == (first, other)
+    assert webauth.login_instance(registry, {'instance_id': first.id, 'user_id': None}) is first
+    assert webauth.login_instance(registry, {'instance_id': first.id, 'user_id': 8}) is None
+    assert registry.app.PMS_UUID == 'local-install'
+    assert registry.app.PMS_TOKEN == ''
+    assert other.config.PMS_TOKEN == 'beta-token'
+    with closing(sqlite3.connect(first.db)) as db:
+        assert db.execute('SELECT jwt_token FROM user_login').fetchall() == [('local-cookie',)]
+        assert db.execute('SELECT COUNT(*) FROM session_history').fetchone() == (0,)
+
+
+def test_dashboard_cards_combine_movies_and_keep_instance_sources(catalog, monkeypatch):
+    registry, other = catalog
+    registry.app.HOME_STATS_CARDS = ['top_movies', 'most_concurrent']
+    monkeypatch.setattr('tautullby.helpers.timestamp', lambda: 1000)
+    for item in (registry.primary, other):
+        with instances.scope(item):
+            db = database.MonitorDatabase()
+            add_play(db, 1, VIEWER, 90, 'movie', 500, 300)
+            db.insert('emby_item_identity', {'item_id': '90', 'provider_ids': '[["imdb", "tt123"]]', 'genres': 'Drama'})
+    cards = multi_views.dashboard_stats(30, 'plays', 10)
+    movie, = cards[0]['rows']
+    assert movie['total_plays'] == 2
+    assert {source['instance_id'] for source in movie['sources']} == {registry.primary.id, other.id}
+    assert cards[1]['rows'][0]['count'] == 2
 
 
 def test_preference_tokens_and_recipients_stay_with_the_sending_instance(catalog):

@@ -599,7 +599,7 @@ def start():
         notifiers.check_browser_enabled()
         _STARTED = True
         if instances.registry:
-            for item in instances.registry.registered():
+            for item in instances.registry.runtime_members():
                 start_instance(item)
         else:
             start_instance()
@@ -2986,7 +2986,7 @@ def shutdown(restart=False, update=False, checkout=False, reset=False, factory=F
     webstart.stop()
 
     if instances.registry:
-        for item in instances.registry.registered():
+        for item in instances.registry.runtime_members():
             stop_instance(item)
     else:
         if WEBSOCKET:

@@ -38,35 +38,4 @@
     });
     refresh();
 
-    const trendFilter = document.querySelector('#emby-trend-filters');
-    if (!trendFilter) return;
-    const trendStatus = document.querySelector('#emby-trend-status');
-    let trendRequest;
-    let trendChart;
-    function loadTrend() {
-        trendRequest?.abort();
-        const metric = trendFilter.elements.metric.value;
-        const duration = metric === 'duration';
-        trendStatus.textContent = 'Loading playback history…';
-        trendRequest = $.getJSON(trendFilter.elements.period.value, {y_axis: metric}).done((data) => {
-            trendStatus.textContent = data.series.some((series) => series.data.some(Boolean)) ? '' : 'No recorded playback in this period.';
-            trendChart?.destroy();
-            trendChart = Highcharts.chart('emby-trend-chart', {
-                chart: {type: 'line', backgroundColor: 'transparent'},
-                title: {text: null},
-                xAxis: {categories: data.categories},
-                yAxis: {min: 0, title: {text: duration ? 'Hours watched' : 'Plays'}},
-                tooltip: {shared: true, valueDecimals: duration ? 2 : 0},
-                series: data.series.map((series) => ({
-                    name: series.name,
-                    data: duration ? series.data.map((value) => value / 3600) : series.data,
-                })),
-                credits: {enabled: false},
-            });
-        }).fail((_, reason) => {
-            if (reason !== 'abort') trendStatus.textContent = 'Unable to load playback history.';
-        });
-    }
-    trendFilter.addEventListener('change', loadTrend);
-    loadTrend();
 })();

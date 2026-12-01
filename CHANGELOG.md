@@ -2,10 +2,12 @@
 
 ## 2026.1201.1038
 
-- Monitor multiple Emby servers from one installation. Switch between instance dashboards and combined activity, history, and rankings.
+- Monitor multiple Emby servers from one installation. The All dashboard uses the same cards for combined activity, watch statistics, library statistics, and recently added media, with badges identifying source servers.
+- All uses the standard Libraries, Users, History, and Graphs pages. Row links and edits target the source instance, and playback graphs combine the selected servers and viewers.
 - Each instance keeps its own Emby connection, user permissions, notification agents, newsletter deliveries, and subscriptions. Existing installations retain their data as the first instance.
 - Manage connections, monitoring, and the default server under Emby Instances, with per-setting help and the shared Settings toolbar. Instance-specific settings show the server name and open on the default instance from All.
 - Emby administrators can manage all Tautullby instances and open release notes when Emby Admin Login is enabled on their sign-in instance.
+- Disable an instance, then archive its data or permanently delete it on restart.
 - See genre statistics in Graphs and personal Viewing Recaps. Back up all configured instances together.
 
 ## 2026.1130.2254

@@ -38,7 +38,7 @@ import ctypes
 import zoneinfo
 
 import tautullby
-from tautullby import common, config, database, helpers, instance_backup, instances, logger, migration, webstart
+from tautullby import common, config, database, helpers, instance_backup, instance_removal, instances, logger, migration, webstart
 if common.PLATFORM == 'Windows':
     from tautullby import windows
 elif common.PLATFORM == 'Darwin':
@@ -255,7 +255,7 @@ def main():
         tautullby.log_setup_credentials(reset_password, 'Setup wizard login')
 
     # Activate instance scopes after the existing data has been upgraded.
-    instances.initialize(tautullby.DATA_DIR, tautullby.CONFIG)
+    instance_removal.apply_pending(instances.initialize(tautullby.DATA_DIR, tautullby.CONFIG))
     tautullby.start()
 
     # Force the http port if necessary

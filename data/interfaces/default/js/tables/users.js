@@ -50,12 +50,12 @@ users_list_table_options = {
             "data": null,
             "createdCell": function (td, cellData, rowData, row, col) {
                 $(td).html('<div class="edit-user-toggles">' +
-                    '<button class="btn btn-xs btn-warning delete-user" data-id="' + rowData['row_id'] + '" data-toggle="button"><i class="fa fa-trash-o fa-fw"></i> Delete</button>&nbsp' +
-                    '<button class="btn btn-xs btn-warning purge-user" data-id="' + rowData['row_id'] + '" data-toggle="button"><i class="fa fa-eraser fa-fw"></i> Purge</button>&nbsp&nbsp&nbsp' +
+                    '<button class="btn btn-xs btn-warning delete-user" data-id="' + embyRowKey(rowData) + '" data-toggle="button"><i class="fa fa-trash-o fa-fw"></i> Delete</button>&nbsp' +
+                    '<button class="btn btn-xs btn-warning purge-user" data-id="' + embyRowKey(rowData) + '" data-toggle="button"><i class="fa fa-eraser fa-fw"></i> Purge</button>&nbsp&nbsp&nbsp' +
                     '<button class="btn btn-xs btn-warning restore-user" data-toggle="button"><i class="fa fa-undo fa-fw"></i> Restore</button>&nbsp&nbsp&nbsp' +
-                    '<input type="checkbox" id="keep_history-' + rowData['user_id'] + '" name="keep_history" value="1" ' + (rowData['keep_history'] ? 'checked' : '') + (rowData['deleted_user'] ? ' disabled' : '') + '><label class="edit-tooltip" for="keep_history-' + rowData['user_id'] + '" data-toggle="tooltip" title="Toggle History"><i class="fa fa-history fa-lg fa-fw"></i></label>&nbsp' +
-                    '<input type="checkbox" id="allow_guest-' + rowData['user_id'] + '" name="allow_guest" value="1" ' + (rowData['allow_guest'] ? 'checked' : '') + (rowData['deleted_user'] ? ' disabled' : '') + '><label class="edit-tooltip" for="allow_guest-' + rowData['user_id'] + '" data-toggle="tooltip" title="Toggle Guest Access"><i class="fa fa-unlock-alt fa-lg fa-fw"></i></label>&nbsp' +
-                    '<input type="checkbox" id="is_archived-' + rowData['user_id'] + '" name="is_archived" value="1" ' + (rowData['is_archived'] ? 'checked' : '') + (rowData['deleted_user'] ? ' disabled' : '') + '><label class="edit-tooltip" for="is_archived-' + rowData['user_id'] + '" data-toggle="tooltip" title="Toggle Archived"><i class="fa fa-archive fa-lg fa-fw"></i></label>&nbsp' +
+                    '<input type="checkbox" id="keep_history-' + embyRowDomId(rowData, rowData.user_id) + '" name="keep_history" value="1" ' + (rowData['keep_history'] ? 'checked' : '') + (rowData['deleted_user'] ? ' disabled' : '') + '><label class="edit-tooltip" for="keep_history-' + embyRowDomId(rowData, rowData.user_id) + '" data-toggle="tooltip" title="Toggle History"><i class="fa fa-history fa-lg fa-fw"></i></label>&nbsp' +
+                    '<input type="checkbox" id="allow_guest-' + embyRowDomId(rowData, rowData.user_id) + '" name="allow_guest" value="1" ' + (rowData['allow_guest'] ? 'checked' : '') + (rowData['deleted_user'] ? ' disabled' : '') + '><label class="edit-tooltip" for="allow_guest-' + embyRowDomId(rowData, rowData.user_id) + '" data-toggle="tooltip" title="Toggle Guest Access"><i class="fa fa-unlock-alt fa-lg fa-fw"></i></label>&nbsp' +
+                    '<input type="checkbox" id="is_archived-' + embyRowDomId(rowData, rowData.user_id) + '" name="is_archived" value="1" ' + (rowData['is_archived'] ? 'checked' : '') + (rowData['deleted_user'] ? ' disabled' : '') + '><label class="edit-tooltip" for="is_archived-' + embyRowDomId(rowData, rowData.user_id) + '" data-toggle="tooltip" title="Toggle Archived"><i class="fa fa-archive fa-lg fa-fw"></i></label>&nbsp' +
                     '</div>');
             },
             "width": "7%",
@@ -71,7 +71,7 @@ users_list_table_options = {
                 if (rowData['deleted_user']) { inactive = '<span class="inactive-user-tooltip" data-toggle="tooltip" title="Deleted user"><i class="fa fa-trash-o"></i></span>'; }
                 else if (rowData['is_archived']) { inactive = '<span class="inactive-user-tooltip" data-toggle="tooltip" title="Archived user"><i class="fa fa-archive"></i></span>'; }
                 else if (!rowData['is_active']) { inactive = '<span class="inactive-user-tooltip" data-toggle="tooltip" title="User not on Emby server"><i class="fa fa-exclamation-triangle"></i></span>'; }
-                $(td).html('<a href="' + page('user', rowData['user_id']) + '"" title="' + rowData['username'] + '"><div class="users-poster-face" style="background-image: url(' + page('pms_image_proxy', cellData, null, 80, 80, null, null, null, 'user') + ');">' + inactive + '</div></a>');
+                $(td).html('<a href="' + embyRowPage(rowData, 'user', rowData['user_id']) + '"" title="' + rowData['username'] + '"><div class="users-poster-face" style="background-image: url(' + embyRowPage(rowData, 'pms_image_proxy', cellData, null, 80, 80, null, null, null, 'user') + ');">' + inactive + '</div></a>');
             },
             "orderable": false,
             "searchable": false,
@@ -83,10 +83,11 @@ users_list_table_options = {
             "data": "friendly_name",
             "createdCell": function (td, cellData, rowData, row, col) {
                 if (cellData !== null && cellData !== '') {
-                    $(td).html('<div class="edit-user-name" data-id="' + rowData['row_id'] + '">' +
-                        '<a href="' + page('user', rowData['user_id']) + '" title="' + rowData['username'] + '">' + cellData + '</a>' +
+                    $(td).html('<div class="edit-user-name" data-id="' + embyRowKey(rowData) + '">' +
+                        '<a href="' + embyRowPage(rowData, 'user', rowData['user_id']) + '" title="' + rowData['username'] + '">' + cellData + '</a>' +
                         '<input type="text" class="hidden" value="' + cellData + '">' +
                         '</div>');
+                    $(td).find('.edit-user-name').append(embyRowBadge(rowData));
                 } else {
                     $(td).html('n/a');
                 }
@@ -212,23 +213,23 @@ users_list_table_options = {
                         icon_title = (rowData['live']) ? 'Live TV' : 'Movie';
                         if (rowData['year']) { parent_info = ' (' + rowData['year'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="' + icon_title + '"><i class="fa ' + icon + ' fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type'] === 'episode') {
                         icon = (rowData['live']) ? 'fa-broadcast-tower' : 'fa-television';
                         icon_title = (rowData['live']) ? 'Live TV' : 'Episode';
                         if (!isNaN(parseInt(rowData['parent_media_index'])) && !isNaN(parseInt(rowData['media_index']))) { parent_info = ' (' + short_season(rowData['parent_title']) + ' &middot; E' + rowData['media_index'] + ')'; }
                         else if (rowData['live'] && rowData['originally_available_at']) { parent_info = ' (' + rowData['originally_available_at'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="' + icon_title + '"><i class="fa ' + icon + ' fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type'] === 'track') {
                         if (rowData['parent_title']) { parent_info = ' (' + rowData['parent_title'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="Track"><i class="fa fa-music fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 300, null, null, null, 'cover') + '" data-height="80" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 300, null, null, null, 'cover') + '" data-height="80" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type']) {
-                        $(td).html('<a href="' + page('info', rowData['rating_key']) + '">' + cellData + '</a>');
+                        $(td).html('<a href="' + embyRowPage(rowData, 'info', rowData['rating_key']) + '">' + cellData + '</a>');
                     }
                 } else {
                     $(td).html('n/a');
@@ -305,12 +306,12 @@ users_list_table_options = {
             $(row).addClass('deleted-user');
         }
         if ($.inArray(rowData['user_id'], users_to_delete) !== -1) {
-            $(row).find('button.delete-user[data-id="' + rowData['row_id'] + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
+            $(row).find('button.delete-user[data-id="' + embyRowKey(rowData) + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
         }
         if ($.inArray(rowData['user_id'], users_to_purge) !== -1) {
-            $(row).find('button.purge-user[data-id="' + rowData['row_id'] + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
+            $(row).find('button.purge-user[data-id="' + embyRowKey(rowData) + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
         }
-        if ($.inArray(rowData['row_id'], users_to_restore) !== -1) {
+        if ($.inArray(embyRowKey(rowData), users_to_restore) !== -1) {
             $(row).find('button.restore-user').toggleClass('btn-warning').toggleClass('btn-success');
         }
     }
@@ -321,7 +322,7 @@ $('#users_list_table').on('click', 'td.modal-control', function () {
     var row = users_list_table.row(tr);
     var rowData = row.data();
 
-    $.get('get_stream_data', {
+    $.get(embyRowUrl('get_stream_data', rowData), {
         row_id: rowData['history_row_id'],
         user: rowData['friendly_name']
     }).then(function (jqXHR) {
@@ -349,20 +350,20 @@ $('#users_list_table').on('change', 'td.edit-control > .edit-user-toggles > inpu
     var keep_history = 0;
     var allow_guest = 0;
     var is_archived = 0;
-    if ($('#keep_history-' + rowData['user_id']).is(':checked')) {
+    if ($('#keep_history-' + embyRowDomId(rowData, rowData.user_id)).is(':checked')) {
         keep_history = 1;
     }
-    if ($('#allow_guest-' + rowData['user_id']).is(':checked')) {
+    if ($('#allow_guest-' + embyRowDomId(rowData, rowData.user_id)).is(':checked')) {
         allow_guest = 1;
     }
-    if ($('#is_archived-' + rowData['user_id']).is(':checked')) {
+    if ($('#is_archived-' + embyRowDomId(rowData, rowData.user_id)).is(':checked')) {
         is_archived = 1;
     }
 
     friendly_name = tr.find('td.edit-user-control > .edit-user-name > input').val();
 
     $.ajax({
-        url: 'edit_user',
+        url: embyRowUrl('edit_user', rowData),
         type: 'POST',
         data: {
             user_id: rowData['user_id'],
@@ -388,11 +389,11 @@ $('#users_list_table').on('click', 'td.edit-control > .edit-user-toggles > butto
     var row = users_list_table.row(tr);
     var rowData = row.data();
 
-    var index_delete = $.inArray(rowData['row_id'], users_to_delete);
-    var index_purge = $.inArray(rowData['row_id'], users_to_purge);
+    var index_delete = $.inArray(embyRowKey(rowData), users_to_delete);
+    var index_purge = $.inArray(embyRowKey(rowData), users_to_purge);
 
     if (index_delete === -1) {
-        users_to_delete.push(rowData['row_id']);
+        users_to_delete.push(embyRowKey(rowData));
         if (index_purge === -1) {
             tr.find('button.purge-user').click();
         }
@@ -411,11 +412,11 @@ $('#users_list_table').on('click', 'td.edit-control > .edit-user-toggles > butto
     var row = users_list_table.row(tr);
     var rowData = row.data();
 
-    var index_delete = $.inArray(rowData['row_id'], users_to_delete);
-    var index_purge = $.inArray(rowData['row_id'], users_to_purge);
+    var index_delete = $.inArray(embyRowKey(rowData), users_to_delete);
+    var index_purge = $.inArray(embyRowKey(rowData), users_to_purge);
 
     if (index_purge === -1) {
-        users_to_purge.push(rowData['row_id']);
+        users_to_purge.push(embyRowKey(rowData));
     } else {
         users_to_purge.splice(index_purge, 1);
         if (index_delete != -1) {
@@ -430,10 +431,10 @@ $('#users_list_table').on('click', 'td.edit-control > .edit-user-toggles > butto
     var row = users_list_table.row(tr);
     var rowData = row.data();
 
-    var index_restore = $.inArray(rowData['row_id'], users_to_restore);
+    var index_restore = $.inArray(embyRowKey(rowData), users_to_restore);
 
     if (index_restore === -1) {
-        users_to_restore.push(rowData['row_id']);
+        users_to_restore.push(embyRowKey(rowData));
     } else {
         users_to_restore.splice(index_restore, 1);
     }

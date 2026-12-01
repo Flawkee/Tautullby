@@ -1,8 +1,16 @@
 # Tautullby
 
-Tautullby monitors Emby Server playback, watch history, and recently added media. Use it to see who’s watching, review activity by user or library, and send notifications and newsletters.
+Tautullby monitors playback, watch history, and recently added media across multiple Emby instances from one installation. See who’s watching, review activity by user or library, and send notifications and newsletters.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y4R82BKJBP)
+
+## Dashboard preview
+
+Use the instance selector beside the Tautullby logo to view one Emby server or choose **All** for a unified dashboard. The **All** view combines live activity, watch and library statistics, and recently added media. Green badges identify the source servers.
+
+![Tautullby dashboard in All mode showing live playback, watch statistics, library statistics, and recently added media with Emby instance badges](.github/images/tautullby-dashboard.png)
+
+Add servers in **Settings → Emby Instances**. [Multiple Emby instances guide](website/docs/emby-instances.md)
 
 ## Quick start
 

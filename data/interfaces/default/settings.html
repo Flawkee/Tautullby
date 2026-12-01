@@ -2468,7 +2468,7 @@ $(document).ready(function() {
         if (setting) {
             _setting = '#' + setting;
             if ($(_setting).closest('.advanced-setting').length && !$('#menu_link_show_advanced_settings').hasClass('active')) {
-                $('#menu_link_show_advanced_settings').click()
+                $('#menu_link_show_advanced_settings').trigger('settings:reveal');
             }
             var body_container = $('.body-container');
             var scroll_pos = setting ? body_container.scrollTop() + $(_setting).offset().top - 100 : 0;

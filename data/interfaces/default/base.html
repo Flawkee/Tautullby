@@ -406,14 +406,30 @@ ${next.modalIncludes()}
 
     const advancedSettingsButton = $('#menu_link_show_advanced_settings');
     if (advancedSettingsButton.length) {
+        const preferenceKey = advancedSettingsButton.attr('data-preference-key');
+        const configuredDefault = advancedSettingsButton.hasClass('active');
         function showAdvancedSettings(visible) {
             advancedSettingsButton.toggleClass('active', visible).attr('aria-expanded', String(visible));
             advancedSettingsButton.find('span').text(visible ? 'Hide Advanced' : 'Show Advanced');
             $('.advanced-setting').toggle(visible);
             $('input[name="show_advanced_settings"]').val(visible ? '1' : '0');
         }
-        showAdvancedSettings(advancedSettingsButton.hasClass('active'));
-        advancedSettingsButton.click(() => showAdvancedSettings(!advancedSettingsButton.hasClass('active')));
+        function restoreAdvancedSettings() {
+            const preference = getLocalStorage(preferenceKey, undefined, false);
+            showAdvancedSettings(preference === undefined ? configuredDefault : preference === '1');
+        }
+        restoreAdvancedSettings();
+        advancedSettingsButton.on('click', () => {
+            const visible = !advancedSettingsButton.hasClass('active');
+            setLocalStorage(preferenceKey, visible ? '1' : '0', false);
+            showAdvancedSettings(visible);
+        }).on('settings:reveal', () => showAdvancedSettings(true));
+        window.addEventListener('pageshow', restoreAdvancedSettings);
+        window.addEventListener('storage', (event) => {
+            if (event.storageArea === localStorage && (event.key === preferenceKey || event.key === null)) {
+                restoreAdvancedSettings();
+            }
+        });
     }
 
     % endif

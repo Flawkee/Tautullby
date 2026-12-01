@@ -9,7 +9,7 @@
             <div class="header-bar"><span><i class="fa fa-cogs"></i> ${title}</span></div>
             <div class="button-bar">
                 <button type="button" id="menu_link_show_advanced_settings" class="btn btn-dark${' active' if advanced else ''}"
-                        aria-expanded="${'true' if advanced else 'false'}">
+                        aria-expanded="${'true' if advanced else 'false'}" data-preference-key="show_advanced_settings:${http_root}">
                     <i class="fa fa-wrench" aria-hidden="true"></i> <span>${'Hide Advanced' if advanced else 'Show Advanced'}</span>
                 </button>
                 % if show_app_actions:

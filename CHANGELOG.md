@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.1201.1038
+## 2026.1201.1600
 
 - Monitor multiple Emby servers and switch between individual and combined views.
 - Manage connections, user permissions, notifications, and newsletters per instance. Existing installations migrate automatically.

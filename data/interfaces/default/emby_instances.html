@@ -1,8 +1,9 @@
 <%inherit file="base.html"/>
+<%! import tautullby %>
 
-<%def name="field(item, key, label, description, value='', kind='text', required=False, minimum=None, maximum=None, wide=False)">
+<%def name="field(item, key, label, description, value='', kind='text', required=False, minimum=None, maximum=None, wide=False, advanced=False)">
     <% field_id = 'emby-' + key + '-' + (item['id'] or 'new') %>
-    <div class="emby-instance-field ${'emby-instance-wide' if wide else ''}">
+    <div class="emby-instance-field${' emby-instance-wide' if wide else ''}${' advanced-setting' if advanced else ''}">
         <label for="${field_id}">${label}</label>
         <input class="form-control" id="${field_id}" name="${key}" type="${kind}" value="${value}"
                aria-describedby="${field_id}-help"
@@ -14,9 +15,9 @@
     </div>
 </%def>
 
-<%def name="checkbox(item, key, label, description, checked=None)">
+<%def name="checkbox(item, key, label, description, checked=None, advanced=False)">
     <% help_id = 'emby-' + key + '-' + (item['id'] or 'new') + '-help' %>
-    <div class="emby-instance-option">
+    <div class="emby-instance-option${' advanced-setting' if advanced else ''}">
         <label class="emby-instance-checkbox">
             <input type="checkbox" name="${key}" value="1" aria-describedby="${help_id}"
                    ${'checked' if (item['settings'][key] if checked is None else checked) else ''}>
@@ -29,6 +30,7 @@
 <%def name="connection_form(item)">
     <% existing = bool(item['id']) %>
     <form class="emby-instance-form" data-existing="${'true' if existing else 'false'}">
+        <input type="hidden" name="show_advanced_settings" value="${tautullby.CONFIG.SHOW_ADVANCED_SETTINGS}">
         % if existing:
         <input type="hidden" name="target" value="${item['id']}">
         % endif
@@ -38,7 +40,7 @@
                 ${field(item, 'name', 'Display name', 'Leave blank to use the name reported by Emby.', item['name'])}
                 ${field(item, 'host', 'Host or IP address', 'Enter an IP address or hostname, or paste a full Emby URL to fill in the connection details.', item['host'], required=True)}
                 ${field(item, 'port', 'Port', 'Use the port where Emby or its reverse proxy listens.', item['port'], kind='number', required=True, minimum=1, maximum=65535)}
-                ${field(item, 'prefix', 'URL path prefix', 'Optional path used by your reverse proxy, such as /media.', item['prefix'])}
+                ${field(item, 'prefix', 'URL path prefix', 'Optional path used by your reverse proxy, such as /media.', item['prefix'], advanced=True)}
                 <%
                     key_help = 'Create a key under API Keys in the Emby Server dashboard.'
                     if existing:
@@ -46,7 +48,7 @@
                     web_field = 'emby-web-url-' + (item['id'] or 'new')
                 %>
                 ${field(item, 'key', 'New API key' if existing else 'API key', key_help, kind='password', required=not existing, wide=True)}
-                <div class="emby-instance-field emby-instance-wide">
+                <div class="emby-instance-field emby-instance-wide advanced-setting">
                     <label for="${web_field}">Emby Web URL</label>
                     <div class="input-group">
                         <input name="web_url" id="${web_field}" class="form-control" type="url" value="${item['web_url']}" aria-describedby="${web_field}-help">
@@ -57,8 +59,8 @@
             </div>
             <div class="emby-instance-options">
                 ${checkbox(item, 'secure', 'Use HTTPS', 'Connect using HTTPS if your Emby server is configured for secure connections.', checked=item['secure'])}
-                ${checkbox(item, 'verify', 'Verify TLS certificate', 'Check the server certificate when connecting over HTTPS.', checked=item['verify'])}
-                ${checkbox(item, 'pms_url_manual', 'Manual connection', 'Use the user defined connection details. Do not retrieve the server connection URL automatically.')}
+                ${checkbox(item, 'verify', 'Verify TLS certificate', 'Check the server certificate when connecting over HTTPS.', checked=item['verify'], advanced=True)}
+                ${checkbox(item, 'pms_url_manual', 'Manual connection', 'Use the user defined connection details. Do not retrieve the server connection URL automatically.', advanced=True)}
                 % if not existing:
                 ${checkbox(item, 'make_default', 'Make this the default instance', 'Preselect this instance at sign-in and use it for API requests that omit an instance.', checked=False)}
                 % endif
@@ -68,7 +70,7 @@
                     <dd class="help-block">The URL Tautullby uses to connect to this Emby server. Retrieved automatically.</dd></div>
                 <div><dt>Emby version</dt><dd data-emby-version>${item['version'] or '—'}</dd>
                     <dd class="help-block">The version reported by the Emby server.</dd></div>
-                <div><dt>Server identifier</dt><dd data-emby-identifier>${item['identifier'] or '—'}</dd>
+                <div class="advanced-setting"><dt>Server identifier</dt><dd data-emby-identifier>${item['identifier'] or '—'}</dd>
                     <dd class="help-block">The unique identifier for your Emby server. Retrieved automatically.</dd></div>
             </dl>
         </fieldset>
@@ -76,30 +78,18 @@
             <legend>Monitoring</legend>
             <div class="emby-instance-options">
                 ${checkbox(item, 'monitor_pms_updates', 'Monitor Emby updates', 'Have Tautullby check for updates to the Emby server.')}
-                ${checkbox(item, 'notify_server_update_repeat', 'Repeat update notifications', 'Send a notification every time Tautullby checks and finds an update. Turn this off to send one notification per server version.')}
-                ${checkbox(item, 'refresh_users_on_startup', 'Refresh users on startup', 'Refresh the users list when Tautullby starts.')}
-                ${checkbox(item, 'refresh_libraries_on_startup', 'Refresh libraries on startup', 'Refresh the libraries list when Tautullby starts.')}
-                ${checkbox(item, 'auto_unarchive_users', 'Unarchive returning users', 'Unarchive an archived user when they regain access to the Emby server. Users who never lost access stay archived.')}
-                ${checkbox(item, 'cache_images', 'Cache Emby images', 'Cache images from Emby to reduce API calls and improve loading times. Video preview thumbnails (BIF) are excluded.')}
+                ${checkbox(item, 'notify_server_update_repeat', 'Repeat update notifications', 'Send a notification every time Tautullby checks and finds an update. Turn this off to send one notification per server version.', advanced=True)}
+                ${checkbox(item, 'refresh_users_on_startup', 'Refresh users on startup', 'Refresh the users list when Tautullby starts.', advanced=True)}
+                ${checkbox(item, 'refresh_libraries_on_startup', 'Refresh libraries on startup', 'Refresh the libraries list when Tautullby starts.', advanced=True)}
+                ${checkbox(item, 'auto_unarchive_users', 'Unarchive returning users', 'Unarchive an archived user when they regain access to the Emby server. Users who never lost access stay archived.', advanced=True)}
+                ${checkbox(item, 'cache_images', 'Cache Emby images', 'Cache images from Emby to reduce API calls and improve loading times. Video preview thumbnails (BIF) are excluded.', advanced=True)}
             </div>
             <div class="emby-instance-fields">
                 ${field(item, 'pms_update_check_interval', 'Update check interval (hours)', 'How often Tautullby checks for an Emby Server update. The minimum is 1 hour and the default is 24.', item['settings']['pms_update_check_interval'], kind='number', required=True, minimum=1)}
-                ${field(item, 'refresh_users_interval', 'Users refresh interval (hours)', 'How often Tautullby refreshes the Emby users list. Enter 1–24 hours. The default is 12.', item['settings']['refresh_users_interval'], kind='number', required=True, minimum=1, maximum=24)}
-                ${field(item, 'refresh_libraries_interval', 'Libraries refresh interval (hours)', 'How often Tautullby refreshes the Emby libraries list. Enter 1–24 hours. The default is 12.', item['settings']['refresh_libraries_interval'], kind='number', required=True, minimum=1, maximum=24)}
-                <% channel_field = 'emby-update-channel-' + (item['id'] or 'new') %>
-                <div class="emby-instance-field">
-                    <label for="${channel_field}">Update channel</label>
-                    <select class="form-control" name="pms_update_channel" id="${channel_field}" aria-describedby="${channel_field}-help">
-                        % for value, label in (('emby', 'Use server setting'), ('public', 'Public'), ('beta', 'Beta')):
-                        <option value="${value}" ${'selected' if value == item['settings']['pms_update_channel'] else ''}>${label}</option>
-                        % endfor
-                    </select>
-                    <p class="help-block" id="${channel_field}-help">Follow the server's update channel or specify Public or Beta.</p>
-                </div>
-                ${field(item, 'pms_update_distro', 'Release package', 'Optional package identifier for this server.', item['settings']['pms_update_distro'])}
-                ${field(item, 'pms_update_distro_build', 'Release build', 'Optional release build identifier for this server.', item['settings']['pms_update_distro_build'])}
+                ${field(item, 'refresh_users_interval', 'Users refresh interval (hours)', 'How often Tautullby refreshes the Emby users list. Enter 1–24 hours. The default is 12.', item['settings']['refresh_users_interval'], kind='number', required=True, minimum=1, maximum=24, advanced=True)}
+                ${field(item, 'refresh_libraries_interval', 'Libraries refresh interval (hours)', 'How often Tautullby refreshes the Emby libraries list. Enter 1–24 hours. The default is 12.', item['settings']['refresh_libraries_interval'], kind='number', required=True, minimum=1, maximum=24, advanced=True)}
                 <% log_field = 'emby-logs-' + (item['id'] or 'new') %>
-                <div class="emby-instance-field emby-instance-wide">
+                <div class="emby-instance-field emby-instance-wide advanced-setting">
                     <label for="${log_field}">Emby logs folder</label>
                     <div class="input-group">
                         <input class="form-control" type="text" name="pms_logs_folder" id="${log_field}" value="${item['settings']['pms_logs_folder']}" aria-describedby="${log_field}-help">
@@ -132,9 +122,7 @@
 
 <%def name="body()">
 <div class="container">
-    <div class="card-back-full">
-        <div class="header-bar"><span><i class="fa fa-cogs"></i> Settings</span></div>
-    </div>
+    <%include file="settings_toolbar.html"/>
     <div class="row">
         <div class="col-md-3"><%include file="settings_navigation.html" args="section='instances'"/></div>
         <div class="col-md-9">

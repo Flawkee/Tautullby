@@ -30,20 +30,18 @@ INSTANCE_FORM_INTERVALS = {
     'refresh_users_interval': ('Users refresh interval', 24),
     'refresh_libraries_interval': ('Libraries refresh interval', 24),
 }
-INSTANCE_FORM_TEXT = ('pms_logs_folder', 'pms_update_channel', 'pms_update_distro', 'pms_update_distro_build')
 
 
 def instance_form_settings(settings=None):
-    keys = (*INSTANCE_FORM_SWITCHES, *INSTANCE_FORM_INTERVALS, *INSTANCE_FORM_TEXT)
+    keys = (*INSTANCE_FORM_SWITCHES, *INSTANCE_FORM_INTERVALS, 'pms_logs_folder')
     return {key: getattr(settings, key.upper()) if settings else config._CONFIG_DEFINITIONS[key.upper()][-1]
             for key in keys}
 
 
 def submitted_instance_settings(fields):
     settings = {key: int(helpers.bool_true(fields[key])) for key in INSTANCE_FORM_SWITCHES if key in fields}
-    for key in INSTANCE_FORM_TEXT:
-        if key in fields:
-            settings[key] = str(fields[key]).strip()
+    if 'pms_logs_folder' in fields:
+        settings['pms_logs_folder'] = str(fields['pms_logs_folder']).strip()
     for key, (label, limit) in INSTANCE_FORM_INTERVALS.items():
         if key in fields:
             value = helpers.cast_to_int(fields[key])
@@ -53,8 +51,6 @@ def submitted_instance_settings(fields):
             settings[key] = value
     if settings.get('pms_logs_folder', '').startswith(('~', '%')):
         raise ValueError('Enter the full path to the Emby logs folder.')
-    if settings.get('pms_update_channel', 'emby') not in ('emby', 'public', 'beta'):
-        raise ValueError('Choose a valid Emby update channel.')
     return settings
 
 

@@ -258,7 +258,8 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @requireAuth(member_of('admin'))
     def update_emby_instance(self, operation, target='', name='', url='', key='', web_url='', verify='1',
-                             host=None, port='', secure='0', prefix='', make_default='0', **kwargs):
+                             host=None, port='', secure='0', prefix='', make_default='0',
+                             show_advanced_settings=None, **kwargs):
         registry = instances.registry
         if not registry or not tautullby.CONFIG.FIRST_RUN_COMPLETE:
             raise cherrypy.HTTPError(409, 'Complete setup before adding Emby servers.')
@@ -310,6 +311,11 @@ class WebInterface(object):
                             tautullby.initialize_scheduler()
                             if not unchanged:
                                 web_socket.reconnect()
+                if show_advanced_settings is not None:
+                    advanced = int(helpers.bool_true(show_advanced_settings))
+                    if advanced != registry.app.SHOW_ADVANCED_SETTINGS:
+                        registry.app.SHOW_ADVANCED_SETTINGS = advanced
+                        registry.app.write()
             elif operation == 'default':
                 registry.set_default(item)
             elif operation in ('enabled', 'disabled', 'archived'):

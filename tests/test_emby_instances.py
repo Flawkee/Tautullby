@@ -93,7 +93,9 @@ def test_new_instance_can_be_saved_as_the_only_default(catalog):
     registry, _ = catalog
     settings = instance_web.submitted_instance_settings({
         'cache_images': '0', 'refresh_users_interval': '8', 'notify_server_update_repeat': '1',
+        'pms_update_channel': 'beta', 'pms_update_distro': 'linux', 'pms_update_distro_build': 'test',
     })
+    assert set(settings) == {'cache_images', 'refresh_users_interval', 'notify_server_update_repeat'}
     new = registry.add('gamma', 'Gamma', settings, make_default=True)
     assert registry.default is new
     assert instances.Registry(registry.root, registry.app).default.id == new.id

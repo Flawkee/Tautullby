@@ -348,8 +348,8 @@ ${next.modalIncludes()}
         setCookie('updateDismiss', 'true', 0);
         $.ajax({
             url: 'update_check',
-            complete: function (xhr, status) {
-                var result = $.parseJSON(xhr.responseText);
+            dataType: 'json',
+            success: function (result) {
                 var msg = '';
                 if (result.update === false) {
                     showMsg('<i class="fa fa-check"></i> ' + result.message, false, true, 2000);
@@ -376,33 +376,45 @@ ${next.modalIncludes()}
                     $('#updatebar').html(msg).fadeIn();
                 }
 
-                if (_callback) {
-                    _callback();
-                }
-            }
+            },
+            error: function () {
+                showMsg('<i class="fa fa-times"></i> Could not check for updates.', false, true, 5000, true);
+            },
+            complete: _callback
         });
     }
 
-    $("#nav-shutdown").click(function() {
-        $("#confirm-message").text("Are you sure you want to shutdown Tautullby?");
-        $('#confirm-modal').modal();
-        $('#confirm-modal').one('click', '#confirm-button', function () {
-            postAndShowPage("shutdown");
+    for (const action of ['shutdown', 'restart']) {
+        $('#nav-' + action + ', #menu_link_' + action).click(function (event) {
+            event.preventDefault();
+            const verb = action === 'shutdown' ? 'shut down' : 'restart';
+            $('#confirm-message').text('Are you sure you want to ' + verb + ' Tautullby?');
+            $('#confirm-modal').off('click', '#confirm-button').one('click', '#confirm-button', function () {
+                postAndShowPage(action);
+            }).modal();
         });
+    }
+
+    $('#nav-update, #menu_link_update_check').click(function (event) {
+        event.preventDefault();
+        const button = $(this);
+        if (button.prop('disabled')) return;
+        const label = button.html();
+        button.html('<i class="fa fa-fw fa-spin fa-refresh"></i> Checking').prop('disabled', true);
+        checkUpdate(() => button.html(label).prop('disabled', false));
     });
 
-    $("#nav-restart").click(function() {
-        $("#confirm-message").text("Are you sure you want to restart Tautullby?");
-        $('#confirm-modal').modal();
-        $('#confirm-modal').one('click', '#confirm-button', function () {
-            postAndShowPage("restart");
-        });
-    });
-
-    $('#nav-update').click(function () {
-        $(this).html('<i class="fa fa-fw fa-spin fa-refresh"></i> Checking');
-        checkUpdate(function () { $('#nav-update').html('<i class="fa fa-fw fa-arrow-alt-circle-up"></i> Check for Updates'); });
-    });
+    const advancedSettingsButton = $('#menu_link_show_advanced_settings');
+    if (advancedSettingsButton.length) {
+        function showAdvancedSettings(visible) {
+            advancedSettingsButton.toggleClass('active', visible).attr('aria-expanded', String(visible));
+            advancedSettingsButton.find('span').text(visible ? 'Hide Advanced' : 'Show Advanced');
+            $('.advanced-setting').toggle(visible);
+            $('input[name="show_advanced_settings"]').val(visible ? '1' : '0');
+        }
+        showAdvancedSettings(advancedSettingsButton.hasClass('active'));
+        advancedSettingsButton.click(() => showAdvancedSettings(!advancedSettingsButton.hasClass('active')));
+    }
 
     % endif
 

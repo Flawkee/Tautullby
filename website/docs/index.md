@@ -6,9 +6,18 @@ slug: /
 
 ## Welcome to the Tautullby Documentation!
 
+Tautullby monitors playback, watch history, and recently added media for one or more Emby servers.
+
+## Dashboard preview
+
+![Tautullby dashboard showing live playback, watch statistics, library statistics, and recently added media](/img/tautullby-dashboard.png)
+
+## Guides
+
 Need to know how to install Tautullby?
 * [Installation](./installation.md)
 * [Administration](./administration.md)
+* [Multiple Emby instances](./emby-instances.md)
 * [Newsletters](./newsletters.md)
 
 Something isn't working properly?

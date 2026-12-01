@@ -2,15 +2,17 @@
 
 Tautullby monitors playback, watch history, and recently added media across multiple Emby instances from one installation. See who’s watching, review activity by user or library, and send notifications and newsletters.
 
+[Tautullby documentation](https://flawkee.github.io/Tautullby/)
+
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y4R82BKJBP)
 
 ## Dashboard preview
 
-Use the instance selector beside the Tautullby logo to view one Emby server or choose **All** for a unified dashboard. The **All** view combines live activity, watch and library statistics, and recently added media. Green badges identify the source servers.
+![Tautullby dashboard showing live playback, watch statistics, library statistics, and recently added media](website/static/img/tautullby-dashboard.png)
 
-![Tautullby dashboard in All mode showing live playback, watch statistics, library statistics, and recently added media with Emby instance badges](.github/images/tautullby-dashboard.png)
+## Multiple Emby instances
 
-Add servers in **Settings → Emby Instances**. [Multiple Emby instances guide](website/docs/emby-instances.md)
+Use the selector beside the Tautullby logo to view one server or choose **All** to see combined playback, watch statistics, library statistics, and recently added media. Green badges identify the source servers. Add servers under **Settings → Emby Instances**. [Multiple Emby instances guide](https://flawkee.github.io/Tautullby/emby-instances/)
 
 ## Quick start
 
@@ -28,7 +30,7 @@ Add servers in **Settings → Emby Instances**. [Multiple Emby instances guide](
 
 Paused sessions are hidden from Activity after 30 minutes at the same playback position. They reappear when playback resumes, and the pause is excluded from watch time.
 
-See the [installation guide](website/docs/installation.md) for existing installations.
+See the full [installation guide](https://flawkee.github.io/Tautullby/installation/) for setup and upgrade instructions.
 
 ## Docker
 
@@ -68,7 +70,7 @@ Environment variables are optional. Set `TZ` to your time zone, such as `Asia/Je
 | Stable (`main`) | `latest` | `YYYY.MMDD.BBBB` |
 | Nightly (`nightly`) | `nightly-latest` | `YYYY.MMDD.BBBB-nightly` |
 
-The first release on each channel creates its moving tag. See [Docker Hub tags](https://hub.docker.com/r/flawkeee/tautullby/tags) for published versions. Run `docker compose pull` and then `docker compose up -d` to update a Compose deployment. The [Docker installation guide](website/docs/installation.md#docker) covers CLI updates, ports, networking, and bind mounts.
+The first release on each channel creates its moving tag. See [Docker Hub tags](https://hub.docker.com/r/flawkeee/tautullby/tags) for published versions. Run `docker compose pull` and then `docker compose up -d` to update a Compose deployment. For CLI updates, ports, networking, and bind mounts, see the [Docker installation guide](https://flawkee.github.io/Tautullby/installation/#docker).
 
 ## Newsletters
 
@@ -81,7 +83,7 @@ Add a newsletter under **Settings → Newsletter Agents**. Choose its send time 
 
 Counts use the configured watched threshold. Watch time includes recorded partial plays and excludes paused time. Recaps draw from retained playback history, so keep at least one complete year for a full yearly recap. Playback records remain available until removed through the history controls.
 
-In the setup wizard, set **Public Tautullby Domain** to the URL recipients can reach, including any public path such as `https://example.com/tautullby/`. Set **Emby Web URL** to the public address recipients should open from media links. The wizard defaults to self-hosted poster images. Select **Embed posters in newsletters** under **Settings → 3rd Party APIs → Image Hosting** to include posters directly in saved HTML and emails.
+In the setup wizard, set **Public Tautullby Domain** to the URL recipients can reach, including any public path such as `https://example.com/tautullby/`. Set **Emby Web URL** to the public address recipients should open from media links. The wizard defaults to self-hosted poster images. Select **Embed posters in newsletters** under **Settings → Notifications & Newsletters → Image Hosting** to include posters directly in saved HTML and emails. [Newsletter setup guide](https://flawkee.github.io/Tautullby/newsletters/#set-up-email-and-images)
 
 Use **Edit user details → Email for Delivery** on a user profile to supply an address or override their Emby Connect email. Recipients can use the link in a newsletter to join or leave any enabled email newsletter they’re eligible for. Subscription changes update that agent’s recipient list.
 
@@ -91,9 +93,9 @@ Tautullby keeps the existing `/api/v2` endpoint, API commands, and response fiel
 
 Emby client notifications use messages to connected clients that support them. The GeoIP endpoint is retained for compatibility and has no Emby data source. Playback preview images require thumbnails generated by Emby.
 
-See [API.md](API.md) for the API reference, or [open an issue](https://github.com/Flawkee/Tautullby/issues) for Tautullby support.
+Browse commands and examples in the [API reference](https://flawkee.github.io/Tautullby/api-reference/). For help, see [Asking for support](https://flawkee.github.io/Tautullby/asking-for-support/).
 
-See [Releasing Tautullby](RELEASING.md) for the staging and production release process.
+For release channels and updates, see the [administration guide](https://flawkee.github.io/Tautullby/administration/#updates).
 
 ## License
 

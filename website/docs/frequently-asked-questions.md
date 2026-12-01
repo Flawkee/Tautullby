@@ -5,7 +5,7 @@ sidebar_position: 5
 
 ## Why can't Tautullby connect to Emby?
 
-Check that the configured URL is reachable from the machine or container running Tautullby. If the response is HTTP 401 or 403, verify the API key in the Emby dashboard and update it in Tautullby under **Settings → Emby Server**. Check the URL scheme and port against the server configuration.
+Check that the configured URL is reachable from the machine or container running Tautullby. If the response is HTTP 401 or 403, verify the API key in the Emby dashboard and update it for that server under **Settings → Emby Instances**. Check the URL scheme and port against the server configuration.
 
 ## Does Tautullby need Emby's log files?
 

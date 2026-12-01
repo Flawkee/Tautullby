@@ -4752,6 +4752,11 @@ a[data-tab-destination] {
     gap: 20px 28px;
 }
 .emby-instance-field, .emby-instance-option { min-width: 0; }
+.emby-instance-form .advanced-setting {
+    align-self: start;
+    padding-left: 10px;
+    margin-left: -10px;
+}
 .emby-instance-fields .emby-instance-wide { grid-column: 1 / -1; }
 .emby-instance-options { margin: 24px 0; }
 .emby-instance-options:first-of-type { margin-top: 0; }

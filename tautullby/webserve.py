@@ -3782,7 +3782,7 @@ class WebInterface(object):
             settings_dict[key] = json.dumps(settings_dict[key])
 
         return serve_template(template_name="settings.html", title="Settings", config=settings_dict,
-                              emby_registry=instances.registry, settings_mode=instance_web.settings_mode(),
+                              emby_registry=instances.registry, all_instances=instance_web.selected() == 'all',
                               emby_settings=[key for key in settings_dict if instances.owns_setting(key.upper())])
 
     @cherrypy.expose
@@ -3831,19 +3831,16 @@ class WebInterface(object):
         registry = instances.registry
         item = instances.current()
         settings_form = helpers.bool_true(kwargs.pop('settings_form', False))
-        settings_mode = instance_web.settings_mode()
-        owns_scope = settings_mode != 'app'
-        instance_only = settings_mode == 'instance'
-        if settings_mode != 'legacy':
+        owns_scope = instance_web.selected() != 'all'
+        if not owns_scope:
             kwargs = {key: value for key, value in kwargs.items()
-                      if (instances.owns_setting(key.removeprefix('use_').upper()) or
-                          key in ('server_changed', 'auth_changed')) == owns_scope}
+                      if not instances.owns_setting(key.removeprefix('use_').upper()) and
+                      key not in ('server_changed', 'auth_changed')}
 
         # Check if we should refresh our data
         first_run = False
         startup_changed = False
         server_changed = False
-        reschedule = False
         https_changed = False
         refresh_libraries = False
         refresh_users = False
@@ -3922,8 +3919,7 @@ class WebInterface(object):
             for checked_config in config.CHECKED_SETTINGS:
                 if settings_form and checked_config.lower() in instance_web.INSTANCE_FORM_SWITCHES:
                     continue
-                if registry and ((not owns_scope and instances.owns_setting(checked_config)) or
-                                 (instance_only and not instances.owns_setting(checked_config))):
+                if not owns_scope and instances.owns_setting(checked_config):
                     continue
                 checked_config = checked_config.lower()
                 if checked_config not in kwargs:
@@ -3957,16 +3953,11 @@ class WebInterface(object):
                 kwargs.get('launch_browser', tautullby.CONFIG.LAUNCH_BROWSER) != tautullby.CONFIG.LAUNCH_BROWSER):
             startup_changed = True
 
-        # If we change any monitoring settings, make sure we reschedule tasks.
-        if kwargs.get('check_github') != tautullby.CONFIG.CHECK_GITHUB or \
-                kwargs.get('check_github_interval') != str(tautullby.CONFIG.CHECK_GITHUB_INTERVAL) or \
-                kwargs.get('refresh_libraries_interval') != str(tautullby.CONFIG.REFRESH_LIBRARIES_INTERVAL) or \
-                kwargs.get('refresh_users_interval') != str(tautullby.CONFIG.REFRESH_USERS_INTERVAL) or \
-                kwargs.get('pms_update_check_interval') != str(tautullby.CONFIG.PMS_UPDATE_CHECK_INTERVAL) or \
-                kwargs.get('monitor_pms_updates') != tautullby.CONFIG.MONITOR_PMS_UPDATES or \
-                kwargs.get('pms_url_manual') != tautullby.CONFIG.PMS_URL_MANUAL or \
-                kwargs.get('backup_interval') != str(tautullby.CONFIG.BACKUP_INTERVAL):
-            reschedule = True
+        shared_schedule = {'check_github', 'check_github_interval', 'backup_interval'}
+        instance_schedule = {'refresh_libraries_interval', 'refresh_users_interval', 'pms_update_check_interval',
+                             'monitor_pms_updates', 'pms_url_manual'}
+        schedule_changes = {key for key in shared_schedule | instance_schedule if key in kwargs and
+                            str(kwargs[key]) != str(tautullby.CONFIG.get_setting(key.upper()))}
 
         # If we change the SSL setting for PMS or PMS remote setting, make sure we grab the new url.
         if owns_scope and (kwargs.get('pms_ssl', str(tautullby.CONFIG.PMS_SSL)) != str(tautullby.CONFIG.PMS_SSL)
@@ -4058,13 +4049,12 @@ class WebInterface(object):
             logger.initLogger(console=not tautullby.QUIET, log_dir=log_dir, verbose=tautullby.VERBOSE)
 
         # Reconfigure scheduler if intervals changed
-        if reschedule:
-            if settings_mode == 'app':
-                for member in registry.runtime_members():
-                    with instances.scope(member):
-                        tautullby.initialize_scheduler()
-            else:
-                tautullby.initialize_scheduler()
+        if registry and shared_schedule.intersection(schedule_changes):
+            for member in registry.runtime_members():
+                with instances.scope(member):
+                    tautullby.initialize_scheduler()
+        elif schedule_changes:
+            tautullby.initialize_scheduler()
 
         # Generate a new HTTPS certificate
         if https_changed:
@@ -4108,9 +4098,11 @@ class WebInterface(object):
     @cherrypy.tools.json_out()
     @requireAuth(member_of("admin"))
     def backup_config(self, **kwargs):
-        """ Creates a manual backup of the tautullby.db file """
+        """Create a manual backup of the installation configuration."""
 
-        result = config.make_backup()
+        registry = instances.registry
+        with instances.scope(registry.primary if registry else None):
+            result = config.make_backup()
 
         if result:
             return {'result': 'success', 'message': 'Config backup successful.'}

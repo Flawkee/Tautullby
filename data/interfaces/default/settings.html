@@ -4,7 +4,7 @@
     import sys
 
     import tautullby
-    from tautullby import common, notifiers, newsletters
+    from tautullby import common, instances, notifiers, newsletters
     from tautullby.helpers import anon_url, checked, json_dumps_for_html
     from tautullby.webauth import emby_admin_login_available
 
@@ -21,7 +21,7 @@
 </%def>
 
 <%def name="edit_default(tab)">
-    % if settings_mode == 'app' and emby_registry:
+    % if all_instances and emby_registry:
     <p class="help-block"><a href="${http_root}settings?instance_id=${emby_registry.default.id}#tabs_tabs-${tab}">Edit these settings for ${emby_registry.default.name}</a></p>
     % endif
 </%def>
@@ -37,12 +37,11 @@
         </div>
     </div>
     % endif
-    <% settings_title = 'Application Settings' if settings_mode == 'app' else 'Settings · ' + server_name if settings_mode == 'instance' else 'Settings' %>
-    <%include file="settings_toolbar.html" args="title=settings_title, show_app_actions=settings_mode != 'instance'"/>
+    <%include file="settings_toolbar.html"/>
     <div class="row">
         <!-- Nav tabs -->
         <div class="col-md-3">
-            <%include file="settings_navigation.html" args="settings_mode=settings_mode"/>
+            <%include file="settings_navigation.html"/>
         </div>
         <div class="col-md-9">
             <form action="configUpdate" method="post" class="form" id="configUpdate" data-parsley-validate>
@@ -1072,7 +1071,7 @@
                             </div>
                         </div>
                         <p class="help-block">
-                            Configure shared Imgur and Cloudinary credentials in <a href="${http_root}settings?instance_id=all#tabs_tabs-3rd_party_apis">3rd Party APIs</a>.
+                            Configure shared Imgur and Cloudinary credentials in <a href="${http_root}settings#tabs_tabs-3rd_party_apis">3rd Party APIs</a>.
                         </p>
                         <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
 
@@ -1984,13 +1983,12 @@ $(document).ready(function() {
     }
 
     var configForm = $("#configUpdate");
-    % if settings_mode != 'legacy':
+    % if all_instances:
     const instanceFields = new Set(${json_dumps_for_html(emby_settings) | n});
     configForm.find(':input[name]').each(function () {
         if (this.name === 'settings_form') return;
         const name = this.name.startsWith('use_') ? this.name.slice(4) : this.name;
-        const instanceField = instanceFields.has(name) || name === 'auth_changed';
-        if (instanceField !== ${'true' if settings_mode == 'instance' else 'false'}) this.disabled = true;
+        if (instanceFields.has(name) || name === 'auth_changed') this.disabled = true;
     });
     % endif
     configForm.change(function () {
@@ -2261,7 +2259,7 @@ $(document).ready(function() {
     });
 
     function allowEmbyAdminCheck () {
-        % if settings_mode == 'app':
+        % if all_instances:
         return;
         % endif
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
@@ -2279,7 +2277,7 @@ $(document).ready(function() {
     });
 
     function allowGuestAccessCheck () {
-        % if settings_mode == 'app':
+        % if all_instances:
         return;
         % endif
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
@@ -2298,13 +2296,13 @@ $(document).ready(function() {
     });
 
     function allowTautullbyLoginCheck() {
-        % if settings_mode != 'instance':
-        if (${str(emby_admin_login_available()).lower() if settings_mode == 'app' else "$('#http_emby_admin').is(':checked')" | n}) {
+        <% emby_admin_available = (emby_admin_login_available() if all_instances else bool(emby_registry and any(
+             item is not instances.current() and item.config.HTTP_EMBY_ADMIN for item in emby_registry.enabled()))) %>
+        if (${str(emby_admin_available).lower()}${'' if all_instances else " || $('#http_emby_admin').is(':checked')" | n}) {
             $("#allow_tautullby_login").attr("disabled", false);
         } else {
             $("#allow_tautullby_login").attr("checked", false).attr("disabled", true);
         }
-        % endif
     }
     allowTautullbyLoginCheck();
 

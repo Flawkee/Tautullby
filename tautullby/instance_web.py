@@ -93,16 +93,6 @@ def global_admin():
     return not tautullby.AUTH_ENABLED or (isinstance(login, dict) and login.get('user_group') == 'admin')
 
 
-def settings_mode():
-    registry = instances.registry
-    if registry:
-        if selected() == 'all':
-            return 'app'
-        if browser_scope() and len(registry.registered()) > 1:
-            return 'instance'
-    return 'legacy'
-
-
 def start_request():
     from tautullby import webauth
 

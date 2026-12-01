@@ -1,4 +1,4 @@
-<%page args="section='settings', settings_mode='legacy'"/>
+<%page args="section='settings'"/>
 <%
     from tautullby import instances
     from tautullby.instance_web import selected
@@ -27,10 +27,10 @@
                 <a id="nav-emby-instances" href="${http_root}emby_instances" ${'aria-current="page"' if section == 'instances' else '' | n}>${label}</a>
             </li>
             % endif
-        % elif section == 'instances' or (settings_mode == 'app' and instance_specific):
-            <% target = (default_id if selection in (None, 'all') else selection) if instance_specific else 'all' %>
+        % elif section == 'instances' or (selection == 'all' and instance_specific):
+            <% target = default_id if selection in (None, 'all') else selection %>
             <li><a id="nav-tabs-${key}" href="${http_root}settings?instance_id=${target}#tabs_tabs-${key}">${label}</a></li>
-        % elif settings_mode != 'instance' or key not in ('3rd_party_apis', 'import_backups'):
+        % else:
             <% legacy_id = 'nav-help_info' if key == 'help_info' else 'nav-tabs-' + key %>
             <li role="presentation" class="${'active' if key == 'help_info' else ''}">
                 <a id="${legacy_id}" href="#tabs-${key}" aria-controls="tabs-${key}" role="tab" data-toggle="tab">${label}</a>

@@ -6,6 +6,7 @@
 - All uses the standard Libraries, Users, History, and Graphs pages. Row links and edits target the source instance, and playback graphs combine the selected servers and viewers.
 - Each instance keeps its own Emby connection, user permissions, notification agents, newsletter deliveries, and subscriptions. Existing installations retain their data as the first instance.
 - Manage connections, monitoring, and the default server under Emby Instances, with per-setting help and the shared Settings toolbar. Instance-specific settings show the server name and open on the default instance from All.
+- Keep shared admin settings editable from every Emby instance and load dashboard artwork from the server that owns it.
 - Emby administrators can manage all Tautullby instances and open release notes when Emby Admin Login is enabled on their sign-in instance.
 - Disable an instance, then archive its data or permanently delete it on restart.
 - Find Top Genres by Play Count under Watch Statistics. Personal Viewing Recaps include the recipient’s top genres. Back up all configured instances together.

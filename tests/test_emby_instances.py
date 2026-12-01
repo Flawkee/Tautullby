@@ -13,7 +13,7 @@ import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 
 import tautullby
-from tautullby import database, emby_analytics, instance_backup, instance_removal, instance_web, instances, multi_views, newsletter_delivery, newsletter_handler, newsletters, webauth
+from tautullby import database, emby_analytics, helpers, instance_backup, instance_removal, instance_web, instances, multi_views, newsletter_delivery, newsletter_handler, newsletters, webauth
 from tautullby.emby import EmbyClient
 from tests.test_newsletter_calendar import ANCHOR, NATIVE, VIEWER, add_play
 
@@ -54,6 +54,16 @@ def test_context_uses_independent_configuration_and_database(catalog):
             'username': 'Alpha viewer'}
     with pytest.raises(ValueError, match='already registered'):
         registry.add('BETA', 'Duplicate', {})
+
+
+def test_rendered_image_urls_use_the_owner_instance(catalog):
+    registry, other = catalog
+    with instances.scope(other):
+        image = helpers.page('pms_image_proxy', '/Items/42/Images/Primary?tag=art', 42)
+        combined_image = helpers.page('pms_image_proxy', rating_key=42, instance_id=registry.primary.id)
+    assert parse_qs(urlsplit(image).query) == {
+        'img': ['/Items/42/Images/Primary?tag=art'], 'rating_key': ['42'], 'instance_id': [other.id]}
+    assert parse_qs(urlsplit(combined_image).query)['instance_id'] == [registry.primary.id]
 
 
 def test_emby_admin_access_uses_the_authenticated_role_from_the_sign_in_instance(catalog, monkeypatch):

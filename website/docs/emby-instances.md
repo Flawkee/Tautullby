@@ -8,7 +8,7 @@ Select an instance beside the logo to use its dashboard, libraries, history, age
 
 Select **Make this the default instance** when adding a server, or expand an enabled server and choose **Set as default**. The default is preselected at Emby sign-in and serves API requests that omit an `instance_id`. When **Allow Emby Admin Login** is enabled on an instance, an Emby administrator who signs in through that instance can manage all Tautullby settings and instances. Guest accounts stay scoped to their sign-in instance.
 
-Each server has independent agents, preferences, email overrides, and delivery history. If the same address receives mail from two servers, each email’s preferences link applies to its sending server. Use the individual instance’s settings to manage its newsletter and notification agents.
+Each server has independent agents, preferences, email overrides, and delivery history. If the same address receives mail from two servers, each email’s preferences link applies to its sending server. Use the individual instance’s settings to manage its newsletter and notification agents. Shared settings such as General, 3rd Party APIs, and Import & Backups are available with any instance selected.
 
 ## Data and backups
 

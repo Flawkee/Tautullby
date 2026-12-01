@@ -56,6 +56,27 @@ DOCUMENTATION :: END
     from functools import partial
     from tautullby.helpers import cast_to_int, page as build_page
 
+    media_stats = {'top_movies', 'popular_movies', 'top_tv', 'popular_tv',
+                   'top_music', 'popular_music', 'last_watched'}
+
+    def media_artwork(stat_id, row):
+        page = partial(build_page, instance_id=row.get('instance_id'))
+        music = stat_id in ('top_music', 'popular_music')
+        live = row.get('live')
+        rating_key = row.get('rating_key')
+        image_key = row.get('grandparent_rating_key') or rating_key
+        height = 300 if music else 450
+        fallback = 'cover' if music else 'poster-live' if live else 'poster'
+        return {
+            'poster': page('pms_image_proxy', row.get('thumb') or None, image_key, 300, height, fallback=fallback),
+            'backdrop': page('pms_image_proxy', row.get('art') or None, rating_key, 500, 280, 40, '282828', 3,
+                             fallback='art-live' if live else 'art'),
+            'cover_blur': page('pms_image_proxy', row.get('thumb') or None, image_key, 300, height, 60, '282828', 3,
+                               fallback='cover') if music else '',
+            'href': page('info', rating_key, row.get('guid'), history=True, live=live) if rating_key else '#',
+            'kind': 'cover' if music else 'poster',
+        }
+
     # Human readable duration
     def hd(seconds):
         m, s = divmod(cast_to_int(seconds), 60)
@@ -75,12 +96,12 @@ DOCUMENTATION :: END
     stat_id = top_stat['stat_id']
     row0 = top_stat['rows'][0]
     page = partial(build_page, instance_id=row0.get('instance_id'))
+    first_artwork = media_artwork(stat_id, row0) if stat_id in media_stats else {}
 %>
 <div class="dashboard-stats-instance" id="stats-instance-${stat_id}" data-stat_id="${stat_id}">
     <div class="dashboard-stats-container">
-        % if stat_id in ('top_movies', 'popular_movies', 'top_tv', 'popular_tv', 'top_music', 'popular_music', 'last_watched'):
-        <% fallback = 'art-live' if row0['live'] else 'art' %>
-        <div id="stats-background-${stat_id}" class="dashboard-stats-background" style="background-image: url(${page('pms_image_proxy', row0['art'], row0['rating_key'], 500, 280, 40, '282828', 3, fallback=fallback)});">
+        % if first_artwork:
+        <div id="stats-background-${stat_id}" class="dashboard-stats-background" style="background-image: url(${first_artwork['backdrop']});">
         % elif stat_id == 'top_libraries':
         <% fallback = 'art-live' if row0['live'] else row0['library_art'] %>
         <div id="stats-background-${stat_id}" class="dashboard-stats-background" style="background-image: url(${page('pms_image_proxy', row0['art'] or row0['library_art'], None, 500, 280, 40, '282828', 3, fallback=fallback)});" data-library_art="${row0['library_art']}">
@@ -91,27 +112,13 @@ DOCUMENTATION :: END
         % else:
         <div id="stats-background-${stat_id}" class="dashboard-stats-background flat">
         % endif
-            % if stat_id in ('top_movies', 'popular_movies', 'top_tv', 'popular_tv', 'top_music', 'popular_music', 'last_watched'):
+            % if first_artwork:
             <div class="dashboard-stats-poster-container hidden-xs">
-                % if stat_id in ('top_music', 'popular_music'):
-                <div id="stats-thumb-${stat_id}-bg" class="dashboard-stats-poster" style="background-image: url(${page('pms_image_proxy', row0['thumb'], row0['rating_key'], 300, 300, 60, '282828', 3, fallback='cover')});"></div>
+                % if first_artwork['cover_blur']:
+                <div id="stats-thumb-${stat_id}-bg" class="dashboard-stats-poster" style="background-image: url(${first_artwork['cover_blur']});"></div>
                 % endif
-                <%
-                    height, fallback = ('450', 'poster')
-                    if stat_id in ('top_music', 'popular_music'):
-                        height, fallback = ('300', 'cover')
-                    elif row0['live']:
-                        height, fallback = ('450', 'poster-live')
-
-                    href = '#'
-                    if row0['rating_key']:
-                        if row0['live']:
-                            href = page('info', row0['rating_key'], row0['guid'], history=True, live=row0['live'])
-                        else:
-                            href = page('info', row0['rating_key'], history=True)
-                %>
-                <a id="stats-thumb-url-${stat_id}" href="${href}" title="${row0['title']}">
-                    <div id="stats-thumb-${stat_id}" class="dashboard-stats-${fallback.split('-')[0]}" style="background-image: url(${page('pms_image_proxy', row0['thumb'], row0['grandparent_rating_key'] or row0['rating_key'], 300, height, fallback=fallback)});"></div>
+                <a id="stats-thumb-url-${stat_id}" href="${first_artwork['href']}" title="${row0['title']}">
+                    <div id="stats-thumb-${stat_id}" class="dashboard-stats-${first_artwork['kind']}" style="background-image: url(${first_artwork['poster']});"></div>
                 </a>
             </div>
             % elif stat_id == 'top_libraries':
@@ -149,25 +156,22 @@ DOCUMENTATION :: END
                     <div class="dashboard-stats-info scoller-content">
                         <ul class="list-unstyled dashboard-stats-info-list">
                             % for row in top_stat['rows']:
-                            <% page = partial(build_page, instance_id=row.get('instance_id')) %>
+                            <%
+                                page = partial(build_page, instance_id=row.get('instance_id'))
+                                artwork = (first_artwork if loop.index == 0 else media_artwork(stat_id, row)) if first_artwork else {}
+                            %>
                             <li class="dashboard-stats-info-item ${'expanded' if loop.index == 0 else ''}" data-stat_id="${stat_id}"
-                                data-rating_key="${row.get('rating_key')}" data-grandparent_rating_key="${row.get('grandparent_rating_key')}" data-guid="${row.get('guid')}" data-title="${row.get('title')}"
+                                data-media-poster="${artwork.get('poster', '')}" data-media-backdrop="${artwork.get('backdrop', '')}"
+                                data-media-cover-blur="${artwork.get('cover_blur', '')}" data-media-href="${artwork.get('href', '')}"
+                                data-title="${row.get('title')}"
                                 data-art="${row.get('art')}" data-thumb="${row.get('thumb')}" data-platform="${row.get('platform_name')}" data-library-type="${row.get('section_type')}"
                                 data-user_id="${row.get('user_id')}" data-user="${row.get('user')}" data-friendly_name="${row.get('friendly_name')}" data-user_thumb="${row.get('user_thumb')}"
                                 data-last_watch="${row.get('last_watch')}" data-started="${row.get('started')}" data-live="${row.get('live')}"
                                 data-library_art="${row.get('library_art', '')}" data-library_thumb="${row.get('library_thumb', '')}" data-instance-id="${row.get('instance_id', '')}">
                                 <div class="sub-list">${loop.index + 1}</div>
                                 <div class="sub-value">
-                                    % if stat_id in ('top_movies', 'popular_movies', 'top_tv', 'popular_tv', 'top_music', 'popular_music', 'last_watched'):
-                                    <%
-                                        href = '#'
-                                        if row['rating_key']:
-                                            if row['live']:
-                                                href = page('info', row['rating_key'], row['guid'], history=True, live=row['live'])
-                                            else:
-                                                href = page('info', row['rating_key'], history=True)
-                                    %>
-                                    <a href="${href}" title="${row['title']}">
+                                    % if artwork:
+                                    <a href="${artwork['href']}" title="${row['title']}">
                                         ${row['title']}
                                     </a>
                                     % elif stat_id == 'top_libraries':

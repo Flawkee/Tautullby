@@ -1588,7 +1588,13 @@ def page(endpoint, *args, instance_id=None, **kwargs):
 
     if instance_id:
         params['instance_id'] = instance_id
-    return endpoint + '?' + urlencode(params)
+    url = endpoint + '?' + urlencode(params)
+    if instance_id or endpoint not in endpoints:
+        return url
+
+    from tautullby import instances
+    # Images embedded in HTML load directly and never pass through the AJAX scope handler.
+    return instances.scoped_url(url)
 
 
 def pms_image_proxy(img=None, rating_key=None, width=None, height=None,

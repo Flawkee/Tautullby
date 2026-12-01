@@ -2,11 +2,14 @@
     import tautullby
     from tautullby.webauth import tautullby_login_disabled
     from tautullby import libraries, users, version
+    from tautullby import instance_web
     from tautullby.helpers import anon_url
     from tautullby.notifiers import BROWSER_NOTIFIERS
 
     has_archived = _session['user_group'] == 'admin' and bool(users.Users().get_archived_user_ids() or
                                                               libraries.Libraries().get_archived_section_ids())
+    server_choices = instance_web.display_instances(_session)
+    selected_server = instance_web.selected() or ''
 %>
 <!doctype html>
 
@@ -16,6 +19,7 @@
     <title>Tautullby - ${title} | ${server_name}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="">
+    <meta name="emby-instance" content="${instance_web.browser_scope()}">
     <meta name="author" content="">
     <meta name="referrer" content="no-referrer">
     <meta name="csrf-token" content="${_csrf_token}">
@@ -117,6 +121,17 @@
                     <% default_logo = http_root + 'images/logo-tautullby-45.png' + cache_param %>
                     <img id="app-brand-logo" src="${branding_logo or default_logo}" data-default-logo="${default_logo}" height="45" alt="Tautullby">
                 </a>
+                % if server_choices:
+                <label class="sr-only" for="emby-instance-selector">Emby instance</label>
+                <select class="form-control emby-instance-selector" id="emby-instance-selector">
+                    % if instance_web.global_admin():
+                    <option value="all" ${'selected' if selected_server == 'all' else ''}>All</option>
+                    % endif
+                    % for server in server_choices:
+                    <option value="${server['id']}" ${'selected' if selected_server == server['id'] else ''}>${server['name']}${' (offline)' if server['online'] is False else ''}</option>
+                    % endfor
+                </select>
+                % endif
             </div>
             <div class="collapse navbar-collapse navbar-right" id="navbar-collapse-1">
                 <ul class="nav navbar-nav">
@@ -286,6 +301,7 @@ ${next.modalIncludes()}
 <script src="${http_root}js/jquery.tripleclick.min.js"></script>
 <script src="${http_root}js/blurhash_pure_js_port.min.js"></script>
 <script src="${http_root}js/script.js${cache_param}"></script>
+<script src="${http_root}js/emby-instances.js${cache_param}"></script>
 <script src="${http_root}js/ajaxNotifications.js"></script>
 <script>
     // Every page sends this with its stats. The browser keeps it across pages.

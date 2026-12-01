@@ -1,0 +1,16 @@
+<section class="table-card-back emby-genre-panel" aria-labelledby="genre-heading">
+    <h3 id="genre-heading">Top Genres</h3>
+    <p>Genres can overlap. Each play and its full watch time count toward each of its genres.</p>
+    <form id="emby-genre-filters" class="form-inline">
+        <label>Last <input class="form-control" name="days" type="number" min="1" max="366" value="30" required> days</label>
+        <label>Metric <select class="form-control" name="metric"><option value="duration">Watch Time</option><option value="plays">Plays</option></select></label>
+        <label>Media type <select class="form-control" name="media_type"><option value="">All types</option><option value="movie">Movies</option><option value="episode">Series</option><option value="track">Music</option></select></label>
+        <label id="genre-library-filter" hidden>Library <select class="form-control" name="section_id"><option value="">All libraries</option></select></label>
+        <label id="genre-viewer-filter" hidden>Viewer <select class="form-control" name="user_id"><option value="">All viewers</option></select></label>
+        <label id="genre-device-filter" hidden>Device <select class="form-control" name="device"><option value="">All devices</option></select></label>
+        <button class="btn btn-dark" type="submit">Apply</button>
+    </form>
+    <p id="emby-genre-status" role="status"></p>
+    <ol id="emby-genre-list" class="list-unstyled"></ol>
+</section>
+<script src="${http_root}js/emby-genres.js${cache_param}" defer></script>

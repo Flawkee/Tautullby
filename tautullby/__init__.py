@@ -49,7 +49,7 @@ from tautullby import newsletter_handler
 from tautullby import newsletter_delivery
 from tautullby import notification_handler
 from tautullby import notifiers
-from tautullby import migration
+from tautullby import migration, instance_backup, instances, emby_analytics
 from tautullby import emby_accounts
 from tautullby import users
 from tautullby import versioncheck
@@ -80,6 +80,8 @@ SNAP = False
 SNAP_MIGRATE = False
 FLATPAK = False
 FROZEN = False
+
+app = sys.modules[__name__]
 
 SCHED = None
 SCHED_LOCK = threading.Lock()
@@ -416,28 +418,36 @@ def initialize_scheduler():
     Start the scheduled background tasks. Re-schedule if interval settings changed.
     """
 
-    with SCHED_LOCK:
+    with app.SCHED_LOCK:
+        if app.SCHED is None:
+            return
 
         # Check if scheduler should be started
-        start_jobs = not len(SCHED.get_jobs())
+        start_jobs = not len(app.SCHED.get_jobs())
 
         # Update check
-        github_hours = CONFIG.CHECK_GITHUB_INTERVAL if CONFIG.CHECK_GITHUB_INTERVAL and CONFIG.CHECK_GITHUB else 0
-        pms_update_check_hours = CONFIG.PMS_UPDATE_CHECK_INTERVAL if 1 <= CONFIG.PMS_UPDATE_CHECK_INTERVAL else 24
+        github_hours = app.CONFIG.CHECK_GITHUB_INTERVAL if app.CONFIG.CHECK_GITHUB_INTERVAL and app.CONFIG.CHECK_GITHUB else 0
+        pms_update_check_hours = app.CONFIG.PMS_UPDATE_CHECK_INTERVAL if 1 <= app.CONFIG.PMS_UPDATE_CHECK_INTERVAL else 24
 
-        schedule_job(versioncheck.check_update, 'Check GitHub for updates',
+        if not instances.secondary():
+            schedule_job(versioncheck.check_update, 'Check GitHub for updates',
                      hours=github_hours, minutes=0, seconds=0, args=(True, True))
 
-        backup_hours = CONFIG.BACKUP_INTERVAL if 1 <= CONFIG.BACKUP_INTERVAL <= 24 else 6
+        backup_hours = app.CONFIG.BACKUP_INTERVAL if 1 <= app.CONFIG.BACKUP_INTERVAL <= 24 else 6
 
         schedule_job(database.optimize_db, 'Optimize Tautullby database',
                      hours=24, minutes=0, seconds=0)
         schedule_job(database.make_backup, 'Backup Tautullby database',
                      hours=backup_hours, minutes=0, seconds=0, args=(True, True))
-        schedule_job(config.make_backup, 'Backup Tautullby config',
+        if not instances.secondary():
+            schedule_job(config.make_backup, 'Backup Tautullby config',
                      hours=backup_hours, minutes=0, seconds=0, args=(True, True))
+            if instances.registry:
+                schedule_job(instance_backup.scheduled, 'Backup the Tautullby installation',
+                             hours=backup_hours, minutes=0, seconds=0)
 
-        monitor_enabled = bool(CONFIG.FIRST_RUN_COMPLETE and CONFIG.PMS_IP and CONFIG.PMS_TOKEN)
+        monitor_enabled = bool(app.CONFIG.FIRST_RUN_COMPLETE and app.CONFIG.PMS_IP and app.CONFIG.PMS_TOKEN
+                               and (not instances.current() or instances.current().enabled))
         schedule_job(activity_pinger.check_active_sessions, 'Check active playback sessions',
                      hours=0, minutes=0, seconds=10 * monitor_enabled)
         schedule_job(activity_pinger.check_recently_added, 'Check recently added media',
@@ -445,16 +455,16 @@ def initialize_scheduler():
         schedule_job(activity_pinger.check_remote_access, 'Check media server remote access',
                      hours=0, minutes=2 * monitor_enabled, seconds=0)
 
-        if EMBY_SERVER_UP and monitor_enabled:
+        if app.EMBY_SERVER_UP and monitor_enabled:
             schedule_job(emby_accounts.get_server_resources, 'Refresh Emby server URLs',
-                         hours=12 * (not bool(CONFIG.PMS_URL_MANUAL)), minutes=0, seconds=0)
+                         hours=12 * (not bool(app.CONFIG.PMS_URL_MANUAL)), minutes=0, seconds=0)
 
             schedule_job(activity_pinger.check_server_updates, 'Check for Emby updates',
-                         hours=pms_update_check_hours * bool(CONFIG.MONITOR_PMS_UPDATES), minutes=0, seconds=0)
+                         hours=pms_update_check_hours * bool(app.CONFIG.MONITOR_PMS_UPDATES), minutes=0, seconds=0)
 
             # Refresh the users list and libraries list
-            user_hours = CONFIG.REFRESH_USERS_INTERVAL if 1 <= CONFIG.REFRESH_USERS_INTERVAL <= 24 else 12
-            library_hours = CONFIG.REFRESH_LIBRARIES_INTERVAL if 1 <= CONFIG.REFRESH_LIBRARIES_INTERVAL <= 24 else 12
+            user_hours = app.CONFIG.REFRESH_USERS_INTERVAL if 1 <= app.CONFIG.REFRESH_USERS_INTERVAL <= 24 else 12
+            library_hours = app.CONFIG.REFRESH_LIBRARIES_INTERVAL if 1 <= app.CONFIG.REFRESH_LIBRARIES_INTERVAL <= 24 else 12
 
             schedule_job(users.refresh_users, 'Refresh users list',
                          hours=user_hours, minutes=0, seconds=0)
@@ -462,9 +472,9 @@ def initialize_scheduler():
                          hours=library_hours, minutes=0, seconds=0)
 
             schedule_job(activity_pinger.connect_server, 'Check for server response',
-                         hours=0, minutes=0, seconds=30 * (not WS_CONNECTED), args=(False,))
+                         hours=0, minutes=0, seconds=30 * (not app.WS_CONNECTED), args=(False,))
             schedule_job(web_socket.send_ping, 'Websocket ping',
-                         hours=0, minutes=0, seconds=10 * bool(WS_CONNECTED and CONFIG.WEBSOCKET_MONITOR_PING_PONG))
+                         hours=0, minutes=0, seconds=10 * bool(app.WS_CONNECTED and app.CONFIG.WEBSOCKET_MONITOR_PING_PONG))
 
             schedule_job(emby_accounts.notify_token_expired, 'Check Emby API key',
                          hours=1, minutes=0, seconds=0)
@@ -491,16 +501,19 @@ def initialize_scheduler():
             schedule_job(emby_accounts.notify_token_expired, 'Check Emby API key',
                          hours=0, minutes=0, seconds=0)
 
+        schedule_job(emby_analytics.refresh_items, "Refresh watched media identities",
+                     hours=12 * monitor_enabled)
+
         # Start scheduler
-        if start_jobs and len(SCHED.get_jobs()):
+        if start_jobs and len(app.SCHED.get_jobs()):
             try:
-                SCHED.start()
+                app.SCHED.start()
             except Exception as e:
                 logger.exception("Failed to start the scheduler: %s", e)
 
 
 def emby_accounts_token_is_bad():
-    return bool(EMBY_ACCOUNTS_BAD_TOKEN) and EMBY_ACCOUNTS_BAD_TOKEN == CONFIG.PMS_TOKEN
+    return bool(app.EMBY_ACCOUNTS_BAD_TOKEN) and app.EMBY_ACCOUNTS_BAD_TOKEN == app.CONFIG.PMS_TOKEN
 
 
 def schedule_job(func, name, hours=0, minutes=0, seconds=0, args=None):
@@ -511,68 +524,103 @@ def schedule_job(func, name, hours=0, minutes=0, seconds=0, args=None):
 
     """
 
-    job = SCHED.get_job(name)
+    job = app.SCHED.get_job(name)
     if job:
         if hours == 0 and minutes == 0 and seconds == 0:
-            SCHED.remove_job(name)
+            app.SCHED.remove_job(name)
             logger.info("Removed background task: %s", name)
         elif job.trigger.interval != timedelta(hours=hours, minutes=minutes, seconds=seconds):
-            SCHED.reschedule_job(
+            app.SCHED.reschedule_job(
                 name, trigger=IntervalTrigger(
                     hours=hours, minutes=minutes, seconds=seconds, timezone=timezone.utc),
-                args=args)
+                )
             logger.info("Re-scheduled background task: %s", name)
     elif hours > 0 or minutes > 0 or seconds > 0:
-        SCHED.add_job(
-            func, id=name, trigger=IntervalTrigger(
+        app.SCHED.add_job(
+            instances.bind(func), id=name, trigger=IntervalTrigger(
                 hours=hours, minutes=minutes, seconds=seconds, timezone=timezone.utc),
             args=args, misfire_grace_time=None)
         logger.info("Scheduled background task: %s", name)
 
 
+def start_instance(item=None):
+    with instances.scope(item):
+        if item is not None and item.started:
+            return
+        if item is not None and not item.enabled:
+            if item.primary and app.SCHED is None:
+                app.SCHED = BackgroundScheduler(timezone=timezone.utc)
+                initialize_scheduler()
+            return
+        if instances.secondary():
+            dbcheck(item.db)
+        if app.SCHED and app.SCHED.running:
+            app.SCHED.shutdown(wait=False)
+        app.SCHED = BackgroundScheduler(timezone=timezone.utc)
+        activity_handler.reset_scheduler(BackgroundScheduler(timezone=timezone.utc))
+        newsletter_handler.reset_scheduler(BackgroundScheduler(timezone=timezone.utc))
+
+        activity_handler.scheduler().start()
+        notification_handler.start_threads(num_threads=app.CONFIG.NOTIFICATION_THREADS)
+        newsletter_handler.start_thread()
+        newsletter_handler.scheduler().start()
+        newsletter_handler.schedule_newsletters()
+        exporter.cancel_exports()
+        if item:
+            item.started = True
+        threading.Thread(target=instances.bind(startup_refresh),
+                         name='startup-refresh', daemon=True).start()
+
+
+def stop_instance(item):
+    with instances.scope(item):
+        with app.SCHED_LOCK:
+            if app.SCHED and app.SCHED.running:
+                app.SCHED.shutdown(wait=False)
+            app.SCHED = None
+        if item.started:
+            web_socket.shutdown()
+            for scheduler in (activity_handler.scheduler(), newsletter_handler.scheduler()):
+                if scheduler and scheduler.running:
+                    scheduler.shutdown(wait=False)
+            previous_queue = app.NOTIFY_QUEUE
+            app.NOTIFY_QUEUE = queue.Queue()
+            for _ in range(app.CONFIG.NOTIFICATION_THREADS):
+                previous_queue.put(None)
+            newsletter_handler.stop_thread()
+        app.EMBY_SERVER_UP = None
+        item.started = False
+
+
 def start():
     global _STARTED
-
     if _INITIALIZED:
         logger.filter_usernames()
-
-        global SCHED
-        SCHED = BackgroundScheduler(timezone=timezone.utc)
-        activity_handler.ACTIVITY_SCHED = BackgroundScheduler(timezone=timezone.utc)
-        newsletter_handler.NEWSLETTER_SCHED = BackgroundScheduler(timezone=timezone.utc)
-
-        # Start the scheduler for stale stream callbacks
-        activity_handler.ACTIVITY_SCHED.start()
-
-        # Start background notification thread
-        notification_handler.start_threads(num_threads=CONFIG.NOTIFICATION_THREADS)
         notifiers.check_browser_enabled()
-
-        # Start background newsletter thread
-        newsletter_handler.start_thread()
-
-        # Schedule newsletters
-        newsletter_handler.NEWSLETTER_SCHED.start()
-        newsletter_handler.schedule_newsletters()
-
-        # Cancel processing exports
-        exporter.cancel_exports()
-
         _STARTED = True
-        threading.Thread(target=startup_refresh, name="startup-refresh").start()
+        if instances.registry:
+            for item in instances.registry.registered():
+                start_instance(item)
+        else:
+            start_instance()
 
 
 def startup_refresh():
+    if instances.current() and not instances.current().enabled:
+        return
+    if app.CONFIG.PMS_TOKEN and not emby_accounts.matches_instance(emby_accounts.EmbyAccounts()):
+        initialize_scheduler()
+        return
     # Check token hasn't expired
-    if CONFIG.PMS_TOKEN:
+    if app.CONFIG.PMS_TOKEN:
         emby_accounts.notify_token_expired()
 
     # Get the real PMS urls for SSL and remote access
-    if CONFIG.PMS_TOKEN and CONFIG.PMS_IP and CONFIG.PMS_PORT:
+    if app.CONFIG.PMS_TOKEN and app.CONFIG.PMS_IP and app.CONFIG.PMS_PORT:
         emby_accounts.get_server_resources()
 
     # Connect server after server resource is refreshed
-    if CONFIG.FIRST_RUN_COMPLETE:
+    if app.CONFIG.FIRST_RUN_COMPLETE:
         activity_pinger.check_recently_added()
         activity_pinger.connect_server(log=True, startup=True)
     else:
@@ -580,12 +628,15 @@ def startup_refresh():
 
 
     # Refresh the users list on startup
-    if CONFIG.PMS_TOKEN and CONFIG.REFRESH_USERS_ON_STARTUP:
+    if app.CONFIG.PMS_TOKEN and app.CONFIG.REFRESH_USERS_ON_STARTUP:
         users.refresh_users()
 
     # Refresh the libraries list on startup
-    if CONFIG.PMS_IP and CONFIG.PMS_TOKEN and CONFIG.REFRESH_LIBRARIES_ON_STARTUP:
+    if app.CONFIG.PMS_IP and app.CONFIG.PMS_TOKEN and app.CONFIG.REFRESH_LIBRARIES_ON_STARTUP:
         libraries.refresh_libraries()
+
+    if app.CONFIG.PMS_TOKEN and app.EMBY_SERVER_UP:
+        emby_analytics.refresh_items()
 
 
 def sig_handler(signum=None, frame=None):
@@ -594,10 +645,10 @@ def sig_handler(signum=None, frame=None):
         shutdown()
 
 
-def dbcheck():
+def dbcheck(filename=None):
     logger.info("Checking if the database upgrades are required...")
 
-    conn_db = sqlite3.connect(DB_FILE)
+    conn_db = sqlite3.connect(filename or app.DB_FILE)
     with conn_db:
         conn_db.execute("BEGIN")
         migration.normalize_database(conn_db)
@@ -721,6 +772,13 @@ def dbcheck():
         "allow_guest INTEGER DEFAULT 0, user_token TEXT, server_token TEXT, shared_libraries TEXT, "
         "filter_all TEXT, filter_movies TEXT, filter_tv TEXT, filter_music TEXT, filter_photos TEXT)"
     )
+
+    user_columns = {row[1] for row in c_db.execute('PRAGMA table_info(users)')}
+    for column in ('connect_account_id', 'emby_native_id'):
+        if column not in user_columns:
+            c_db.execute(f'ALTER TABLE users ADD COLUMN {column} TEXT')
+    c_db.execute('CREATE TABLE IF NOT EXISTS emby_item_identity ('
+                 'item_id TEXT PRIMARY KEY, provider_ids TEXT NOT NULL, genres TEXT)')
 
     # library_sections table :: This table keeps record of the servers library sections
     c_db.execute(
@@ -2929,19 +2987,18 @@ def dbcheck():
 def shutdown(restart=False, update=False, checkout=False, reset=False, factory=False):
     webstart.stop()
 
-    # Shutdown the websocket connection
-    if WEBSOCKET:
-        web_socket.shutdown()
-
-    if SCHED.running:
-        SCHED.shutdown(wait=False)
-    if activity_handler.ACTIVITY_SCHED.running:
-        activity_handler.ACTIVITY_SCHED.shutdown(wait=False)
-
-    # Stop the notification threads
-    for i in range(CONFIG.NOTIFICATION_THREADS):
-        NOTIFY_QUEUE.put(None)
-    newsletter_handler.NEWSLETTER_QUEUE.put(None)
+    if instances.registry:
+        for item in instances.registry.registered():
+            stop_instance(item)
+    else:
+        if WEBSOCKET:
+            web_socket.shutdown()
+        for scheduler in (SCHED, activity_handler.scheduler(), newsletter_handler.scheduler()):
+            if scheduler and scheduler.running:
+                scheduler.shutdown(wait=False)
+        for _ in range(CONFIG.NOTIFICATION_THREADS):
+            NOTIFY_QUEUE.put(None)
+        newsletter_handler.stop_thread()
 
     CONFIG.write()
 

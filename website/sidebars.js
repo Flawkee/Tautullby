@@ -8,6 +8,7 @@ module.exports = {
     'index',
     'installation',
     'administration',
+    'emby-instances',
     'newsletters',
     separator,
     'asking-for-support',

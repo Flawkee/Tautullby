@@ -1,0 +1,163 @@
+"""Recorded playback analytics, shared by graphs and private recaps."""
+
+from collections import defaultdict
+import json
+import unicodedata
+
+from tautullby import database, instances, newsletter_reporting, session
+
+
+def history_rows(start, end, media_type='', section_id='', user_id='', device=''):
+    filters = ['h.started < ?', 'h.stopped > ?', 'COALESCE(h.live, 0) = 0',
+               'COALESCE(u.is_archived, 0) = 0', 'COALESCE(u.deleted_user, 0) = 0',
+               'COALESCE(l.is_archived, 0) = 0', 'COALESCE(l.deleted_section, 0) = 0']
+    current = instances.current()
+    import tautullby
+    args = [tautullby.CONFIG.PMS_IDENTIFIER, end, start]
+    if media_type == 'series':
+        media_type = 'episode'
+    own_user = session.get_session_user_id()
+    if own_user:
+        filters.append('h.user_id = ?')
+        args.append(own_user)
+    for column, value in (('h.media_type', media_type), ('h.section_id', section_id),
+                          ('h.user_id', user_id), ('h.player', device)):
+        if value not in ('', None):
+            filters.append(f'{column} = ?')
+            args.append(value)
+    rows = database.MonitorDatabase().select(
+        'SELECT h.id, h.reference_id, h.rating_key, h.grandparent_rating_key, h.media_type, '
+        'h.user_id, h.user, h.player, h.section_id, h.started, h.stopped, h.paused_counter, '
+        'm.title, m.grandparent_title, m.genres, m.thumb, m.grandparent_thumb, '
+        'COALESCE(grouping.provider_ids, "[]") AS provider_ids, grouping.genres AS series_genres, '
+        'u.connect_account_id '
+        'FROM session_history h JOIN session_history_metadata m ON m.id = h.id '
+        'LEFT JOIN users u ON u.user_id = h.user_id '
+        'LEFT JOIN library_sections l ON l.section_id = h.section_id AND l.server_id = ? '
+        'LEFT JOIN emby_item_identity grouping ON grouping.item_id = CASE '
+        'WHEN h.media_type = \'episode\' THEN h.grandparent_rating_key ELSE h.rating_key END '
+        'WHERE ' + ' AND '.join(filters), args)
+    if current:
+        for row in rows:
+            row['instance_id'], row['instance_name'] = current.id, current.name
+    return rows
+
+
+def _play_id(row):
+    return (row.get('instance_id'), row['user_id'], row['rating_key'], row.get('reference_id') or row['id'])
+
+
+def genres(rows, start, end, limit=10, metric='duration'):
+    categories = defaultdict(lambda: {'label': '', 'seconds': 0.0, 'plays': set()})
+    for row in rows:
+        seconds = newsletter_reporting._viewing_seconds(row, start, end)
+        if not seconds:
+            continue
+        tags = row.get('genres') or (row.get('series_genres') if row['media_type'] == 'episode' else '') or ''
+        tags = {normalized.casefold(): normalized for value in tags.split(';')
+                if (normalized := unicodedata.normalize('NFC', value.strip()))}
+        for key, label in (tags or {'': 'Untagged'}).items():
+            category = categories[key]
+            category['label'] = min(category['label'] or label, label)
+            category['seconds'] += seconds
+            if start < row['stopped'] <= end:
+                category['plays'].add(_play_id(row))
+    result = [{'label': value['label'], 'seconds': round(value['seconds']), 'plays': len(value['plays'])}
+              for value in categories.values()]
+    field = 'plays' if metric == 'plays' else 'seconds'
+    return sorted(result, key=lambda row: (-row[field], row['label'].casefold()))[:limit]
+
+
+def viewer_id(row):
+    return (('connect', row['connect_account_id']) if row.get('connect_account_id')
+            else ('instance', row.get('instance_id'), row['user_id']))
+
+
+def rankings(rows, start, end, metric='plays', limit=10):
+    copies = {}
+    for row in rows:
+        media_type = row['media_type']
+        if media_type not in ('movie', 'episode'):
+            continue
+        rating_key = row['grandparent_rating_key'] if media_type == 'episode' else row['rating_key']
+        if not rating_key:
+            continue
+        kind = 'series' if media_type == 'episode' else 'movie'
+        key = (row.get('instance_id'), kind, str(rating_key))
+        if key not in copies:
+            copies[key] = {'title': row['grandparent_title'] if kind == 'series' else row['title'], 'type': kind,
+                           'copies': [{ 'instance_id': key[0], 'instance_name': row.get('instance_name'),
+                                        'rating_key': rating_key }], 'seconds': 0.0, 'plays': set(),
+                           'viewers': set(), 'providers': {tuple(entry) for entry in json.loads(row['provider_ids'])}}
+        item = copies[key]
+        seconds = newsletter_reporting._viewing_seconds(row, start, end)
+        item['seconds'] += seconds
+        if seconds:
+            item['viewers'].add(viewer_id(row))
+        if seconds and start < row['stopped'] <= end:
+            item['plays'].add(_play_id(row))
+
+    groups = defaultdict(set)
+    for key, item in copies.items():
+        for provider in item['providers']:
+            groups[(key[1], *provider)].add(key)
+
+    remaining = set(copies)
+    output = []
+    while remaining:
+        key = min(remaining)
+        component = {key}
+        pending = [key]
+        while pending:
+            related = set().union(*(groups[(key[1], *provider)] for provider in copies[pending.pop()]['providers']))
+            pending.extend(related - component)
+            component.update(related)
+        remaining.difference_update(component)
+        ids = defaultdict(set)
+        for member in component:
+            for provider, identifier in copies[member]['providers']:
+                ids[provider].add(identifier)
+        families = [{member} for member in sorted(component)] if any(len(values) > 1 for values in ids.values()) else [component]
+        for family in families:
+            items = [copies[member] for member in sorted(family)]
+            output.append({'title': items[0]['title'], 'type': items[0]['type'],
+                           'seconds': round(sum(item['seconds'] for item in items)),
+                           'plays': len(set().union(*(item['plays'] for item in items))),
+                           'viewers': len(set().union(*(item['viewers'] for item in items))),
+                           'copies': [copy for item in items for copy in item['copies']]})
+    field = 'plays' if metric == 'plays' else 'seconds'
+    return {kind: sorted((row for row in output if row['type'] == kind),
+                         key=lambda row: (-row[field], (row['title'] or '').casefold()))[:limit]
+            for kind in ('movie', 'series')}
+
+
+def remember_items(client, keys):
+    keys = list(dict.fromkeys(str(key) for key in keys if key))
+    if not keys:
+        return
+    db = database.MonitorDatabase()
+    for offset in range(0, len(keys), 100):
+        result = client._get('/Items', Ids=','.join(keys[offset:offset + 100]), Recursive='true',
+                             Fields='ProviderIds,Genres')
+        if not isinstance(result, dict):
+            continue
+        with db.transaction():
+            for item in result.get('Items', []):
+                if not item.get('Id') or item.get('Type') not in ('Movie', 'Series'):
+                    continue
+                providers = sorted((name.casefold(), str(value).strip().casefold())
+                                   for name, value in (item.get('ProviderIds') or {}).items()
+                                   if name.casefold() in ('imdb', 'tmdb', 'tvdb') and value)
+                db.upsert('emby_item_identity', {'provider_ids': json.dumps(providers),
+                                                'genres': ';'.join(item.get('Genres') or [])},
+                          {'item_id': str(item['Id'])})
+
+
+def refresh_items():
+    from tautullby.emby import EmbyClient
+
+    client = EmbyClient()
+    db = database.MonitorDatabase()
+    keys = db.select("SELECT DISTINCT CASE WHEN media_type = 'episode' THEN grandparent_rating_key "
+                     "ELSE rating_key END AS item_id FROM session_history WHERE media_type IN ('movie', 'episode')")
+    remember_items(client, [row['item_id'] for row in keys])

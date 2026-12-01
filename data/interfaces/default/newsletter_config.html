@@ -852,6 +852,7 @@
             newsletter_id: $('#newsletter_id').val(),
             user_id: $('#newsletter_preview_user').val() || ''
         });
+        previewUrl = window.embyScopedUrl(previewUrl);
         doAjaxCall('set_newsletter_config', $(this), 'tabs', true, false, function (jqXHR) {
             if (newsletterSaved(jqXHR)) {
                 preview.location.href = previewUrl;

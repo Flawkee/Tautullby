@@ -25,6 +25,7 @@ from apscheduler.triggers.cron import CronTrigger
 from email.utils import make_msgid
 
 import tautullby
+from tautullby import instances
 from tautullby import database
 from tautullby import helpers
 from tautullby import logger
@@ -35,19 +36,38 @@ NEWSLETTER_SCHED = None
 NEWSLETTER_QUEUE = queue.Queue()
 
 
-def process_queue():
+def scheduler():
+    return instances.scoped_value('newsletter_scheduler', NEWSLETTER_SCHED, lambda: None)
+
+
+def reset_scheduler(value):
+    global NEWSLETTER_SCHED
+    if instances.secondary():
+        instances.current().runtime['newsletter_scheduler'] = value
+    else:
+        NEWSLETTER_SCHED = value
+
+
+def delivery_queue():
+    return instances.scoped_value('newsletter_queue', NEWSLETTER_QUEUE, queue.Queue)
+
+
+def process_queue(pending=None):
+    if pending is None:
+        pending = delivery_queue()
     while True:
-        params = NEWSLETTER_QUEUE.get()
+        params = pending.get()
 
         if params is None:
+            pending.task_done()
             break
-        elif params:
+        elif params and pending is delivery_queue():
             try:
                 notify(**params)
             except Exception as e:
                 logger.exception("Tautullby NewsletterHandler :: Newsletter thread exception: %s" % e)
 
-        NEWSLETTER_QUEUE.task_done()
+        pending.task_done()
 
     logger.info("Tautullby NewsletterHandler :: Newsletter thread exiting...")
 
@@ -56,12 +76,24 @@ def start_thread():
     # Newsletters build on their own worker so a long newsletter render
     # cannot stall playback notifications behind it
     logger.info("Tautullby NewsletterHandler :: Starting background newsletter handler thread.")
-    thread = threading.Thread(target=process_queue)
+    thread = threading.Thread(target=instances.bind(process_queue), args=(delivery_queue(),))
     thread.daemon = True
     thread.start()
 
 
+def stop_thread():
+    global NEWSLETTER_QUEUE
+    previous = delivery_queue()
+    if instances.secondary():
+        instances.current().runtime['newsletter_queue'] = queue.Queue()
+    else:
+        NEWSLETTER_QUEUE = queue.Queue()
+    previous.put(None)
+
+
 def add_newsletter_each(newsletter_id=None, notify_action=None, **kwargs):
+    if instances.current() and not instances.current().enabled:
+        return
     if not notify_action:
         logger.warn("Tautullby NewsletterHandler :: Notify called but no action received.")
         return
@@ -70,7 +102,7 @@ def add_newsletter_each(newsletter_id=None, notify_action=None, **kwargs):
             'newsletter_id': newsletter_id,
             'notify_action': notify_action}
     data.update(kwargs)
-    NEWSLETTER_QUEUE.put(data)
+    delivery_queue().put(data)
 
 
 def schedule_newsletters(newsletter_id=None):
@@ -105,13 +137,13 @@ def schedule_newsletter_job(newsletter_job_id, name='', func=None, remove_job=Fa
         # apscheduler day_of_week uses 0-6 = mon-sun
         values[4] = str((int(values[4]) - 1) % 7) if values[4].isdigit() else values[4]
 
-    if NEWSLETTER_SCHED.get_job(newsletter_job_id):
+    if scheduler().get_job(newsletter_job_id):
         if remove_job:
-            NEWSLETTER_SCHED.remove_job(newsletter_job_id)
+            scheduler().remove_job(newsletter_job_id)
             logger.info("Tautullby NewsletterHandler :: Removed scheduled newsletter: %s" % name)
         else:
             try:
-                NEWSLETTER_SCHED.reschedule_job(
+                scheduler().reschedule_job(
                     newsletter_job_id, args=args, trigger=CronTrigger(
                         minute=values[0], hour=values[1], day=values[2], month=values[3], day_of_week=values[4],
                         timezone=timezone or tautullby.SYS_TIMEZONE
@@ -122,8 +154,8 @@ def schedule_newsletter_job(newsletter_job_id, name='', func=None, remove_job=Fa
                 logger.error("Tautullby NewsletterHandler :: Failed to re-schedule newsletter: %s" % e)
     elif not remove_job:
         try:
-            NEWSLETTER_SCHED.add_job(
-                func, args=args, id=newsletter_job_id, trigger=CronTrigger(
+            scheduler().add_job(
+                instances.bind(func), args=args, id=newsletter_job_id, trigger=CronTrigger(
                     minute=values[0], hour=values[1], day=values[2], month=values[3], day_of_week=values[4],
                     timezone=timezone or tautullby.SYS_TIMEZONE
                 ),
@@ -135,6 +167,8 @@ def schedule_newsletter_job(newsletter_job_id, name='', func=None, remove_job=Fa
 
 
 def notify(newsletter_id=None, notify_action=None, **kwargs):
+    if instances.current() and not instances.current().enabled:
+        return False
     logger.info("Tautullby NewsletterHandler :: Preparing newsletter for newsletter_id %s." % newsletter_id)
 
     newsletter_config = newsletters.get_newsletter_config(newsletter_id=newsletter_id)

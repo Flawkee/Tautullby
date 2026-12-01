@@ -1860,4 +1860,7 @@ def base64str(text):
 
 
 def hash_pms_uuid():
-    return hashlib.sha256(tautullby.CONFIG.PMS_UUID.encode()).hexdigest()[:10]
+    from tautullby import instances
+
+    config = instances.registry.app if instances.registry else tautullby.CONFIG
+    return hashlib.sha256(config.PMS_UUID.encode()).hexdigest()[:10]

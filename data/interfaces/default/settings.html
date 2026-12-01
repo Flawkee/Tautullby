@@ -35,7 +35,7 @@
         <div class="col-md-12">
             <div class='card-back-full'>
                 <div class="header-bar">
-                    <span><i class="fa fa-cogs"></i> Settings</span>
+                    <span><i class="fa fa-cogs"></i> ${'Application Settings' if settings_mode == 'app' else 'Settings · ' + server_name if settings_mode == 'instance' else 'Settings'}</span>
                 </div>
                 <div class="button-bar">
                     % if config['show_advanced_settings'] == 1:
@@ -43,11 +43,15 @@
                     % else:
                     <button id="menu_link_show_advanced_settings" class="btn btn-dark"><i class="fa fa-wrench"></i> Show Advanced</button>
                     % endif
+                    % if global_admin and settings_mode != 'instance':
                     % if config['check_github']:
                     <button id="menu_link_update_check" class="btn btn-dark"><i class="fa fa-arrow-alt-circle-up"></i> Check for Updates</button>
                     % endif
                     <button id="menu_link_restart" class="btn btn-dark"><i class="fa fa-refresh"></i> Restart</button>
                     <button id="menu_link_shutdown" class="btn btn-dark"><i class="fa fa-power-off"></i> Shutdown</button>
+                    % elif global_admin:
+                    <a class="btn btn-dark" href="settings?instance_id=all">Application Settings</a>
+                    % endif
                 </div>
             </div>
         </div>
@@ -56,16 +60,23 @@
         <!-- Nav tabs -->
         <div class="col-md-3">
             <ul class="nav-settings list-unstyled" role="tablist">
+                % if emby_registry:
+                <li><a href="emby_instances">Emby Instances</a></li>
+                % endif
                 <li role="presentation" class="active"><a id="nav-help_info" href="#tabs-help_info" aria-controls="tabs-help_info" role="tab" data-toggle="tab">Help & Info</a></li>
                 <li role="presentation"><a id="nav-tabs-general" href="#tabs-general" aria-controls="tabs-general" role="tab" data-toggle="tab">General</a></li>
                 <li role="presentation"><a id="nav-tabs-homepage" href="#tabs-homepage" aria-controls="tabs-homepage" role="tab" data-toggle="tab">Homepage</a></li>
                 <li role="presentation"><a id="nav-tabs-web_interface" href="#tabs-web_interface" aria-controls="tabs-web_interface" role="tab" data-toggle="tab">Web Interface</a></li>
+                % if settings_mode != 'app':
                 <li role="presentation"><a id="nav-tabs-emby_media_server" href="#tabs-emby_media_server" aria-controls="tabs-emby_media_server" role="tab" data-toggle="tab">Emby Server</a></li>
                 <li role="presentation"><a id="nav-tabs-notifications" href="#tabs-notifications" aria-controls="tabs-notifications" role="tab" data-toggle="tab">Notifications & Newsletters</a></li>
                 <li role="presentation"><a id="nav-tabs-notification_agents" href="#tabs-notification_agents" aria-controls="tabs-notification_agents" role="tab" data-toggle="tab">Notification Agents</a></li>
                 <li role="presentation"><a id="nav-tabs-newsletter_agents" href="#tabs-newsletter_agents" aria-controls="tabs-newsletter_agents" role="tab" data-toggle="tab">Newsletter Agents</a></li>
+                % endif
+                % if settings_mode != 'instance':
                 <li role="presentation"><a id="nav-tabs-3rd_party_apis" href="#tabs-3rd_party_apis" aria-controls="tabs-3rd_party_apis" role="tab" data-toggle="tab">3rd Party APIs</a></li>
                 <li role="presentation"><a id="nav-tabs-import_backups" href="#tabs-import_backups" aria-controls="tabs-import_backups" role="tab" data-toggle="tab">Import & Backups</a></li>
+                % endif
             </ul>
         </div>
         <div class="col-md-9">
@@ -2320,6 +2331,13 @@ $(document).ready(function() {
     }
 
     var configForm = $("#configUpdate");
+    % if settings_mode != 'legacy':
+    const instanceFields = new Set(${json_dumps_for_html(emby_settings) | n});
+    configForm.find(':input[name]').each(function () {
+        const name = this.name.startsWith('use_') ? this.name.slice(4) : this.name;
+        if (instanceFields.has(name) !== ${'true' if settings_mode == 'instance' else 'false'}) this.disabled = true;
+    });
+    % endif
     configForm.change(function () {
         settingsChanged = true;
     });

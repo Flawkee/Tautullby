@@ -26,6 +26,7 @@ import threading
 import traceback
 
 import tautullby
+from tautullby import instances
 from tautullby import helpers, users
 from tautullby.config import _BLACKLIST_KEYS, _WHITELIST_KEYS
 
@@ -266,6 +267,34 @@ class EmbyTokenFilter(RegexFilter):
         return text.replace(token, 16 * '*')
 
 
+class InstanceLogFile(handlers.RotatingFileHandler):
+    def __init__(self, *args, **kwargs):
+        self.instance_files = {}
+        super().__init__(*args, **kwargs)
+
+    def emit(self, record):
+        if not instances.secondary():
+            return super().emit(record)
+        item = instances.current()
+        target = self.instance_files.get(item.id)
+        if target is None:
+            target = handlers.RotatingFileHandler(
+                os.path.join(item.config.LOG_DIR, os.path.basename(self.baseFilename)),
+                maxBytes=self.maxBytes, backupCount=self.backupCount, encoding='utf-8', delay=True)
+            target.setFormatter(self.formatter)
+            self.instance_files[item.id] = target
+        try:
+            target.handle(record)
+        except OSError:
+            self.handleError(record)
+
+    def close(self):
+        for target in self.instance_files.values():
+            target.close()
+        self.instance_files.clear()
+        super().close()
+
+
 def initLogger(console=False, log_dir=False, verbose=False):
     """
     Setup logging for Tautullby. It uses the logger instance with the name
@@ -312,7 +341,7 @@ def initLogger(console=False, log_dir=False, verbose=False):
 
         # Main Tautullby logger
         filename = os.path.join(log_dir, FILENAME)
-        file_handler = handlers.RotatingFileHandler(filename, maxBytes=MAX_SIZE, backupCount=MAX_FILES, encoding='utf-8')
+        file_handler = InstanceLogFile(filename, maxBytes=MAX_SIZE, backupCount=MAX_FILES, encoding='utf-8')
         file_handler.setLevel(logging.DEBUG)
         file_handler.setFormatter(file_formatter)
 
@@ -321,7 +350,7 @@ def initLogger(console=False, log_dir=False, verbose=False):
 
         # Tautullby API logger
         filename = os.path.join(log_dir, FILENAME_API)
-        file_handler = handlers.RotatingFileHandler(filename, maxBytes=MAX_SIZE, backupCount=MAX_FILES, encoding='utf-8')
+        file_handler = InstanceLogFile(filename, maxBytes=MAX_SIZE, backupCount=MAX_FILES, encoding='utf-8')
         file_handler.setLevel(logging.DEBUG)
         file_handler.setFormatter(file_formatter)
 
@@ -329,7 +358,7 @@ def initLogger(console=False, log_dir=False, verbose=False):
 
         # Tautullby websocket logger
         filename = os.path.join(log_dir, FILENAME_EMBY_WEBSOCKET)
-        file_handler = handlers.RotatingFileHandler(filename, maxBytes=MAX_SIZE, backupCount=MAX_FILES, encoding='utf-8')
+        file_handler = InstanceLogFile(filename, maxBytes=MAX_SIZE, backupCount=MAX_FILES, encoding='utf-8')
         file_handler.setLevel(logging.DEBUG)
         file_handler.setFormatter(file_formatter)
 

@@ -4717,3 +4717,13 @@ a[data-tab-destination] {
         margin-right: 6px;
     }
 }
+
+.emby-instance-selector { display: inline-block; width: auto; max-width: min(40vw, 220px); margin: 9px 0; }
+.emby-instance-card { padding: 12px; border-bottom: 1px solid #45474a; }
+.emby-instance-card form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 0; }
+.emby-genre-panel, .multi-instance-view .table-card-back { margin-bottom: 12px; }
+.emby-genre-panel form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#emby-genre-list li { display: flex; align-items: center; gap: 12px; margin: 5px 0; }
+#emby-genre-list li > span { min-width: 160px; }
+#emby-genre-list meter { width: min(50vw, 420px); }
+.emby-server-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

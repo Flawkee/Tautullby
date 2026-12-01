@@ -1,0 +1,216 @@
+from contextlib import closing
+from datetime import timezone
+from html import unescape
+import json
+from pathlib import Path
+import re
+import sqlite3
+from urllib.parse import parse_qs, urlsplit
+
+import arrow
+import pytest
+from apscheduler.schedulers.background import BackgroundScheduler
+
+import tautullby
+from tautullby import database, emby_analytics, instance_backup, instances, newsletter_delivery, newsletter_handler, newsletters
+from tautullby.emby import EmbyClient
+from tests.test_newsletter_calendar import ANCHOR, NATIVE, VIEWER, add_play
+
+
+@pytest.fixture
+def catalog(app_db, tmp_path, app_config, monkeypatch):
+    app_config.PMS_IDENTIFIER = 'alpha'
+    app_config.PMS_TOKEN = 'alpha-token'
+    app_config.BACKUP_DIR = str(tmp_path / 'backups')
+    app_config.HTTP_BASE_URL = 'https://reports.example.test'
+    app_config.NEWSLETTER_DIR = str(tmp_path)
+    app_config.NEWSLETTER_SELF_HOSTED = True
+    app_config.write()
+    monkeypatch.setattr(tautullby, 'CONFIG_FILE', str(tmp_path / 'config.ini'))
+    registry = instances.Registry(tmp_path, app_config)
+    monkeypatch.setattr(instances, 'registry', registry)
+    monkeypatch.setattr(tautullby, '__class__', instances.ScopeAwareModule)
+    secondary = registry.add('beta', 'Beta', {
+        'pms_identifier': 'beta', 'pms_token': 'beta-token', 'newsletter_self_hosted': 1})
+    with instances.scope(secondary):
+        tautullby.dbcheck()
+    return registry, secondary
+
+
+def test_context_uses_independent_configuration_and_database(catalog):
+    registry, other = catalog
+    with instances.scope(registry.primary):
+        database.MonitorDatabase().insert('users', {'user_id': 9, 'username': 'Alpha viewer'})
+    with instances.scope(other):
+        assert tautullby.CONFIG.PMS_TOKEN == 'beta-token'
+        assert tautullby.CONFIG.HTTP_BASE_URL == 'https://reports.example.test'
+        assert not database.MonitorDatabase().select_single('SELECT * FROM users WHERE user_id = 9')
+        database.MonitorDatabase().insert('users', {'user_id': 9, 'username': 'Beta viewer'})
+        callback = instances.bind(lambda: database.MonitorDatabase().filename)
+    assert callback() == other.db
+    with instances.scope(registry.primary):
+        assert database.MonitorDatabase().select_single('SELECT username FROM users WHERE user_id = 9') == {
+            'username': 'Alpha viewer'}
+    with pytest.raises(ValueError, match='already registered'):
+        registry.add('BETA', 'Duplicate', {})
+
+
+def test_instance_registry_and_database_restore(catalog, tmp_path):
+    registry, other = catalog
+    registry.set_default(other)
+    for item in (registry.primary, other):
+        with instances.scope(item):
+            database.MonitorDatabase().insert('users', {'user_id': 11, 'username': item.id})
+    archived = instance_backup.create()
+    target = tmp_path / 'restored'
+    instance_backup.restore(archived, target)
+    saved = json.loads((target / 'emby-instances.json').read_text(encoding='utf-8'))
+    assert saved['primary'] == registry.primary.id
+    assert saved['default'] == other.id
+    for item, filename in ((registry.primary, target / 'tautullby.db'),
+                           (other, target / 'instances' / other.id / 'tautullby.db')):
+        with closing(sqlite3.connect(filename)) as db:
+            assert db.execute('SELECT username FROM users WHERE user_id = 11').fetchone() == (item.id,)
+    with pytest.raises(ValueError, match='empty data directory'):
+        instance_backup.restore(archived, target)
+
+
+def test_preference_tokens_and_recipients_stay_with_the_sending_instance(catalog):
+    registry, other = catalog
+    address = 'shared@example.test'
+    tokens = {}
+    for item in (registry.primary, other):
+        with instances.scope(item):
+            db = database.MonitorDatabase()
+            agent = newsletters.add_newsletter_config(newsletters.AGENT_IDS['most_watched'])
+            assert agent == 1
+            db.action('UPDATE newsletters SET active = 1, email_config = ? WHERE id = ?', [
+                json.dumps({'to': [address], 'cc': [address], 'bcc': [address]}), agent])
+            subscriber = newsletter_delivery.subscriber_for(address)
+            token = newsletter_delivery.issue_preference_token(address)
+            tokens[item.id] = token
+            url = newsletter_delivery.preferences_url(dict(subscriber, token=token), agent)
+            assert parse_qs(urlsplit(url).query)['instance_id'] == [item.id]
+            assert newsletter_delivery.claim(agent, address, 100, 'delivery')
+            assert not newsletter_delivery.claim(agent, address, 100, 'retry')
+
+    with instances.scope(registry.primary):
+        assert not newsletter_delivery.subscriber_from_token(tokens[other.id])
+        subscriber = newsletter_delivery.subscriber_from_token(tokens[registry.primary.id])
+        newsletter_delivery.save_preferences(subscriber, newsletter_delivery.preference_options(subscriber),
+                                             'unsubscribe_all', set())
+        assert not newsletter_delivery.subscribed(subscriber, 1)
+        assert not newsletter_delivery.configured_addresses(newsletters.get_newsletter_config(1)['email_config'])
+    with instances.scope(other):
+        assert not newsletter_delivery.subscriber_from_token(tokens[registry.primary.id])
+        subscriber = newsletter_delivery.subscriber_from_token(tokens[other.id])
+        assert newsletter_delivery.subscribed(subscriber, 1)
+        assert newsletter_delivery.configured_addresses(newsletters.get_newsletter_config(1)['email_config']) == [address]
+
+
+def play(instance_id, provider_ids, **kwargs):
+    row = {'instance_id': instance_id, 'instance_name': instance_id, 'id': 1, 'reference_id': 1,
+           'media_type': 'movie', 'rating_key': 50, 'user_id': 10, 'title': 'Film',
+           'genres': 'Action;Drama', 'provider_ids': json.dumps(provider_ids),
+           'started': 50, 'stopped': 150, 'paused_counter': 20}
+    return dict(row, **kwargs)
+
+
+def test_matching_titles_preserve_distinct_play_ids_and_verified_viewers():
+    first = play('a', [['imdb', 'tt10'], ['tmdb', '1']], connect_account_id='verified')
+    second = play('b', [['tmdb', '1']], connect_account_id='verified')
+    result, = emby_analytics.rankings([first, second], 0, 200)['movie']
+    assert (result['plays'], result['seconds'], result['viewers']) == (2, 160, 1)
+    assert [row['instance_id'] for row in result['copies']] == ['a', 'b']
+    second['connect_account_id'] = None
+    assert emby_analytics.rankings([first, second], 0, 200)['movie'][0]['viewers'] == 2
+    conflicting = play('c', [['tmdb', '1'], ['imdb', 'tt20']])
+    assert len(emby_analytics.rankings([first, second, conflicting], 0, 200)['movie']) == 3
+
+
+def test_genres_overlap_and_grouped_play_is_counted_per_instance():
+    first = play('a', [], genres='Action;action;Drama')
+    second = play('a', [], id=2, started=152, stopped=172, paused_counter=0)
+    other = play('b', [], genres='', media_type='episode', series_genres='Action')
+    result = {row['label']: (row['seconds'], row['plays'])
+              for row in emby_analytics.genres([first, second, other], 100, 200)}
+    assert result == {'Action': (100, 2), 'Drama': (60, 1)}
+
+
+def test_registered_instance_refuses_a_different_server(catalog, monkeypatch):
+    registry, _ = catalog
+    contacted = []
+
+    def request(method, url, headers, **kwargs):
+        contacted.append((url, headers.get('X-Emby-Token')))
+        return object()
+
+    monkeypatch.setattr('tautullby.emby._session.request', request)
+    monkeypatch.setattr(EmbyClient, '_json', lambda self, response: {'Id': 'wrong-server'})
+    registry.app.PMS_URL_OVERRIDE = 'https://the-emby-host.example.test'
+    with instances.scope(registry.primary):
+        assert EmbyClient().request('/Sessions') is None
+        assert EmbyClient().request('/Users') is None
+    assert contacted == [('https://the-emby-host.example.test/emby/System/Info/Public', None)]
+    assert registry.app.PMS_IDENTIFIER == 'alpha'
+
+
+@pytest.mark.parametrize('kind', ['viewing_recap', 'catch_up'])
+def test_personal_delivery_for_same_address_is_independent(catalog, monkeypatch, kind):
+    registry, other = catalog
+    address = 'avery@example.test'
+    monkeypatch.setattr(arrow, 'utcnow', lambda: ANCHOR.to('UTC'))
+    monkeypatch.setattr(tautullby, 'SYS_TIMEZONE', timezone.utc)
+    monkeypatch.setattr(tautullby, 'PROG_DIR', str(Path(__file__).resolve().parents[1]))
+    monkeypatch.setattr(newsletter_handler, 'NEWSLETTER_SCHED', BackgroundScheduler(timezone=timezone.utc))
+    sent = []
+
+    def emby_response(client, path, **params):
+        if path == '/Users':
+            return [{'Id': NATIVE}]
+        if path == '/Items':
+            return {'Items': [
+                {'Id': key, 'SeriesId': '9', 'SeriesName': 'Bright Harbor', 'Name': label,
+                 'DateCreated': ANCHOR.shift(days=-2).isoformat()}
+                for key, label in (('20', 'Latest episode'), ('21', 'Already played on Emby'))]}
+        assert path == f'/Users/{NATIVE}/Items'
+        return {'Items': [{'Id': key, 'UserData': {'Played': key == '21'}} for key in params['Ids'].split(',')]}
+
+    def notify(emailer, subject, body, **kwargs):
+        assert emailer.config['to'] == [address]
+        assert not emailer.config['cc'] and not emailer.config['bcc']
+        if kind == 'catch_up':
+            assert 'Latest episode' in body and 'Already played on Emby' not in body
+        else:
+            assert 'Hi ' + instances.current().name in body
+        match = re.search(r'href="([^"]*/newsletter_preferences[^"]*)"', body)
+        assert match
+        query = parse_qs(urlsplit(unescape(match[1])).query)
+        assert query['instance_id'] == [instances.current().id]
+        sent.append((instances.current().id, query['token'][0]))
+        return True
+
+    monkeypatch.setattr(newsletters.pmsconnect.PmsConnect, '_get', emby_response)
+    monkeypatch.setattr(newsletter_delivery.notifiers.EMAIL, 'notify', notify)
+    for item in (registry.primary, other):
+        with instances.scope(item):
+            newsletter_handler.reset_scheduler(BackgroundScheduler(timezone=timezone.utc))
+            db = database.MonitorDatabase()
+            db.action('INSERT INTO users (user_id, username, email, is_active, shared_libraries) VALUES (?, ?, ?, 1, ?)',
+                      [VIEWER, item.name, address, '14'])
+            start = int(ANCHOR.shift(days=-3).timestamp())
+            add_play(db, 1, VIEWER, 90, 'movie', start, 1800)
+            add_play(db, 2, VIEWER, 19, 'episode', start, 1800, series=9)
+            agent = newsletters.add_newsletter_config(newsletters.AGENT_IDS[kind])
+            assert newsletters.set_newsletter_config(
+                agent, active='1', newsletter_config_send_timezone='Asia/Jerusalem',
+                newsletter_email_smtp_server='mail.example.test', newsletter_email_to=[address],
+                newsletter_email_cc=['copy@example.test'], newsletter_email_bcc=['hidden@example.test'])
+            assert newsletter_handler.notify(newsletter_id=agent, notify_action='on_cron')
+            assert not newsletter_handler.notify(newsletter_id=agent, notify_action='on_cron')
+    assert [identity for identity, _ in sent] == [registry.primary.id, other.id]
+    assert sent[0][1] != sent[1][1]
+    for index, item in enumerate((registry.primary, other)):
+        with instances.scope(item):
+            assert newsletter_delivery.subscriber_from_token(sent[index][1])['email'] == address
+            assert not newsletter_delivery.subscriber_from_token(sent[1 - index][1])

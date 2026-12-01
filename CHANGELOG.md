@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.1201.1038
+
+- Monitor multiple Emby servers from one installation. Switch between instance dashboards and combined activity, history, and rankings.
+- Each instance keeps its own Emby connection, user permissions, notification agents, newsletter deliveries, and subscriptions. Existing installations retain their data as the first instance.
+- See genre statistics in Graphs and personal Viewing Recaps. Back up all configured instances together.
+
 ## 2026.1130.2254
 
 - Require a newer release version and matching changelog entry for changes to `nightly` and promotions to `main`.

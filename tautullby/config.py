@@ -459,12 +459,13 @@ def make_backup(cleanup=False, scheduler=False):
 class Config(object):
     """ Wraps access to particular values in a config file """
 
-    def __init__(self, config_file, is_import=False, relocated=(), migration_dir=None):
+    def __init__(self, config_file, is_import=False, relocated=(), migration_dir=None, use_environment=True):
         """ Initialize the config with values from a file """
         # Resolved settings cache: every CONFIG.X read previously re-ran
         # an environment probe and a type cast; environment variables
         # cannot change mid-process, so resolve once per key
         self._settings_cache = {}
+        self._use_environment = use_environment
         self._config_file = config_file
         self.no_password_upgrade = False
         try:
@@ -561,7 +562,7 @@ class Config(object):
     
     def _from_env(self, key):
         """ Get key from environment variables, if it exists """
-        return migration.env(key)
+        return migration.env(key) if self._use_environment else None
     
     def _cast_setting(self, definition_type, value, default=None):
         """ Cast the value to the correct type, or use the default if it fails """

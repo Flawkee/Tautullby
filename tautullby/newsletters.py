@@ -28,6 +28,7 @@ from mako.lookup import TemplateLookup
 from mako import exceptions
 
 import tautullby
+from tautullby import emby_analytics, instances
 from tautullby import common
 from tautullby import database
 from tautullby import helpers
@@ -113,7 +114,7 @@ def delete_newsletter(newsletter_id=None):
         logger.info("Tautullby Newsletters :: Deleting newsletter_id %s from the database."
                     % newsletter_id)
         db.action("DELETE FROM newsletters WHERE id = ?", args=[newsletter_id])
-        if newsletter_handler.NEWSLETTER_SCHED is not None:
+        if newsletter_handler.scheduler() is not None:
             newsletter_handler.schedule_newsletter_job(f'newsletter-{newsletter_id}', remove_job=True)
         return True
     else:
@@ -717,8 +718,8 @@ class Newsletter(object):
             'week_number': self.start_date.isocalendar()[1],
             'newsletter_time_frame': self.config['time_frame'],
             'newsletter_time_frame_units': self.config['time_frame_units'],
-            'newsletter_url': base_url + self.uuid,
-            'newsletter_static_url': base_url + 'id/' + self.newsletter_id_name,
+            'newsletter_url': instances.scoped_url(base_url + self.uuid),
+            'newsletter_static_url': instances.scoped_url(base_url + 'id/' + self.newsletter_id_name),
             'newsletter_uuid': self.uuid,
             'newsletter_id': self.newsletter_id,
             'newsletter_id_name': self.newsletter_id_name,
@@ -1181,6 +1182,7 @@ class ViewingRecap(CalendarNewsletter):
         self._links(server)
         self.data.update(stats=stats, server=server, has_data=stats['has_viewing'],
                          comparison=newsletter_reporting.comparison(scope, user_id, self.start_time, self.end_time),
+                         top_genres=emby_analytics.genres(personal, self.start_time, self.end_time, limit=5),
                          coverage=self._coverage())
         if self.config['frequency'] == 'yearly':
             self.data['busiest'] = newsletter_reporting.busiest_month(

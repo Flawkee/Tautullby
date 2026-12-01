@@ -5866,15 +5866,17 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def get_search_results_children(self, query='', limit='', media_type=None, season_index=None, **kwargs):
+        if instance_web.selected() == 'all':
+            result = multi_views.search_results(query, limit=limit)
+        else:
+            result = pmsconnect.PmsConnect().get_search_results(query=query, limit=limit)
 
-        pms_connect = pmsconnect.PmsConnect()
-        result = pms_connect.get_search_results(query=query, limit=limit)
-
-        if media_type:
-            result['results_list'] = {media_type: result['results_list'][media_type]}
-        if media_type == 'season' and season_index:
-            result['results_list']['season'] = [season for season in result['results_list']['season']
-                                                if season['media_index'] == season_index]
+        if media_type and result:
+            matches = result['results_list'].get(media_type, [])
+            if media_type == 'season' and season_index:
+                matches = [season for season in matches if season['media_index'] == season_index]
+            result['results_list'] = {media_type: matches}
+            result['results_count'] = len(matches)
 
         if result:
             return serve_template(template_name="info_search_results_list.html", data=result, title="Search Result List")

@@ -142,6 +142,9 @@
                 <ul class="nav navbar-nav">
                     <li>
                         <form action="search" method="get" class="form" id="search_form">
+                            % if instance_web.browser_scope():
+                            <input type="hidden" name="instance_id" value="${selected_server}">
+                            % endif
                             <div class="input-group">
                                 <span class="input-textbox">
                                     <input type="text" class="form-control" name="query" id="query" aria-label="Search" placeholder="Search Emby library..."/>
@@ -455,13 +458,7 @@ ${next.modalIncludes()}
     });
 
     $('#search_form').submit(function (e) {
-        if ($('#query').val().trim() != '') {
-            $.ajax({
-                type: 'GET',
-                url: 'search',
-                data: { query: $('#query').val() }
-            })
-        } else {
+        if ($('#query').val().trim() === '') {
             e.preventDefault();
             if ($(window).width() >= 768) {
                 $('#search_button').removeClass('btn-inactive');

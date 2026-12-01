@@ -6,6 +6,8 @@ Open **Settings → Emby Instances**, below **Web Interface**, to add a server o
 
 Select an instance beside the logo to use its dashboard, libraries, history, agents, and settings. **All** uses the same dashboard to show combined Activity, Watch Statistics, Library Statistics, and Recently Added. Badges identify the source servers. Opening an instance-specific settings tab from **All** selects the default instance. Offline instances retain their recorded history.
 
+The search bar searches the selected instance. In **All**, it searches every enabled instance. Titles with matching provider IDs share a poster with a badge for each server. Select a badge to open that server's copy.
+
 Select **Make this the default instance** when adding a server, or expand an enabled server and choose **Set as default**. The default is preselected at Emby sign-in and serves API requests that omit an `instance_id`. When **Allow Emby Admin Login** is enabled on an instance, an Emby administrator who signs in through that instance can manage all Tautullby settings and instances. Guest accounts stay scoped to their sign-in instance.
 
 Each server has independent agents, preferences, email overrides, and delivery history. If the same address receives mail from two servers, each email’s preferences link applies to its sending server. Use the individual instance’s settings to manage its newsletter and notification agents. Shared settings such as General, 3rd Party APIs, and Import & Backups are available with any instance selected.

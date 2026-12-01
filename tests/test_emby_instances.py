@@ -66,6 +66,27 @@ def test_rendered_image_urls_use_the_owner_instance(catalog):
     assert parse_qs(urlsplit(combined_image).query)['instance_id'] == [registry.primary.id]
 
 
+def test_combined_search_groups_verified_copies_and_keeps_local_id_collisions(catalog):
+    registry, other = catalog
+    results = multi_views.combine_search_results([
+        (registry.primary, {'movie': [
+            {'rating_key': '42', 'title': 'Shared movie', 'guids': ['imdb://tt100']},
+            {'rating_key': '9', 'title': 'Same name', 'guids': ['imdb://tt101', 'tmdb://5']},
+            {'rating_key': '10', 'title': 'Unmatched', 'guids': []},
+        ]}),
+        (other, {'movie': [
+            {'rating_key': '99', 'title': 'Shared movie', 'guids': ['IMDB://tt100'], 'thumb': '/Items/99/Images/Primary'},
+            {'rating_key': '9', 'title': 'Same name', 'guids': ['imdb://tt102', 'tmdb://5']},
+            {'rating_key': '10', 'title': 'Unmatched', 'guids': []},
+        ]}),
+    ])['movie']
+    assert len(results) == 5
+    assert results[0]['instance_id'] == other.id
+    assert [(row['instance_id'], row['rating_key']) for row in results[0]['sources']] == [
+        (registry.primary.id, '42'), (other.id, '99')]
+    assert all(len(row['sources']) == 1 for row in results[1:])
+
+
 def test_emby_admin_access_uses_the_authenticated_role_from_the_sign_in_instance(catalog, monkeypatch):
     registry, other = catalog
     other.config.HTTP_EMBY_ADMIN = 1

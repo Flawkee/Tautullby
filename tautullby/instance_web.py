@@ -14,6 +14,7 @@ AGGREGATE_COMMANDS = frozenset({
     'get_plays_by_date', 'get_plays_per_month',
 })
 AGGREGATE_VIEWS = frozenset({
+    'search', 'get_search_results_children',
     'home', 'get_activity', 'home_stats', 'library_stats', 'get_recently_added', 'history',
     'get_history', 'libraries', 'get_library_list', 'users', 'get_user_list', 'graphs', 'get_plays_by_genre',
     'get_user_names', 'history_table_modal', 'refresh_users_list', 'refresh_libraries_list',

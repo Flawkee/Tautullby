@@ -4790,6 +4790,21 @@ a[data-tab-destination] {
     background-color: #397638;
     color: #fff;
 }
+.search-result-sources {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    pointer-events: none;
+}
+.search-result-sources a { max-width: 100%; pointer-events: auto; }
+.search-result-sources a:hover,
+.search-result-sources a:focus { color: #fff; background-color: #2d622c; }
 .dashboard-activity-container > .dashboard-instance-badge,
 .dashboard-recent-media-instance > .dashboard-instance-badge {
     position: absolute;

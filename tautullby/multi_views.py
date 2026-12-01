@@ -13,6 +13,7 @@ from tautullby import database, datafactory, emby_analytics, helpers, instances,
 
 
 _POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix='emby-dashboard')
+_SEARCH_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix='emby-search')
 
 
 def over_instances(func, filters=None):
@@ -95,6 +96,77 @@ def recently_added(count=10, media_type=''):
         rows.extend(annotate(item, (result or {}).get('recently_added', [])))
     return sorted(rows, key=lambda row: (helpers.cast_to_int(row.get('added_at')), row['instance_id']),
                   reverse=True)[:count]
+
+
+def search_results(query, limit):
+    query = query.strip()
+    if not query:
+        return {'results_count': 0, 'results_list': {}}
+
+    limit = min(100, max(1, helpers.cast_to_int(limit) or 30))
+    registry = instances.registry
+    members = sorted(registry.enabled(), key=lambda item: item is not registry.default)
+
+    def fetch():
+        return pmsconnect.PmsConnect().get_search_results(query=query, limit=limit)
+
+    futures = {}
+    for item in members:
+        with instances.scope(item):
+            futures[item] = _SEARCH_POOL.submit(instances.bind(fetch))
+    timeout = 2 * max((item.config.PMS_TIMEOUT for item in members), default=15)
+    done, _ = wait(futures.values(), timeout=max(10, timeout))
+    results = []
+    unavailable = []
+    for item, future in futures.items():
+        result = None
+        if future in done:
+            try:
+                result = future.result()
+            except Exception:
+                logger.exception('Could not search Emby instance %s.', item.id)
+        else:
+            future.cancel()
+        if result:
+            results.append((item, result['results_list']))
+        else:
+            unavailable.append(item.name)
+
+    combined = combine_search_results(results)
+    return {'results_count': sum(map(len, combined.values())), 'results_list': combined,
+            'unavailable_instances': unavailable}
+
+
+def combine_search_results(results):
+    providers = {'imdb', 'tmdb', 'tvdb', 'musicbrainzartist', 'musicbrainzalbum', 'musicbrainztrack'}
+    copies = {}
+    for item, media in results:
+        for kind, rows in media.items():
+            for row in rows:
+                key = (item.id, kind, str(row['rating_key']))
+                copies.setdefault(key, dict(row, instance_id=item.id, instance_name=item.name))
+
+    provider_ids = {}
+    for key, row in copies.items():
+        identifiers = (guid.casefold().split('://', 1) for guid in (row.get('guids') or ()))
+        provider_ids[key] = {(parts[0], parts[1]) for parts in identifiers
+                             if len(parts) == 2 and parts[0] in providers and parts[1]}
+
+    positions = {key: index for index, key in enumerate(copies)}
+    families = []
+    for family in emby_analytics.matching_media_items(provider_ids):
+        if len({key[0] for key in family}) == len(family):
+            families.append(sorted(family, key=positions.get))
+        else:
+            families.extend([key] for key in family)
+
+    output = defaultdict(list)
+    for family in sorted(families, key=lambda family: positions[family[0]]):
+        members = [copies[key] for key in family]
+        representative = next((row for row in members if row.get('thumb')), members[0])
+        sources = [{field: row[field] for field in ('instance_id', 'instance_name', 'rating_key')} for row in members]
+        output[family[0][1]].append(dict(representative, sources=sources))
+    return dict(output)
 
 
 def qualified_ids(values):

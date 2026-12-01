@@ -119,41 +119,48 @@ def rankings(rows, start, end, metric='plays', limit=10, *, include_art=False):
         if seconds and start < row['stopped'] <= end:
             item['plays'].add(_play_id(row))
 
+    output = []
+    for family in matching_media_items({key: item['providers'] for key, item in copies.items()}):
+        items = [copies[member] for member in family]
+        result = {'title': items[0]['title'], 'type': items[0]['type'],
+                  'seconds': round(sum(item['seconds'] for item in items)),
+                  'plays': len(set().union(*(item['plays'] for item in items))),
+                  'viewers': len(set().union(*(item['viewers'] for item in items))),
+                  'copies': [copy for item in items for copy in item['copies']]}
+        if include_art:
+            result.update(thumb=items[0]['thumb'], art=items[0]['art'])
+        output.append(result)
+    field = {'plays': 'plays', 'viewers': 'viewers'}.get(metric, 'seconds')
+    return {kind: sorted((row for row in output if row['type'] == kind),
+                         key=lambda row: (-row[field], (row['title'] or '').casefold()))[:limit]
+            for kind in ('movie', 'series')}
+
+
+def matching_media_items(providers_by_item):
+    """Group (instance, media type, item ID) keys with matching, non-conflicting provider IDs."""
     groups = defaultdict(set)
-    for key, item in copies.items():
-        for provider in item['providers']:
+    for key, providers in providers_by_item.items():
+        for provider in providers:
             groups[(key[1], *provider)].add(key)
 
-    remaining = set(copies)
-    output = []
+    remaining = set(providers_by_item)
     while remaining:
         key = min(remaining)
         component = {key}
         pending = [key]
         while pending:
-            related = set().union(*(groups[(key[1], *provider)] for provider in copies[pending.pop()]['providers']))
+            related = set().union(*(groups[(key[1], *provider)] for provider in providers_by_item[pending.pop()]))
             pending.extend(related - component)
             component.update(related)
         remaining.difference_update(component)
         ids = defaultdict(set)
         for member in component:
-            for provider, identifier in copies[member]['providers']:
+            for provider, identifier in providers_by_item[member]:
                 ids[provider].add(identifier)
-        families = [{member} for member in sorted(component)] if any(len(values) > 1 for values in ids.values()) else [component]
-        for family in families:
-            items = [copies[member] for member in sorted(family)]
-            result = {'title': items[0]['title'], 'type': items[0]['type'],
-                      'seconds': round(sum(item['seconds'] for item in items)),
-                      'plays': len(set().union(*(item['plays'] for item in items))),
-                      'viewers': len(set().union(*(item['viewers'] for item in items))),
-                      'copies': [copy for item in items for copy in item['copies']]}
-            if include_art:
-                result.update(thumb=items[0]['thumb'], art=items[0]['art'])
-            output.append(result)
-    field = {'plays': 'plays', 'viewers': 'viewers'}.get(metric, 'seconds')
-    return {kind: sorted((row for row in output if row['type'] == kind),
-                         key=lambda row: (-row[field], (row['title'] or '').casefold()))[:limit]
-            for kind in ('movie', 'series')}
+        if any(len(values) > 1 for values in ids.values()):
+            yield from ((member,) for member in sorted(component))
+        else:
+            yield tuple(sorted(component))
 
 
 def remember_items(client, keys):

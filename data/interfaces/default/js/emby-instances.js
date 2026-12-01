@@ -2,14 +2,14 @@
     const scope = document.querySelector('meta[name="emby-instance"]')?.content;
     const defaultInstance = document.querySelector('meta[name="emby-default-instance"]')?.content;
     const selector = document.querySelector('#emby-instance-selector');
-    const overview = new Set(['home', 'history', 'graphs', 'libraries', 'users', 'settings', 'emby_instances']);
+    const overview = new Set(['home', 'history', 'graphs', 'libraries', 'users', 'settings', 'emby_instances', 'search']);
     const aggregateRequests = new Set(['get_multi_instance_view', 'get_plays_by_genre', 'get_user_names',
         'get_user_list', 'get_library_list', 'get_history', 'history_table_modal', 'refresh_users_list', 'refresh_libraries_list',
         'get_plays_by_dayofweek', 'get_plays_by_hourofday', 'get_plays_by_top_10_platforms', 'get_plays_by_top_10_users',
         'get_plays_by_stream_type', 'get_concurrent_streams_by_stream_type', 'get_plays_by_source_resolution',
         'get_plays_by_stream_resolution', 'get_stream_type_by_top_10_platforms', 'get_stream_type_by_top_10_users',
         'get_plays_by_date', 'get_plays_per_month', 'get_activity', 'home_stats', 'library_stats',
-        'get_recently_added', 'configUpdate']);
+        'get_recently_added', 'get_search_results_children', 'configUpdate']);
     const leaf = (url) => url.pathname.split('/').filter(Boolean).pop() || 'home';
     const instanceTabs = new Set(['notifications', 'notification_agents', 'newsletter_agents']);
     const settingsTab = (url) => url.hash.replace(/^#(?:tabs_tabs-|tab_tabs-|tabs-)/, '');
@@ -44,7 +44,7 @@
         const next = new URL(window.location.href);
         const section = leaf(next);
         if (!overview.has(leaf(next))) next.pathname = new URL('home', next).pathname;
-        next.search = '';
+        if (section !== 'search') next.search = '';
         if (section === 'emby_instances' && selector.value === 'all') {
             next.pathname = new URL('settings', next).pathname;
         }

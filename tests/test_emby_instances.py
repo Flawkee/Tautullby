@@ -89,6 +89,22 @@ def test_local_login_can_be_disabled_with_emby_admin_enabled_on_another_instance
     assert not webauth.tautullby_login_disabled()
 
 
+def test_new_instance_can_be_saved_as_the_only_default(catalog):
+    registry, _ = catalog
+    settings = instance_web.submitted_instance_settings({
+        'cache_images': '0', 'refresh_users_interval': '8', 'notify_server_update_repeat': '1',
+    })
+    new = registry.add('gamma', 'Gamma', settings, make_default=True)
+    assert registry.default is new
+    assert instances.Registry(registry.root, registry.app).default.id == new.id
+    assert new.config.REFRESH_USERS_INTERVAL == 8
+    assert new.config.NOTIFY_SERVER_UPDATE_REPEAT
+    assert not new.config.CACHE_IMAGES
+    assert instance_web.instance_connection_url('::1', '8920', '1', '/media') == 'https://[::1]:8920/media'
+    with pytest.raises(ValueError, match='between 1 and 24'):
+        instance_web.submitted_instance_settings({'refresh_libraries_interval': '25'})
+
+
 def test_instance_registry_and_database_restore(catalog, tmp_path):
     registry, other = catalog
     registry.set_default(other)

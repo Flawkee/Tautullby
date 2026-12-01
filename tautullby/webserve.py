@@ -132,6 +132,8 @@ def serve_template(template_name, **kwargs):
 
     _session = get_session_info()
     _csrf_token = get_session_csrf_token()
+    selected_instance = instances.current()
+    instance_heading = f' ({selected_instance.name})' if selected_instance and instance_web.selected() != 'all' else ''
 
     cherrypy.response.headers['Cache-Control'] = "max-age=0,no-cache,no-store"
 
@@ -139,7 +141,7 @@ def serve_template(template_name, **kwargs):
         template = TEMPLATE_LOOKUP.get_template(template_name)
         return template.render(http_root=http_root, server_name=server_name, cache_param=cache_param,
                                branding_logo=branding.web_logo_url(),
-                               _session=_session, _csrf_token=_csrf_token, **kwargs)
+                               _session=_session, _csrf_token=_csrf_token, instance_heading=instance_heading, **kwargs)
     except Exception as e:
         logger.exception("WebUI :: Mako template render error: %s" % e)
         return mako.exceptions.html_error_template().render()
@@ -198,15 +200,38 @@ class WebInterface(object):
 
     @cherrypy.expose
     @requireAuth(member_of('admin'))
-    def emby_instances(self, **kwargs):
+    def emby_instances(self, show='', **kwargs):
         registry = instances.registry
+        if registry and instance_web.selected() == 'all':
+            query = {'instance_id': registry.default.id}
+            if show == 'api-key':
+                query['show'] = show
+            raise cherrypy.HTTPRedirect(tautullby.HTTP_ROOT + 'emby_instances?' + urlencode(query))
         rows = []
+        current = instances.current()
         for member in registry.registered() if registry else ():
             row = member.public_info()
-            row.update(default=member is registry.default, url=member.config.PMS_URL_OVERRIDE or member.config.PMS_URL,
-                       web_url=member.config.PMS_WEB_URL, verify=member.config.VERIFY_SSL_CERT)
+            settings = member.config
+            address = settings.PMS_URL_OVERRIDE or settings.PMS_URL
+            host, port, secure, prefix = settings.PMS_IP, settings.PMS_PORT, bool(settings.PMS_SSL), ''
+            try:
+                parsed = urlsplit(address)
+                if parsed.hostname and parsed.scheme in ('http', 'https'):
+                    secure = parsed.scheme == 'https'
+                    port = parsed.port or (443 if secure else 80)
+                    host, prefix = parsed.hostname, parsed.path
+            except ValueError:
+                pass
+            row.update(default=member is registry.default, expanded=member is current,
+                       host=host, port=port, secure=secure, prefix=prefix, url=address,
+                       web_url=settings.PMS_WEB_URL, verify=settings.VERIFY_SSL_CERT,
+                       version=settings.PMS_VERSION, identifier=member.record['emby_id'],
+                       settings=instance_web.instance_form_settings(settings))
             rows.append(row)
-        return serve_template('emby_instances.html', title='Settings', rows=rows)
+        new = {'id': '', 'name': '', 'host': '', 'port': 8096, 'secure': False, 'prefix': '', 'url': '',
+               'web_url': '', 'verify': True, 'version': '', 'identifier': '',
+               'settings': instance_web.instance_form_settings()}
+        return serve_template('emby_instances.html', title='Settings', rows=rows, new=new, show=show)
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -232,7 +257,8 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @cherrypy.tools.json_out()
     @requireAuth(member_of('admin'))
-    def update_emby_instance(self, operation, target='', name='', url='', key='', web_url='', verify='1', **kwargs):
+    def update_emby_instance(self, operation, target='', name='', url='', key='', web_url='', verify='1',
+                             host=None, port='', secure='0', prefix='', make_default='0', **kwargs):
         registry = instances.registry
         if not registry or not tautullby.CONFIG.FIRST_RUN_COMPLETE:
             raise cherrypy.HTTPError(409, 'Complete setup before adding Emby servers.')
@@ -245,25 +271,45 @@ class WebInterface(object):
             if operation in ('add', 'edit', 'test'):
                 stored = item.config if item else None
                 verify_cert = helpers.bool_true(verify)
-                identity, settings = instance_web.verified_connection(
-                    url or (stored.PMS_URL_OVERRIDE or stored.PMS_URL if stored else ''),
-                    key or (stored.PMS_TOKEN if stored else ''), web_url,
-                    expected=item.record['emby_id'] if item else None, verify=verify_cert)
-                if operation == 'test':
-                    return {'result': 'success', 'name': identity.get('ServerName') or 'Emby'}
+                supplied = instance_web.submitted_instance_settings(kwargs)
+                if host is not None:
+                    url = instance_web.instance_connection_url(host, port, secure, prefix)
+                stored_url = (stored.PMS_URL_OVERRIDE or stored.PMS_URL) if stored else ''
+                unchanged = (operation == 'edit' and host is not None and not key.strip()
+                             and verify_cert == bool(stored.VERIFY_SSL_CERT)
+                             and instance_web.same_emby_address(url, stored_url))
+                if unchanged:
+                    web_url = web_url.strip()
+                    if web_url:
+                        instance_web.checked_emby_url(web_url)
+                    settings = dict(supplied, pms_web_url=web_url)
+                else:
+                    identity, settings = instance_web.verified_connection(
+                        url or stored_url, key or (stored.PMS_TOKEN if stored else ''), web_url,
+                        expected=item.record['emby_id'] if item else None, verify=verify_cert)
+                    if operation == 'test':
+                        return {'result': 'success', 'name': settings['pms_name'], 'version': settings['pms_version'],
+                                'identifier': settings['pms_identifier'], 'url': settings['pms_url']}
+                    settings.update(supplied)
+                    if host is not None and not settings['pms_url_manual'] and not prefix.strip('/'):
+                        settings['pms_url_override'] = ''
                 if operation == 'add':
-                    item = registry.add(identity['Id'], name.strip(), settings)
+                    item = registry.add(identity['Id'], name.strip(), settings, make_default=helpers.bool_true(make_default))
                     tautullby.start_instance(item)
                 else:
                     settings.pop('notify_upload_posters', None)
-                    settings['pms_identifier'] = item.record['emby_id']
+                    if not unchanged:
+                        settings['pms_identifier'] = item.record['emby_id']
                     with registry.lock, item.lock, instances.scope(item):
                         item.config.process_kwargs(settings)
                         item.config.write()
                         item.record['name'] = name.strip()
                         registry.save()
-                        if item.enabled:
-                            web_socket.reconnect()
+                    if item.enabled:
+                        with instances.scope(item):
+                            tautullby.initialize_scheduler()
+                            if not unchanged:
+                                web_socket.reconnect()
             elif operation == 'default':
                 registry.set_default(item)
             elif operation in ('enabled', 'disabled', 'archived'):
@@ -3691,6 +3737,7 @@ class WebInterface(object):
 
         registry = instances.registry
         item = instances.current()
+        settings_form = helpers.bool_true(kwargs.pop('settings_form', False))
         settings_mode = instance_web.settings_mode()
         owns_scope = settings_mode != 'app'
         instance_only = settings_mode == 'instance'
@@ -3780,6 +3827,8 @@ class WebInterface(object):
 
         if not first_run:
             for checked_config in config.CHECKED_SETTINGS:
+                if settings_form and checked_config.lower() in instance_web.INSTANCE_FORM_SWITCHES:
+                    continue
                 if registry and ((not owns_scope and instances.owns_setting(checked_config)) or
                                  (instance_only and not instances.owns_setting(checked_config))):
                     continue

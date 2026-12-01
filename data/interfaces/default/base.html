@@ -2,7 +2,7 @@
     import tautullby
     from tautullby.webauth import tautullby_login_disabled
     from tautullby import libraries, users, version
-    from tautullby import instance_web
+    from tautullby import instance_web, instances
     from tautullby.helpers import anon_url
     from tautullby.notifiers import BROWSER_NOTIFIERS
 
@@ -20,6 +20,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="">
     <meta name="emby-instance" content="${instance_web.browser_scope()}">
+    % if instance_web.global_admin() and instances.registry:
+    <meta name="emby-default-instance" content="${instances.registry.default.id}">
+    % endif
     <meta name="author" content="">
     <meta name="referrer" content="no-referrer">
     <meta name="csrf-token" content="${_csrf_token}">
@@ -76,7 +79,7 @@
     <% token_bad = tautullby.emby_accounts_token_is_bad() %>
     <div id="token_error_bar"${'' if token_bad else ' style="display: none;"'|n}>
         <i class="fa fa-exclamation-triangle"></i> Your Emby API key is no longer valid.<br>
-        Please <a href="${http_root}settings#tabs_tabs-emby_media_server" data-tab-destination="emby_media_server" data-target="pms_token">update the API key</a>.
+        Please <a href="${http_root}emby_instances?show=api-key">update the API key</a>.
     </div>
     % if token_bad:
     <div id="updatebar" style="display: none;"></div>

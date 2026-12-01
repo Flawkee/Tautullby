@@ -4730,8 +4730,30 @@ a[data-tab-destination] {
 @media (min-width: 768px) {
     .navbar-brand-group { max-width: none; }
 }
-.emby-instance-card { padding: 12px; border-bottom: 1px solid #45474a; }
-.emby-instance-card form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 0; }
+.emby-instances-settings { padding: 18px; }
+.emby-instance-toolbar, .emby-instance-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.emby-instance-toolbar { justify-content: space-between; }
+.emby-instance-toolbar h3 { margin: 0; }
+.emby-instance-card { margin-top: 8px; border: 1px solid #45474a; border-radius: 4px; }
+.emby-instance-card summary { cursor: pointer; padding: 12px; background-color: #282a2d; }
+.emby-instance-card summary > span { margin-left: 8px; }
+.emby-instance-state { color: #aaa; }
+.emby-instance-card form { padding: 14px; }
+.emby-instance-card fieldset + fieldset { margin-top: 16px; }
+.emby-instance-card legend { color: inherit; }
+.emby-instance-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 8px 14px; }
+.emby-instance-fields label > input, .emby-instance-fields label > select, .emby-instance-fields label > .input-group { margin-top: 4px; }
+.emby-instance-fields .emby-instance-wide { grid-column: 1 / -1; }
+.emby-instance-options { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0; }
+.emby-instance-checkbox { font-weight: normal; }
+.emby-connection-info { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 0; overflow-wrap: anywhere; }
+.emby-connection-info div { min-width: 0; }
+.emby-connection-info dd { color: #bdbdbd; }
 .emby-genre-panel, .multi-instance-view .table-card-back { margin-bottom: 12px; }
 .emby-genre-panel form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #emby-genre-list li { display: flex; align-items: center; gap: 12px; margin: 5px 0; }

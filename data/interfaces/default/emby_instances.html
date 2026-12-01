@@ -1,78 +1,146 @@
 <%inherit file="base.html"/>
 
+<%def name="checkbox(item, key, label)">
+    <label class="emby-instance-checkbox">
+        <input type="checkbox" name="${key}" value="1" ${'checked' if item['settings'][key] else ''}> ${label}
+    </label>
+</%def>
+
+<%def name="connection_form(item)">
+    <% existing = bool(item['id']) %>
+    <form class="emby-instance-form" data-existing="${'true' if existing else 'false'}">
+        % if existing:
+        <input type="hidden" name="target" value="${item['id']}">
+        % endif
+        <fieldset>
+            <legend>Connection</legend>
+            <div class="emby-instance-fields">
+                <label>Display name <input name="name" class="form-control" value="${item['name']}" placeholder="Use the Emby server name"></label>
+                <label>Host or IP address <input name="host" class="form-control" value="${item['host']}" placeholder="emby.example.com" required></label>
+                <label>Port <input name="port" class="form-control" type="number" min="1" max="65535" value="${item['port']}" required></label>
+                <label>URL path prefix <input name="prefix" class="form-control" value="${item['prefix']}" placeholder="Optional, e.g. /emby"></label>
+                <label>${'New API key' if existing else 'API key'} <input name="key" class="form-control" type="password" autocomplete="new-password"
+                    ${'placeholder="Leave blank to keep the saved key"' if existing else 'required' | n}></label>
+                <label>Emby Web URL
+                    <span class="input-group">
+                        <input name="web_url" class="form-control" type="url" value="${item['web_url']}" placeholder="Optional public URL for media links">
+                        <span class="input-group-btn"><button type="button" class="btn btn-form" data-test-web-url>Open</button></span>
+                    </span>
+                </label>
+            </div>
+            <p class="help-block">Paste a full Emby URL into the host field to fill the connection details.</p>
+            <div class="emby-instance-options">
+                <label class="emby-instance-checkbox"><input type="checkbox" name="secure" value="1" ${'checked' if item['secure'] else ''}> Use HTTPS</label>
+                <label class="emby-instance-checkbox"><input type="checkbox" name="verify" value="1" ${'checked' if item['verify'] else ''}> Verify TLS certificate</label>
+                ${checkbox(item, 'pms_url_manual', 'Manual connection')}
+                % if not existing:
+                <label class="emby-instance-checkbox"><input type="checkbox" name="make_default" value="1"> Make this the default instance</label>
+                % endif
+            </div>
+            <dl class="emby-connection-info">
+                <div><dt>Connection URL</dt><dd data-connection-url>${item['url'] or '—'}</dd></div>
+                <div><dt>Emby version</dt><dd data-emby-version>${item['version'] or '—'}</dd></div>
+                <div><dt>Server identifier</dt><dd data-emby-identifier>${item['identifier'] or '—'}</dd></div>
+            </dl>
+        </fieldset>
+        <fieldset>
+            <legend>Monitoring</legend>
+            <div class="emby-instance-options">
+                ${checkbox(item, 'monitor_pms_updates', 'Monitor Emby updates')}
+                ${checkbox(item, 'notify_server_update_repeat', 'Repeat update notifications')}
+                ${checkbox(item, 'refresh_users_on_startup', 'Refresh users on startup')}
+                ${checkbox(item, 'refresh_libraries_on_startup', 'Refresh libraries on startup')}
+                ${checkbox(item, 'auto_unarchive_users', 'Unarchive returning users')}
+                ${checkbox(item, 'cache_images', 'Cache Emby images')}
+            </div>
+            <div class="emby-instance-fields">
+                <label>Update check interval (hours) <input class="form-control" type="number" name="pms_update_check_interval" min="1" required value="${item['settings']['pms_update_check_interval']}"></label>
+                <label>Users refresh interval (hours) <input class="form-control" type="number" name="refresh_users_interval" min="1" max="24" required value="${item['settings']['refresh_users_interval']}"></label>
+                <label>Libraries refresh interval (hours) <input class="form-control" type="number" name="refresh_libraries_interval" min="1" max="24" required value="${item['settings']['refresh_libraries_interval']}"></label>
+                <label>Update channel
+                    <select class="form-control" name="pms_update_channel">
+                        % for value, label in (('emby', 'Use server setting'), ('public', 'Public'), ('beta', 'Beta')):
+                        <option value="${value}" ${'selected' if value == item['settings']['pms_update_channel'] else ''}>${label}</option>
+                        % endfor
+                    </select>
+                </label>
+                <label>Release package <input class="form-control" name="pms_update_distro" value="${item['settings']['pms_update_distro']}" placeholder="Optional"></label>
+                <label>Release build <input class="form-control" name="pms_update_distro_build" value="${item['settings']['pms_update_distro_build']}" placeholder="Optional"></label>
+                <% log_field = 'emby-logs-' + (item['id'] or 'new') %>
+                <label class="emby-instance-wide" for="${log_field}">Emby logs folder
+                    <span class="input-group">
+                        <input class="form-control" name="pms_logs_folder" id="${log_field}" value="${item['settings']['pms_logs_folder']}" placeholder="Optional path on the Tautullby host">
+                        <span class="input-group-btn"><button type="button" class="btn btn-form" data-toggle="browse" data-filter=".folderonly" data-description="folder" data-target="#${log_field}">Browse</button></span>
+                    </span>
+                </label>
+            </div>
+        </fieldset>
+        <p class="emby-instance-feedback" role="status" aria-live="polite"></p>
+        <div class="emby-instance-actions">
+            <button class="btn btn-bright" name="operation" value="${'edit' if existing else 'add'}">${'Save changes' if existing else 'Add instance'}</button>
+            <button class="btn btn-dark" name="operation" value="test">Test connection</button>
+            % if not existing:
+            <button class="btn btn-dark" type="button" id="cancel-emby-instance">Cancel</button>
+            % elif not item['default']:
+                % if item['state'] == 'enabled':
+                <button class="btn btn-dark" name="operation" value="default" formnovalidate>Set as default</button>
+                <button class="btn btn-dark" name="operation" value="disabled" formnovalidate>Disable</button>
+                % else:
+                <button class="btn btn-dark" name="operation" value="enabled" formnovalidate>Enable</button>
+                % endif
+                % if item['state'] != 'archived':
+                <button class="btn btn-dark" name="operation" value="archived" formnovalidate>Archive</button>
+                % endif
+            % endif
+        </div>
+    </form>
+</%def>
+
 <%def name="body()">
-<div class="container-fluid">
-    <div class="table-card-header"><div class="header-bar"><span>Emby Instances</span></div></div>
-    <div class="table-card-back">
-        <p>Legacy API requests follow the instance selected as the sign-in default.</p>
-        <button class="btn btn-dark" id="backup-emby-installation" type="button">Back up all instances</button>
-        <p id="instance-status" role="status"></p>
-        % for item in rows:
-        <details class="emby-instance-card" data-instance="${item['id']}">
-            <summary><strong>${item['name']}</strong> · ${item['state'].title()}${' · Default' if item['default'] else ''}</summary>
-            <form class="emby-instance-form">
-                <input type="hidden" name="target" value="${item['id']}">
-                <label>Display name <input class="form-control" name="name" value="${item['name']}"></label>
-                <label>Emby URL <input class="form-control" type="url" name="url" value="${item['url']}" required></label>
-                <label>Emby Web URL <input class="form-control" type="url" name="web_url" value="${item['web_url']}"></label>
-                <label>New API key <input class="form-control" name="key" type="password" autocomplete="new-password"></label>
-                <label><input type="checkbox" name="verify" value="1" ${'checked' if item['verify'] else ''}> Verify TLS certificate</label>
-                <div>
-                    <a class="btn btn-dark" href="settings?instance_id=${item['id']}#tabs-emby_media_server">Settings and agents</a>
-                    <button class="btn btn-dark" name="operation" value="test">Test connection</button>
-                    <button class="btn btn-bright" name="operation" value="edit">Save connection</button>
-                    % if not item['default']:
-                        % if item['state'] == 'enabled':
-                        <button class="btn btn-dark" name="operation" value="default" formnovalidate>Set as default</button>
-                        <button class="btn btn-dark" name="operation" value="disabled" formnovalidate>Disable</button>
-                        % else:
-                        <button class="btn btn-dark" name="operation" value="enabled" formnovalidate>Enable</button>
-                        % endif
-                        % if item['state'] != 'archived':
-                        <button class="btn btn-dark" name="operation" value="archived" formnovalidate>Archive</button>
-                        % endif
-                    % endif
+<div class="container">
+    <div class="card-back-full">
+        <div class="header-bar"><span><i class="fa fa-cogs"></i> Settings</span></div>
+    </div>
+    <div class="row">
+        <div class="col-md-3"><%include file="settings_navigation.html" args="section='instances'"/></div>
+        <div class="col-md-9">
+            <section class="table-card-back emby-instances-settings" data-show="${show}">
+                <div class="emby-instance-toolbar">
+                    <h3>Emby Instances</h3>
+                    <div class="emby-instance-actions">
+                        <button class="btn btn-dark" id="backup-emby-installation" type="button">Back up all instances</button>
+                        <button class="btn btn-bright" id="add-emby-instance" type="button" aria-controls="new-emby-instance"><i class="fa fa-plus" aria-hidden="true"></i> Add Emby instance</button>
+                    </div>
                 </div>
-            </form>
-        </details>
-        % endfor
-        <details class="emby-instance-card">
-            <summary>Add Emby instance</summary>
-            <form class="emby-instance-form">
-                <label>Display name <input class="form-control" name="name"></label>
-                <label>Emby URL <input class="form-control" name="url" type="url" required></label>
-                <label>Emby Web URL <input class="form-control" name="web_url" type="url"></label>
-                <label>API key <input class="form-control" name="key" type="password" autocomplete="new-password" required></label>
-                <label><input type="checkbox" name="verify" value="1" checked> Verify TLS certificate</label>
-                <div><button class="btn btn-dark" name="operation" value="test">Test connection</button>
-                <button class="btn btn-bright" name="operation" value="add">Add instance</button></div>
-            </form>
-        </details>
+                <p class="help-block">The default instance is preselected at sign-in and handles API requests that omit an instance.</p>
+                <p id="instance-status" role="status"></p>
+                <details class="emby-instance-card" name="emby-settings-instance" id="new-emby-instance" hidden>
+                    <summary>New Emby instance</summary>
+                    ${connection_form(new)}
+                </details>
+                % for item in rows:
+                <details class="emby-instance-card" name="emby-settings-instance" data-instance="${item['id']}" ${'open' if item['expanded'] else ''}>
+                    <summary>
+                        <strong>${item['name']}</strong>
+                        % if item['default']:
+                        <span class="label label-success">Default</span>
+                        % endif
+                        <span class="emby-instance-state">${item['state'].title() if item['state'] != 'enabled' else 'Offline' if item['online'] is False else 'Online' if item['online'] else 'Enabled'}</span>
+                    </summary>
+                    ${connection_form(item)}
+                </details>
+                % endfor
+            </section>
+        </div>
     </div>
 </div>
 </%def>
 
+<%def name="modalIncludes()">
+<%include file="browse_path_modal.html"/>
+</%def>
+
 <%def name="javascriptIncludes()">
-<script>
-    $('#backup-emby-installation').on('click', () => {
-        $('#instance-status').text('Creating a backup…');
-        $.post('backup_emby_installation').done((data) => $('#instance-status').text('Saved ' + data.file + ' to the configured backup folder.'))
-            .fail(() => $('#instance-status').text('Unable to create the installation backup.'));
-    });
-    $('.emby-instance-form').on('submit', function (event) {
-        event.preventDefault();
-        const operation = event.originalEvent.submitter.value;
-        if (operation === 'archived' && !confirm('Archive this instance and stop its monitoring and delivery?')) return;
-        const values = new URLSearchParams(new FormData(this));
-        values.set('operation', operation);
-        if (this.elements.verify && !this.elements.verify.checked) values.set('verify', '0');
-        const id = values.get('target');
-        const path = 'update_emby_instance' + (id ? '?instance_id=' + encodeURIComponent(id) : '');
-        $('#instance-status').text('Checking…');
-        $.post(path, values.toString()).done((data) => {
-            if (operation === 'test') $('#instance-status').text('Connected to ' + data.name + '.');
-            else window.location.reload();
-        }).fail((xhr) => $('#instance-status').text(xhr.responseJSON?.message || 'Could not update the Emby instance.'));
-    });
-</script>
+<script src="${http_root}js/browse-path.js${cache_param}"></script>
+<script src="${http_root}js/emby-instance-settings.js${cache_param}"></script>
 </%def>

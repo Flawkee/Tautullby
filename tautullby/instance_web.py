@@ -5,8 +5,8 @@ from urllib.parse import urlsplit
 import cherrypy
 
 import tautullby
-from tautullby import instances
-from tautullby.emby import EmbyClient
+from tautullby import config, helpers, instances
+from tautullby.emby import EmbyClient, server_url
 
 
 AGGREGATE_COMMANDS = frozenset({
@@ -20,6 +20,52 @@ AGGREGATE_VIEWS = frozenset({
     'get_plays_by_date', 'get_plays_per_month',
 })
 LEGACY_LINKS = frozenset({'newsletter', 'newsletter_preferences', 'newsletter_auth', 'image'})
+
+INSTANCE_FORM_SWITCHES = (
+    'pms_url_manual', 'cache_images', 'monitor_pms_updates', 'notify_server_update_repeat',
+    'refresh_users_on_startup', 'auto_unarchive_users', 'refresh_libraries_on_startup',
+)
+INSTANCE_FORM_INTERVALS = {
+    'pms_update_check_interval': ('Emby update check interval', None),
+    'refresh_users_interval': ('Users refresh interval', 24),
+    'refresh_libraries_interval': ('Libraries refresh interval', 24),
+}
+INSTANCE_FORM_TEXT = ('pms_logs_folder', 'pms_update_channel', 'pms_update_distro', 'pms_update_distro_build')
+
+
+def instance_form_settings(settings=None):
+    keys = (*INSTANCE_FORM_SWITCHES, *INSTANCE_FORM_INTERVALS, *INSTANCE_FORM_TEXT)
+    return {key: getattr(settings, key.upper()) if settings else config._CONFIG_DEFINITIONS[key.upper()][-1]
+            for key in keys}
+
+
+def submitted_instance_settings(fields):
+    settings = {key: int(helpers.bool_true(fields[key])) for key in INSTANCE_FORM_SWITCHES if key in fields}
+    for key in INSTANCE_FORM_TEXT:
+        if key in fields:
+            settings[key] = str(fields[key]).strip()
+    for key, (label, limit) in INSTANCE_FORM_INTERVALS.items():
+        if key in fields:
+            value = helpers.cast_to_int(fields[key])
+            if value < 1 or (limit is not None and value > limit):
+                bounds = f'between 1 and {limit}' if limit else 'at least 1'
+                raise ValueError(f'{label} must be {bounds} hours.')
+            settings[key] = value
+    if settings.get('pms_logs_folder', '').startswith(('~', '%')):
+        raise ValueError('Enter the full path to the Emby logs folder.')
+    if settings.get('pms_update_channel', 'emby') not in ('emby', 'public', 'beta'):
+        raise ValueError('Choose a valid Emby update channel.')
+    return settings
+
+
+def instance_connection_url(host, port, secure, prefix):
+    base = server_url(host, port, helpers.bool_true(secure))
+    prefix = str(prefix).strip()
+    if not base:
+        raise ValueError('Enter an Emby host and a port between 1 and 65535.')
+    if prefix and (not prefix.startswith('/') or prefix.startswith('//') or any(c in prefix for c in '?#\\')):
+        raise ValueError('The URL path must begin with a single slash.')
+    return base + prefix
 
 
 def endpoint():
@@ -128,18 +174,33 @@ def display_instances(login):
     return [item.public_info() for item in records]
 
 
+def checked_emby_url(address):
+    parsed = urlsplit(address)
+    if (any(char.isspace() for char in address) or parsed.scheme not in ('http', 'https')
+            or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment):
+        raise ValueError('Enter an HTTP or HTTPS URL for the Emby server.')
+    parsed.port
+    return parsed
+
+
+def same_emby_address(first, second):
+    def parts(address):
+        url = checked_emby_url(address)
+        return url.scheme, url.hostname, url.port or (443 if url.scheme == 'https' else 80), url.path.rstrip('/')
+
+    try:
+        return bool(first and second and parts(first) == parts(second))
+    except ValueError:
+        return False
+
+
 def verified_connection(url, key, web_url='', expected=None, verify=True):
     url, key, web_url = url.strip().rstrip('/'), key.strip(), web_url.strip()
-    for address in (url, web_url):
-        if not address and address == web_url:
-            continue
-        parsed = urlsplit(address)
-        if (parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password
-                or parsed.query or parsed.fragment):
-            raise ValueError('Enter an HTTP or HTTPS URL for the Emby server.')
-        parsed.port  # Check malformed port numbers before sending credentials.
     if not url or not key:
         raise ValueError('An Emby URL and API key are required.')
+    parsed = checked_emby_url(url)
+    if web_url:
+        checked_emby_url(web_url)
     client = EmbyClient(url=url, token=key, verify=verify)
     if expected is not None:
         public = client._json(client.request('/System/Info/Public', token=''))
@@ -150,10 +211,10 @@ def verified_connection(url, key, web_url='', expected=None, verify=True):
         raise ValueError('Emby rejected the API key or could not be reached.')
     if expected is not None and str(info['Id']).casefold() != str(expected).casefold():
         raise ValueError('The URL identifies a different Emby server. Add a new instance instead.')
-    parsed = urlsplit(url)
     settings = {'pms_token': key, 'pms_identifier': str(info['Id']), 'pms_url_override': url,
                 'pms_url': url, 'pms_ip': parsed.hostname, 'pms_port': parsed.port or (443 if parsed.scheme == 'https' else 80),
                 'pms_ssl': int(parsed.scheme == 'https'), 'pms_url_manual': 1,
                 'pms_web_url': web_url, 'pms_name': info.get('ServerName') or 'Emby', 'notify_upload_posters': 2,
+                'pms_version': info.get('Version', ''),
                 'verify_ssl_cert': int(verify)}
     return info, settings

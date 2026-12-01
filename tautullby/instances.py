@@ -238,7 +238,8 @@ class Registry:
 
     @property
     def default(self):
-        return self.instances[self.data['default']]
+        with self.lock:
+            return self.instances[self.data['default']]
 
     def get(self, identifier):
         return self.instances.get(identifier)
@@ -269,7 +270,7 @@ class Registry:
                 self.primary.record['emby_id'] = str(emby_id)
                 self.save()
 
-    def add(self, emby_id, display_name, settings):
+    def add(self, emby_id, display_name, settings, make_default=False):
         with self.lock:
             if any(str(item.record['emby_id']).casefold() == str(emby_id).casefold()
                    for item in self.instances.values()):
@@ -279,10 +280,14 @@ class Registry:
             item.config.settings.process_kwargs(settings)
             item.config.settings.write()
             self.data['instances'].append(record)
+            previous_default = self.data['default']
+            if make_default:
+                self.data['default'] = item.id
             try:
                 self.save()
             except OSError:
                 self.data['instances'].pop()
+                self.data['default'] = previous_default
                 raise
             self.instances[item.id] = item
             return item

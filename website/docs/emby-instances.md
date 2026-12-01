@@ -2,9 +2,11 @@
 title: Multiple Emby instances
 ---
 
-Use **Settings → Emby Instances** to add a server. Enter its Emby URL and API key, and add its public Emby Web URL for links in emails. **Test connection** checks the server before saving. Select an instance beside the logo to use its dashboard, libraries, history, agents, and settings. **All** combines the enabled instances. Offline instances retain their recorded history.
+Open **Settings → Emby Instances**, below **Web Interface**, to add a server or expand an existing server's settings. Enter the host and port or paste the full URL into the host field. Add the API key and the public Emby Web URL used in notifications. Use **Test connection** to verify the server before you save. Each instance has its own connection, image cache, logs, update checks, and refresh intervals.
 
-Administrators set the default server on this page. The default is preselected at Emby sign-in and serves API requests that omit an `instance_id`. Changing it also changes which server those existing API requests use. When **Allow Emby Admin Login** is enabled on an instance, an Emby administrator who signs in through that instance can manage all Tautullby settings and instances. Guest accounts stay scoped to their sign-in instance.
+Select an instance beside the logo to use its dashboard, libraries, history, agents, and settings. **All** combines the enabled instances. Opening an instance-specific settings tab from **All** selects the default instance. Offline instances retain their recorded history.
+
+Select **Make this the default instance** when adding a server, or expand an enabled server and choose **Set as default**. The default is preselected at Emby sign-in and serves API requests that omit an `instance_id`. When **Allow Emby Admin Login** is enabled on an instance, an Emby administrator who signs in through that instance can manage all Tautullby settings and instances. Guest accounts stay scoped to their sign-in instance.
 
 Each server has independent agents, preferences, email overrides, and delivery history. If the same address receives mail from two servers, each email’s preferences link applies to its sending server. Use the individual instance’s settings to manage its newsletter and notification agents.
 

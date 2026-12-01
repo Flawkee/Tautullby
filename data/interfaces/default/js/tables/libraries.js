@@ -33,11 +33,11 @@ libraries_list_table_options = {
             "data": null,
             "createdCell": function (td, cellData, rowData, row, col) {
                 $(td).html('<div class="edit-library-toggles">' +
-                    '<button class="btn btn-xs btn-warning delete-library" data-id="' + rowData['row_id'] + '" data-toggle="button"><i class="fa fa-trash-o fa-fw"></i> Delete</button>&nbsp' +
-                    '<button class="btn btn-xs btn-warning purge-library" data-id="' + rowData['row_id'] + '" data-toggle="button"><i class="fa fa-eraser fa-fw"></i> Purge</button>&nbsp&nbsp&nbsp' +
+                    '<button class="btn btn-xs btn-warning delete-library" data-id="' + embyRowKey(rowData) + '" data-toggle="button"><i class="fa fa-trash-o fa-fw"></i> Delete</button>&nbsp' +
+                    '<button class="btn btn-xs btn-warning purge-library" data-id="' + embyRowKey(rowData) + '" data-toggle="button"><i class="fa fa-eraser fa-fw"></i> Purge</button>&nbsp&nbsp&nbsp' +
                     '<button class="btn btn-xs btn-warning restore-library" data-toggle="button"><i class="fa fa-undo fa-fw"></i> Restore</button>&nbsp&nbsp&nbsp' +
-                    '<input type="checkbox" id="keep_history-' + rowData['section_id'] + '" name="keep_history" value="1" ' + (rowData['keep_history'] ? 'checked' : '') + (rowData['deleted_section'] ? ' disabled' : '') + '><label class="edit-tooltip" for="keep_history-' + rowData['section_id'] + '" data-toggle="tooltip" title="Toggle History"><i class="fa fa-history fa-lg fa-fw"></i></label>&nbsp' +
-                    '<input type="checkbox" id="is_archived-' + rowData['section_id'] + '" name="is_archived" value="1" ' + (rowData['is_archived'] ? 'checked' : '') + (rowData['deleted_section'] ? ' disabled' : '') + '><label class="edit-tooltip" for="is_archived-' + rowData['section_id'] + '" data-toggle="tooltip" title="Toggle Archived"><i class="fa fa-archive fa-lg fa-fw"></i></label>&nbsp' +
+                    '<input type="checkbox" id="keep_history-' + embyRowDomId(rowData, rowData.section_id) + '" name="keep_history" value="1" ' + (rowData['keep_history'] ? 'checked' : '') + (rowData['deleted_section'] ? ' disabled' : '') + '><label class="edit-tooltip" for="keep_history-' + embyRowDomId(rowData, rowData.section_id) + '" data-toggle="tooltip" title="Toggle History"><i class="fa fa-history fa-lg fa-fw"></i></label>&nbsp' +
+                    '<input type="checkbox" id="is_archived-' + embyRowDomId(rowData, rowData.section_id) + '" name="is_archived" value="1" ' + (rowData['is_archived'] ? 'checked' : '') + (rowData['deleted_section'] ? ' disabled' : '') + '><label class="edit-tooltip" for="is_archived-' + embyRowDomId(rowData, rowData.section_id) + '" data-toggle="tooltip" title="Toggle Archived"><i class="fa fa-archive fa-lg fa-fw"></i></label>&nbsp' +
                     '</div>');
             },
             "width": "7%",
@@ -55,12 +55,12 @@ libraries_list_table_options = {
                 else if (!rowData['is_active']) { inactive = '<span class="inactive-library-tooltip" data-toggle="tooltip" title="Library not on Emby server"><i class="fa fa-exclamation-triangle"></i></span>'; }
                 if (cellData !== null && cellData !== '') {
                     if (rowData['library_thumb'].substring(0, 4) == "http") {
-                        $(td).html('<a href="' + page('library', rowData['section_id']) + '"><div class="libraries-poster-face" style="background-image: url(' + rowData['library_thumb'] + ');">' + inactive + '</div></a>');
+                        $(td).html('<a href="' + embyRowPage(rowData, 'library', rowData['section_id']) + '"><div class="libraries-poster-face" style="background-image: url(' + rowData['library_thumb'] + ');">' + inactive + '</div></a>');
                     } else {
-                        $(td).html('<a href="' + page('library', rowData['section_id']) + '"><div class="libraries-poster-face svg-icon library-' + rowData['section_type'] + '">' + inactive + '</div></a>');
+                        $(td).html('<a href="' + embyRowPage(rowData, 'library', rowData['section_id']) + '"><div class="libraries-poster-face svg-icon library-' + rowData['section_type'] + '">' + inactive + '</div></a>');
                     }
                 } else {
-                    $(td).html('<a href="' + page('library', rowData['section_id']) + '"><div class="libraries-poster-face" style="background-image: url(../../images/cover.png);">' + inactive + '</div></a>');
+                    $(td).html('<a href="' + embyRowPage(rowData, 'library', rowData['section_id']) + '"><div class="libraries-poster-face" style="background-image: url(../../images/cover.png);">' + inactive + '</div></a>');
                 }
             },
             "orderable": false,
@@ -73,9 +73,8 @@ libraries_list_table_options = {
             "data": "section_name",
             "createdCell": function (td, cellData, rowData, row, col) {
                 if (cellData !== null && cellData !== '') {
-                    $(td).html('<div data-id="' + rowData['row_id'] + '">' +
-                        '<a href="' + page('library', rowData['section_id']) + '">' + cellData + '</a>' +
-                        '</div>');
+                    $(td).html('<div data-id="' + embyRowKey(rowData) + '">' +
+                        '<a href="' + embyRowPage(rowData, 'library', rowData['section_id']) + '">' + cellData + '</a>' + embyRowBadge(rowData) + '</div>');
                 } else {
                     $(td).html('n/a');
                 }
@@ -160,23 +159,23 @@ libraries_list_table_options = {
                         icon_title = (rowData['live']) ? 'Live TV' : 'Movie';
                         if (rowData['year']) { parent_info = ' (' + rowData['year'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="' + icon_title + '"><i class="fa ' + icon + ' fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type'] === 'episode') {
                         icon = (rowData['live']) ? 'fa-broadcast-tower' : 'fa-television';
                         icon_title = (rowData['live']) ? 'Live TV' : 'Episode';
                         if (!isNaN(parseInt(rowData['parent_media_index'])) && !isNaN(parseInt(rowData['media_index']))) { parent_info = ' (' + short_season(rowData['parent_title']) + ' &middot; E' + rowData['media_index'] + ')'; }
                         else if (rowData['live'] && rowData['originally_available_at']) { parent_info = ' (' + rowData['originally_available_at'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="' + icon_title + '"><i class="fa ' + icon + ' fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 450, null, null, null, fallback) + '" data-height="120" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type'] === 'track') {
                         if (rowData['parent_title']) { parent_info = ' (' + rowData['parent_title'] + ')'; }
                         media_type = '<span class="media-type-tooltip" data-toggle="tooltip" title="Track"><i class="fa fa-music fa-fw"></i></span>';
-                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + page('pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 300, null, null, null, 'cover') + '" data-height="80" data-width="80">' + cellData + parent_info + '</span>';
-                        $(td).html('<div class="history-title"><a href="' + page('info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
+                        thumb_popover = '<span class="thumb-tooltip" data-toggle="popover" data-img="' + embyRowPage(rowData, 'pms_image_proxy', rowData['thumb'], rowData['rating_key'], 300, 300, null, null, null, 'cover') + '" data-height="80" data-width="80">' + cellData + parent_info + '</span>';
+                        $(td).html('<div class="history-title"><a href="' + embyRowPage(rowData, 'info', rowData['rating_key'], rowData['guid'], true, rowData['live']) + '">' + media_type + '&nbsp;' + thumb_popover + '</a></div>');
                     } else if (rowData['media_type']) {
-                        $(td).html('<a href="' + page('info', rowData['rating_key']) + '">' + cellData + '</a>');
+                        $(td).html('<a href="' + embyRowPage(rowData, 'info', rowData['rating_key']) + '">' + cellData + '</a>');
                     }
                 } else {
                     $(td).html('n/a');
@@ -251,13 +250,13 @@ libraries_list_table_options = {
         if (rowData['deleted_section']) {
             $(row).addClass('deleted-library');
         }
-        if ($.inArray(rowData['row_id'], libraries_to_delete) !== -1) {
-            $(row).find('button.delete-library[data-id="' + rowData['row_id'] + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
+        if ($.inArray(embyRowKey(rowData), libraries_to_delete) !== -1) {
+            $(row).find('button.delete-library[data-id="' + embyRowKey(rowData) + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
         }
-        if ($.inArray(rowData['row_id'], libraries_to_purge) !== -1) {
-            $(row).find('button.purge-library[data-id="' + rowData['row_id'] + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
+        if ($.inArray(embyRowKey(rowData), libraries_to_purge) !== -1) {
+            $(row).find('button.purge-library[data-id="' + embyRowKey(rowData) + '"]').toggleClass('btn-warning').toggleClass('btn-danger');
         }
-        if ($.inArray(rowData['row_id'], libraries_to_restore) !== -1) {
+        if ($.inArray(embyRowKey(rowData), libraries_to_restore) !== -1) {
             $(row).find('button.restore-library').toggleClass('btn-warning').toggleClass('btn-success');
         }
     }
@@ -270,10 +269,10 @@ $('#libraries_list_table').on('change', 'td.edit-control > .edit-library-toggles
 
     var keep_history = 0;
     var is_archived = 0;
-    if ($('#keep_history-' + rowData['section_id']).is(':checked')) {
+    if ($('#keep_history-' + embyRowDomId(rowData, rowData.section_id)).is(':checked')) {
         keep_history = 1;
     }
-    if ($('#is_archived-' + rowData['section_id']).is(':checked')) {
+    if ($('#is_archived-' + embyRowDomId(rowData, rowData.section_id)).is(':checked')) {
         is_archived = 1;
     }
     if (rowData['custom_thumb']) {
@@ -283,7 +282,7 @@ $('#libraries_list_table').on('change', 'td.edit-control > .edit-library-toggles
     }
 
     $.ajax({
-        url: 'edit_library',
+        url: embyRowUrl('edit_library', rowData),
         type: 'POST',
         data: {
             section_id: rowData['section_id'],
@@ -307,11 +306,11 @@ $('#libraries_list_table').on('click', 'td.edit-control > .edit-library-toggles 
     var row = libraries_list_table.row(tr);
     var rowData = row.data();
 
-    var index_delete = $.inArray(rowData['row_id'], libraries_to_delete);
-    var index_purge = $.inArray(rowData['row_id'], libraries_to_purge);
+    var index_delete = $.inArray(embyRowKey(rowData), libraries_to_delete);
+    var index_purge = $.inArray(embyRowKey(rowData), libraries_to_purge);
 
     if (index_delete === -1) {
-        libraries_to_delete.push(rowData['row_id']);
+        libraries_to_delete.push(embyRowKey(rowData));
         if (index_purge === -1) {
             tr.find('button.purge-library').click();
         }
@@ -330,11 +329,11 @@ $('#libraries_list_table').on('click', 'td.edit-control > .edit-library-toggles 
     var row = libraries_list_table.row(tr);
     var rowData = row.data();
 
-    var index_delete = $.inArray(rowData['row_id'], libraries_to_delete);
-    var index_purge = $.inArray(rowData['row_id'], libraries_to_purge);
+    var index_delete = $.inArray(embyRowKey(rowData), libraries_to_delete);
+    var index_purge = $.inArray(embyRowKey(rowData), libraries_to_purge);
 
     if (index_purge === -1) {
-        libraries_to_purge.push(rowData['row_id']);
+        libraries_to_purge.push(embyRowKey(rowData));
     } else {
         libraries_to_purge.splice(index_purge, 1);
         if (index_delete != -1) {
@@ -349,10 +348,10 @@ $('#libraries_list_table').on('click', 'td.edit-control > .edit-library-toggles 
     var row = libraries_list_table.row(tr);
     var rowData = row.data();
 
-    var index_restore = $.inArray(rowData['row_id'], libraries_to_restore);
+    var index_restore = $.inArray(embyRowKey(rowData), libraries_to_restore);
 
     if (index_restore === -1) {
-        libraries_to_restore.push(rowData['row_id']);
+        libraries_to_restore.push(embyRowKey(rowData));
     } else {
         libraries_to_restore.splice(index_restore, 1);
     }

@@ -126,28 +126,28 @@
                     if (libraries_to_delete.length > 0) {
                         $('#libraries-to-delete').prepend('<p>Are you REALLY sure you want to delete the following libraries:</p>');
                         for (var i = 0; i < libraries_to_delete.length; i++) {
-                            $('#libraries-to-delete').append('<li>' + $('div[data-id=' + libraries_to_delete[i] + ']').text() + '</li>');
+                            $('#libraries-to-delete').append($('<li>').text($('div[data-id="' + libraries_to_delete[i] + '"]').text()));
                         }
                     }
 
                     if (libraries_to_purge.length > 0) {
                         $('#libraries-to-purge').prepend('<p>Are you REALLY sure you want to purge all history for the following libraries:</p>');
                         for (var i = 0; i < libraries_to_purge.length; i++) {
-                            $('#libraries-to-purge').append('<li>' + $('div[data-id=' + libraries_to_purge[i] + ']').text() + '</li>');
+                            $('#libraries-to-purge').append($('<li>').text($('div[data-id="' + libraries_to_purge[i] + '"]').text()));
                         }
                     }
 
                     if (libraries_to_restore.length > 0) {
                         $('#libraries-to-restore').prepend('<p>Are you sure you want to restore the following libraries:</p>');
                         for (var i = 0; i < libraries_to_restore.length; i++) {
-                            $('#libraries-to-restore').append('<li>' + $('div[data-id=' + libraries_to_restore[i] + ']').text() + '</li>');
+                            $('#libraries-to-restore').append($('<li>').text($('div[data-id="' + libraries_to_restore[i] + '"]').text()));
                         }
                     }
 
                     $('#confirm-modal-delete').modal();
                     $('#confirm-modal-delete').one('click', '#confirm-delete', function () {
                         if (libraries_to_restore.length > 0) {
-                            $.ajax({
+                            postEmbyRows({
                                 url: 'undelete_library',
                                 type: 'POST',
                                 data: { row_ids: libraries_to_restore.join(',') },
@@ -162,7 +162,7 @@
                             });
                         }
                         if (libraries_to_purge.length > 0) {
-                            $.ajax({
+                            postEmbyRows({
                                 url: 'delete_all_library_history',
                                 type: 'POST',
                                 data: { row_ids: libraries_to_purge.join(',') },
@@ -176,7 +176,7 @@
                             });
                         }
                         if (libraries_to_delete.length > 0) {
-                            $.ajax({
+                            postEmbyRows({
                                 url: 'delete_library',
                                 type: 'POST',
                                 data: { row_ids: libraries_to_delete.join(',') },

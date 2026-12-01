@@ -19,6 +19,7 @@ import json
 import re
 
 import tautullby
+from tautullby import instances
 from tautullby import activity_processor
 from tautullby import common
 from tautullby import database
@@ -40,6 +41,12 @@ _UPDATE_METADATA_IDS = {
 
 # Cached get_total_duration results, invalidated when history changes
 _TOTAL_DURATION_CACHE = {'version': -1, 'values': {}}
+
+
+def total_duration_cache():
+    return instances.scoped_value('history_duration_cache', _TOTAL_DURATION_CACHE,
+                                  lambda: {'version': -1, 'values': {}})
+
 
 
 # Matches only the row that carries a group's date, so a scan of the
@@ -240,7 +247,7 @@ class DataFactory(object):
         pass
 
     def get_datatables_history(self, kwargs=None, custom_where=None, grouping=None, include_activity=None,
-                               include_archived=False):
+                               include_archived=False, duration_seconds=False):
         data_tables = datatables.DataTables()
 
         if custom_where is None:
@@ -632,6 +639,8 @@ class DataFactory(object):
                 'total_duration': helpers.human_duration(total_duration, units='s')
                 }
 
+        if duration_seconds:
+            dict['total_duration_seconds'] = total_duration
         return dict
 
     def get_home_stats(self, grouping=None, time_range=30, stats_type='plays',
@@ -1160,7 +1169,7 @@ class DataFactory(object):
 
                 for item in result:
                     # Rename Mystery platform names
-                    platform = common.PLATFORM_NAME_OVERRIDES.get(item['platform'], item['platform'])
+                    platform = common.PLATFORM_NAME_OVERRIDES.get(item['platform'], item['platform']) or 'Unknown'
                     platform_name = next((v for k, v in common.PLATFORM_NAMES.items() if k in platform.lower()), 'default')
 
                     row = {'total_plays': item['total_plays'],
@@ -1944,12 +1953,12 @@ class DataFactory(object):
         # table draw re-requested them (a full-table aggregate on the
         # default view)
         cache_key = str(custom_where)
-        if _TOTAL_DURATION_CACHE['version'] == database.history_version:
-            if cache_key in _TOTAL_DURATION_CACHE['values']:
-                return _TOTAL_DURATION_CACHE['values'][cache_key]
+        if total_duration_cache()['version'] == database.history_version:
+            if cache_key in total_duration_cache()['values']:
+                return total_duration_cache()['values'][cache_key]
         else:
-            _TOTAL_DURATION_CACHE['version'] = database.history_version
-            _TOTAL_DURATION_CACHE['values'] = {}
+            total_duration_cache()['version'] = database.history_version
+            total_duration_cache()['values'] = {}
 
         monitor_db = database.MonitorDatabase()
 
@@ -1986,7 +1995,7 @@ class DataFactory(object):
         for item in result:
             total_duration = item['total_duration']
 
-        _TOTAL_DURATION_CACHE['values'][cache_key] = total_duration
+        total_duration_cache()['values'][cache_key] = total_duration
 
         return total_duration
 

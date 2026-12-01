@@ -1,12 +1,13 @@
 """HTTP transport for the configured Emby server and legacy response formatting."""
 
+from time import monotonic
 from urllib.parse import urlsplit, urlunsplit
 from xml.etree import ElementTree
 
 import requests
 
 import tautullby
-from tautullby import helpers, logger
+from tautullby import helpers, instances, logger
 from tautullby.http_handler import _session
 
 
@@ -31,10 +32,30 @@ def configured_url():
             or server_url(config.PMS_IP, config.PMS_PORT, bool(config.PMS_SSL)))
 
 
+def matches_instance(client, fresh=False):
+    item = instances.current()
+    if item is None or not item.record['emby_id']:
+        return True
+    expected = item.record['emby_id'].casefold()
+    cached = item.runtime.get('identity_check')
+    now = monotonic()
+    if not fresh and cached and cached[0] == client.url and now < cached[1]:
+        return cached[2]
+    info = client._json(client.request('/System/Info/Public', token=''))
+    identifier = str((info or {}).get('Id') or '').casefold()
+    matches = identifier == expected
+    if identifier and not matches and (not cached or cached[2]):
+        logger.error('The Emby URL now identifies a different server. Update this instance or add the new server separately.')
+    item.runtime['identity_check'] = (client.url, monotonic() + (30 if matches else 10), matches)
+    return matches
+
+
 class EmbyClient:
-    def __init__(self, url=None, token=None, **kwargs):
+    def __init__(self, url=None, token=None, verify=None, **kwargs):
+        self.managed = url is None
         url = configured_url() if url is None else url
         self.url = (url or '').rstrip('/')
+        self.verify = bool(tautullby.CONFIG.VERIFY_SSL_CERT) if verify is None else bool(verify)
         self.token = tautullby.CONFIG.PMS_TOKEN if token is None else token
         # Keep user-auth requests tied to the same server and identify the app
         # independently of whatever compatibility headers the caller used.
@@ -55,6 +76,8 @@ class EmbyClient:
     def request(self, path, method='GET', data=None, params=None, token=None):
         if not self.api_url or not path.startswith('/') or path.startswith('//'):
             return None
+        if self.managed and path != '/System/Info/Public' and not matches_instance(self):
+            return None
 
         token = self.token if token is None else token
         headers = {
@@ -70,7 +93,7 @@ class EmbyClient:
         try:
             return _session.request(
                 method, self.api_url + path, params=params, json=data, headers=headers,
-                timeout=tautullby.CONFIG.PMS_TIMEOUT, verify=bool(tautullby.CONFIG.VERIFY_SSL_CERT),
+                timeout=tautullby.CONFIG.PMS_TIMEOUT, verify=self.verify,
                 allow_redirects=False,
             )
         except requests.RequestException as exc:

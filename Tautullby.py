@@ -38,7 +38,7 @@ import ctypes
 import zoneinfo
 
 import tautullby
-from tautullby import common, config, database, helpers, logger, migration, webstart
+from tautullby import common, config, database, helpers, instance_backup, instance_removal, instances, logger, migration, webstart
 if common.PLATFORM == 'Windows':
     from tautullby import windows
 elif common.PLATFORM == 'Darwin':
@@ -123,7 +123,16 @@ def main():
     parser.add_argument(
         '--nofork', action='store_true', help='Start Tautullby as a service, do not fork when restarting')
 
+    parser.add_argument('--restore-backup', help='Restore a multi-instance backup into an empty --datadir')
     args = parser.parse_args()
+    if args.restore_backup:
+        if not args.datadir:
+            parser.error('--restore-backup requires an empty --datadir')
+        try:
+            instance_backup.restore(args.restore_backup, args.datadir)
+        except (OSError, ValueError, KeyError) as error:
+            parser.exit(1, f'Restore failed: {error}\n')
+        parser.exit(0, 'Restored the Tautullby installation.\n')
 
     if args.verbose:
         tautullby.VERBOSE = True
@@ -232,6 +241,10 @@ def main():
     from tautullby import factory_reset
     config_file = str(config_file)
     reset_password = factory_reset.apply_pending(tautullby.DATA_DIR, config_file)
+    try:
+        instance_backup.preserve_previous_layout(data_dir, Path(config_file), Path(tautullby.DB_FILE))
+    except (OSError, database.sqlite3.Error) as error:
+        raise SystemExit(f'Unable to back up the existing installation: {error}') from error
 
     if tautullby.DAEMON:
         tautullby.daemonize()
@@ -241,7 +254,8 @@ def main():
     if reset_password:
         tautullby.log_setup_credentials(reset_password, 'Setup wizard login')
 
-    # Start the background threads
+    # Activate instance scopes after the existing data has been upgraded.
+    instance_removal.apply_pending(instances.initialize(tautullby.DATA_DIR, tautullby.CONFIG))
     tautullby.start()
 
     # Force the http port if necessary

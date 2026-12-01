@@ -16,4 +16,4 @@
 #  along with Tautullby.  If not, see <http://www.gnu.org/licenses/>.
 
 RELEASE_BRANCH = "main"
-RELEASE_VERSION = "2026.1130.2254"
+RELEASE_VERSION = "2026.1201.1600"

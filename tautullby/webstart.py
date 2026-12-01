@@ -29,6 +29,7 @@ import cherrypy
 import cherrypy_cors
 
 import tautullby
+from tautullby import instance_web
 from tautullby import logger
 from tautullby import webauth
 from tautullby.helpers import create_https_certificates, hash_pms_uuid, is_valid_ip
@@ -223,6 +224,7 @@ def initialize(options):
     else:
         tautullby.HTTP_ROOT = options['http_root'] = '/'
 
+    cherrypy.tools.emby_scope = cherrypy.Tool('before_handler', instance_web.start_request, priority=1)
     cherrypy.tools.csrf = cherrypy.Tool('before_handler', webauth.check_csrf_token, priority=3)
     cherrypy.tools.nopwgate = cherrypy.Tool('before_handler', no_password_gate, priority=0)
     cherrypy.tools.secheaders = cherrypy.Tool('before_finalize', set_security_headers)
@@ -253,6 +255,7 @@ def initialize(options):
             'tools.auth_basic.realm': 'Tautullby web server',
             'tools.auth_basic.checkpassword': cherrypy.lib.auth_basic.checkpassword_dict({
                 options['http_username']: options['http_password']}),
+            'tools.emby_scope.on': True,
             'tools.csrf.on': True,
             'tools.nopwgate.on': not options['http_password'] and not tautullby.CONFIG.ALLOW_PUBLIC_NO_PASSWORD,
             'tools.secheaders.on': True,

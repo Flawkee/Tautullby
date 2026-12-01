@@ -116,7 +116,7 @@ _CONFIG_DEFINITIONS = {
     'HOME_SECTIONS': (list, 'General', ['current_activity', 'watch_stats', 'library_stats', 'recently_added']),
     'HOME_LIBRARY_CARDS': (list, 'General', []),
     'HOME_STATS_CARDS': (list, 'General', ['top_movies', 'popular_movies', 'top_tv', 'popular_tv', 'top_music',
-        'popular_music', 'last_watched', 'top_libraries', 'top_users', 'top_platforms', 'most_concurrent']),
+        'popular_music', 'last_watched', 'top_libraries', 'top_genres', 'top_users', 'top_platforms', 'most_concurrent']),
     'HOME_REFRESH_INTERVAL': (int, 'General', 10),
     'HTTPS_CREATE_CERT': (int, 'General', 1),
     'HTTPS_CERT': (str, 'General', ''),
@@ -459,12 +459,13 @@ def make_backup(cleanup=False, scheduler=False):
 class Config(object):
     """ Wraps access to particular values in a config file """
 
-    def __init__(self, config_file, is_import=False, relocated=(), migration_dir=None):
+    def __init__(self, config_file, is_import=False, relocated=(), migration_dir=None, use_environment=True):
         """ Initialize the config with values from a file """
         # Resolved settings cache: every CONFIG.X read previously re-ran
         # an environment probe and a type cast; environment variables
         # cannot change mid-process, so resolve once per key
         self._settings_cache = {}
+        self._use_environment = use_environment
         self._config_file = config_file
         self.no_password_upgrade = False
         try:
@@ -561,7 +562,7 @@ class Config(object):
     
     def _from_env(self, key):
         """ Get key from environment variables, if it exists """
-        return migration.env(key)
+        return migration.env(key) if self._use_environment else None
     
     def _cast_setting(self, definition_type, value, default=None):
         """ Cast the value to the correct type, or use the default if it fails """
@@ -807,3 +808,12 @@ class Config(object):
                                         and not self.ALLOW_PUBLIC_NO_PASSWORD)
 
             self.CONFIG_VERSION = 23
+
+        if self.CONFIG_VERSION == 23:
+            cards = self.HOME_STATS_CARDS.copy()
+            if 'top_genres' not in cards:
+                position = cards.index('top_users') if 'top_users' in cards else len(cards)
+                cards.insert(position, 'top_genres')
+                self.HOME_STATS_CARDS = cards
+
+            self.CONFIG_VERSION = 24

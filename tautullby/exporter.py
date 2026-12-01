@@ -28,6 +28,7 @@ from io import open
 from multiprocessing.dummy import Pool as ThreadPool
 
 import tautullby
+from tautullby import instances
 from tautullby import database
 from tautullby import datatables
 from tautullby import helpers
@@ -2017,7 +2018,7 @@ class Export(object):
             logger.error("Tautullby Exporter :: %s", msg)
             return msg
 
-        threading.Thread(target=self._real_export).start()
+        threading.Thread(target=instances.bind(self._real_export)).start()
 
         return self.export_id
 
@@ -2117,7 +2118,7 @@ class Export(object):
         items = [ExportObject(self, item) for item in items]
 
         try:
-            result = pool.map(self._do_export, items)
+            result = pool.map(instances.bind(self._do_export), items)
 
             if self.individual_files:
                 for item, item_result in zip(items, result):

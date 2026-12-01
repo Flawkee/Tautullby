@@ -1,8 +1,11 @@
 <%
     import tautullby
+    from tautullby import instances
     from tautullby.helpers import anon_url
     from tautullby.webauth import tautullby_login_disabled
-    emby_login = (tautullby.CONFIG.HTTP_EMBY_ADMIN or tautullby.CONFIG.ALLOW_GUEST_ACCESS) and tautullby.CONFIG.FIRST_RUN_COMPLETE
+    login_instances = [item for item in instances.registry.enabled()
+                       if item.config.HTTP_EMBY_ADMIN or item.config.ALLOW_GUEST_ACCESS] if instances.registry else []
+    emby_login = (login_instances or tautullby.CONFIG.HTTP_EMBY_ADMIN or tautullby.CONFIG.ALLOW_GUEST_ACCESS) and tautullby.CONFIG.FIRST_RUN_COMPLETE
 %>
 <!doctype html>
 
@@ -37,7 +40,7 @@
     <meta name="msapplication-config" content="${http_root}images/favicon/browserconfig.xml?v=2.6.0">
 </head>
 
-<body style="margin: 0; overflow: auto;">
+<body style="margin: 0; overflow: auto;" data-redirect-uri="${redirect_uri}">
 <div class="login-body-container">
     <div class="container-fluid">
         <div class="row">
@@ -66,6 +69,16 @@
                                 <ul class="submenu login-button-emby" style="display: block;">
                                     <li>
                                         <form id="emby-login-form">
+                                            % if login_instances:
+                                            <div class="form-group">
+                                                <label for="login-instance">Emby instance</label>
+                                                <select id="login-instance" name="instance_id" class="form-control">
+                                                    % for item in login_instances:
+                                                    <option value="${item.id}" ${'selected' if item is instances.current() else ''}>${item.name}</option>
+                                                    % endfor
+                                                </select>
+                                            </div>
+                                            % endif
                                             <div class="form-group">
                                                 <label for="emby_username" class="control-label">Emby Server Username</label>
                                                 <input type="text" id="emby_username" name="username" class="form-control" autocomplete="username" autocorrect="off" autocapitalize="off" required>
@@ -149,6 +162,7 @@
             remember_me: form.find('[name="remember_me"]').is(':checked') ? '1' : '0',
             emby_login: emby ? '1' : '0'
         };
+        if (emby && form.find('[name="instance_id"]').length) credentials.instance_id = form.find('[name="instance_id"]').val();
 
         function signIn(retry) {
             return $.ajax({
@@ -157,7 +171,7 @@
                 data: credentials,
                 dataType: 'json'
             }).then(function () {
-                window.location = "redirect?redirect_uri=${redirect_uri}";
+                window.location = 'redirect?' + new URLSearchParams({redirect_uri: document.body.dataset.redirectUri});
             }, function (xhr) {
                 if (retry && xhr.status === 403 && xhr.getResponseHeader('X-CSRF-Token-Invalid') === '1') {
                     return $.ajax({url: '${http_root}auth/login', dataType: 'html', cache: false}).then(function (html) {

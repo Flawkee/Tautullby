@@ -148,8 +148,7 @@
                     user_names_by_id = {};
                     select.empty();
                     data.forEach(function (item) {
-                        select.append('<option value="' + item.user_id + '">' +
-                            item.friendly_name + '</option>');
+                        select.append(new Option(item.friendly_name, item.user_id));
                         user_names_by_id[item.user_id] = item.friendly_name;
                     });
                     if (user_select_initialized) {
@@ -270,7 +269,7 @@
                     $('#deleteCount').text(history_to_delete.length);
                     $('#confirm-modal-delete').modal();
                     $('#confirm-modal-delete').one('click', '#confirm-delete', function () {
-                        $.ajax({
+                        postEmbyRows({
                             url: 'delete_history_rows',
                             type: 'POST',
                             data: { row_ids: history_to_delete.join(',') },

@@ -56,10 +56,12 @@ def history_in_window(start, end):
     return database.MonitorDatabase().select(
         "SELECT h.id, h.reference_id, h.user_id, h.media_type, h.rating_key, h.section_id, "
         "h.grandparent_rating_key, h.started, h.stopped, h.paused_counter, h.view_offset, "
-        "m.title, m.grandparent_title, m.thumb, m.grandparent_thumb, m.duration, "
+        "m.title, m.grandparent_title, m.thumb, m.grandparent_thumb, m.duration, m.genres, "
+        "i.genres AS series_genres, "
         "m.marker_credits_first, m.marker_credits_final "
         "FROM session_history h JOIN session_history_metadata m ON m.id = h.id "
         "JOIN users u ON u.user_id = h.user_id "
+        "LEFT JOIN emby_item_identity i ON i.item_id = h.grandparent_rating_key "
         "WHERE h.started < ? AND h.stopped > ? AND h.media_type IN ('movie', 'episode') "
         "AND COALESCE(h.live, 0) = 0 AND h.user_id > 0 "
         "AND COALESCE(u.deleted_user, 0) = 0 AND COALESCE(u.is_archived, 0) = 0 "

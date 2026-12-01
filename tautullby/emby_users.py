@@ -88,6 +88,8 @@ class EmbyUsers:
             users.append({
                 'user_id': str(emby_user_id(native_id)),
                 'username': user['Name'],
+                'connect_account_id': (str(user['ConnectUserId']).strip().casefold()
+                                       if user.get('ConnectLinkType') and user.get('ConnectUserId') else None),
                 'title': user['Name'],
                 'thumb': ('/Users/' + quote(str(native_id), safe='') + '/Images/Primary'
                           if user.get('PrimaryImageTag') else ''),

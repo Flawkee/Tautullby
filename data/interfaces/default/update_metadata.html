@@ -213,7 +213,7 @@ DOCUMENTATION :: END
         });
     }
 
-    $(document).on('click', '#search-results-list a', function (e) {
+    $(document).on('click', '#search-results-list a[data-rating_key]', function (e) {
         e.preventDefault();
         var new_rating_key = $(this).data('rating_key');
         var new_library_section = $(this).data('library_name');

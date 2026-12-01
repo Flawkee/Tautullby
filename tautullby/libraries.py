@@ -19,6 +19,7 @@ import json
 import os
 
 import tautullby
+from tautullby import instances
 from tautullby import common
 from tautullby import database
 from tautullby import datatables
@@ -33,6 +34,10 @@ from tautullby.media_objects import MediaLibrary
 # every graph endpoint checks up to 4 types, so cache them briefly
 _LIBRARY_TYPES_CACHE = {'types': None, 'expiry': 0}
 _LIBRARY_TYPES_CACHE_TTL = 60  # seconds
+
+
+def library_types_cache():
+    return instances.scoped_value('library_types', _LIBRARY_TYPES_CACHE, lambda: {'types': None, 'expiry': 0})
 
 
 def archived_library_cond(column='session_history.section_id', cond_prefix='AND'):
@@ -89,7 +94,7 @@ def refresh_libraries():
                 "section_id NOT IN ({})".format(", ".join(["?"] * len(section_ids)))
         monitor_db.action(query=query, args=[tautullby.CONFIG.PMS_IDENTIFIER] + section_ids)
 
-        _LIBRARY_TYPES_CACHE['types'] = None
+        library_types_cache()['types'] = None
 
         # Only rewrite the config file when new libraries were found
         if new_keys:
@@ -129,21 +134,21 @@ def add_live_tv_library(refresh=False):
 
     result = monitor_db.upsert('library_sections', key_dict=section_keys, value_dict=section_values)
 
-    _LIBRARY_TYPES_CACHE['types'] = None
+    library_types_cache()['types'] = None
 
 
 def has_library_type(section_type):
     now = helpers.timestamp()
     # Work on a local reference: another thread may invalidate the cache
     # (set 'types' to None) between the check and the membership test
-    types = _LIBRARY_TYPES_CACHE['types']
-    if types is None or now >= _LIBRARY_TYPES_CACHE['expiry']:
+    types = library_types_cache()['types']
+    if types is None or now >= library_types_cache()['expiry']:
         monitor_db = database.MonitorDatabase()
         query = "SELECT DISTINCT section_type FROM library_sections WHERE deleted_section = 0"
         result = monitor_db.select(query=query)
         types = {row['section_type'] for row in result}
-        _LIBRARY_TYPES_CACHE['types'] = types
-        _LIBRARY_TYPES_CACHE['expiry'] = now + _LIBRARY_TYPES_CACHE_TTL
+        library_types_cache()['types'] = types
+        library_types_cache()['expiry'] = now + _LIBRARY_TYPES_CACHE_TTL
     return section_type in types
 
 
@@ -1207,7 +1212,7 @@ class Libraries(object):
                     monitor_db.action("UPDATE library_sections "
                                       "SET deleted_section = 1, keep_history = 0, is_archived = 0 "
                                       "WHERE server_id = ? AND section_id = ?", [server_id, section_id])
-                    _LIBRARY_TYPES_CACHE['types'] = None
+                    library_types_cache()['types'] = None
                     return delete_success
                 except Exception as e:
                     logger.exception("Tautullby Libraries :: Unable to execute database query for delete: %s." % e)
@@ -1242,7 +1247,7 @@ class Libraries(object):
                                       "SET deleted_section = 0, keep_history = 1, is_archived = 0 "
                                       "WHERE section_id = ?" + server_sql,
                                       args)
-                    _LIBRARY_TYPES_CACHE['types'] = None
+                    library_types_cache()['types'] = None
                     return True
                 else:
                     return False
@@ -1256,7 +1261,7 @@ class Libraries(object):
                                       "SET deleted_section = 0, keep_history = 1, is_archived = 0 "
                                       "WHERE section_name = ?",
                                       [section_name])
-                    _LIBRARY_TYPES_CACHE['types'] = None
+                    library_types_cache()['types'] = None
                     return True
                 else:
                     return False

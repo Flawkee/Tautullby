@@ -4717,3 +4717,119 @@ a[data-tab-destination] {
         margin-right: 6px;
     }
 }
+
+.navbar-brand-group {
+    display: flex;
+    float: left;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 60px);
+}
+.navbar-brand-group > .navbar-brand { flex: none; }
+.emby-instance-selector { width: auto; min-width: 0; max-width: min(40vw, 220px); text-overflow: ellipsis; }
+@media (min-width: 768px) {
+    .navbar-brand-group { max-width: none; }
+}
+.emby-instances-settings { padding: 18px; }
+.emby-instance-toolbar, .emby-instance-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.emby-instance-toolbar { justify-content: space-between; }
+.emby-instance-toolbar h3 { margin: 0; }
+.emby-instance-card { margin-top: 8px; border: 1px solid #45474a; border-radius: 4px; }
+.emby-instance-card summary { cursor: pointer; padding: 12px; background-color: #282a2d; }
+.emby-instance-card summary > span { margin-left: 8px; }
+.emby-instance-state { color: #aaa; }
+.emby-instance-card form { padding: 22px 24px; }
+.emby-instance-card fieldset + fieldset { margin-top: 26px; }
+.emby-instance-card legend { color: inherit; }
+.emby-instance-fields, .emby-instance-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 28px;
+}
+.emby-instance-field, .emby-instance-option { min-width: 0; }
+.emby-instance-form .advanced-setting {
+    align-self: start;
+    padding-left: 10px;
+    margin-left: -10px;
+}
+.emby-instance-fields .emby-instance-wide { grid-column: 1 / -1; }
+.emby-instance-options { margin: 24px 0; }
+.emby-instance-options:first-of-type { margin-top: 0; }
+.emby-instance-checkbox { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.emby-instance-checkbox input { flex: none; }
+.emby-instance-form .help-block { margin: 6px 0 0; color: #b7b7b7; font-size: 0.93em; line-height: 1.45; }
+.emby-instance-option .help-block { margin-left: 21px; }
+.emby-connection-info {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 24px;
+    margin: 0;
+    padding-top: 16px;
+    border-top: 1px solid #45474a;
+    overflow-wrap: anywhere;
+}
+.emby-connection-info dd { color: #bdbdbd; }
+.emby-instance-form > .emby-instance-actions { margin-top: 22px; }
+.emby-instance-feedback { margin: 18px 0 0; }
+.emby-instance-feedback:empty { display: none; }
+@media (max-width: 767px) {
+    .emby-instance-card form { padding: 16px; }
+    .emby-instance-fields, .emby-instance-options, .emby-connection-info { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+.dashboard-instance-badge {
+    display: inline-block;
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    background-color: #397638;
+    color: #fff;
+}
+.search-result-sources {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    pointer-events: none;
+}
+.search-result-sources a { max-width: 100%; pointer-events: auto; }
+.search-result-sources a:hover,
+.search-result-sources a:focus { color: #fff; background-color: #2d622c; }
+.dashboard-activity-container > .dashboard-instance-badge,
+.dashboard-recent-media-instance > .dashboard-instance-badge {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    z-index: 2;
+    pointer-events: none;
+}
+@media (max-width: 767px) {
+    .dashboard-activity-container > .dashboard-instance-badge ~ .dashboard-activity-background .dashboard-activity-info-container {
+        padding-top: 21px;
+    }
+}
+.sub-value.with-instance-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.sub-value.with-instance-badge > a { overflow: hidden; text-overflow: ellipsis; }
+.sub-value.with-instance-badge > .dashboard-instance-badge { flex-shrink: 0; }
+.instance-table-badge { margin-left: 6px; }
+.dashboard-stats-sources {
+    flex-shrink: 0;
+    max-width: 45%;
+    margin-left: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+}

@@ -8,6 +8,7 @@ from ipaddress import ip_address
 from urllib.parse import urlencode, urlsplit
 
 import tautullby
+from tautullby import instances
 from tautullby import database, helpers, logger, notifiers, users
 
 
@@ -261,9 +262,9 @@ def replace_user_email(db, old_email, new_email):
 
 def preferences_url(subscriber, newsletter_id):
     base = helpers.public_base_url() or helpers.get_tautullby_url().rstrip('/') + '/'
-    return base + 'newsletter_preferences?' + urlencode({
+    return instances.scoped_url(base + 'newsletter_preferences?' + urlencode({
         'token': subscriber['token'], 'newsletter_id': newsletter_id,
-    })
+    }))
 
 
 def send_recipient(settings, subscriber, newsletter_id, subject, html, plaintext, message_id, reply_id=None,

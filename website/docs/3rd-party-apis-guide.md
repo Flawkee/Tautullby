@@ -3,7 +3,7 @@ title: 3rd Party APIs Guide
 sidebar_position: 10
 ---
 
-For newsletter artwork, choose a provider under **Settings → 3rd Party APIs → Image Hosting**. Self-hosted and embedded images work without a third-party account. See [Newsletters](./newsletters.md#set-up-email-and-images).
+Choose the image host for each Emby instance under **Settings → Notifications & Newsletters → Image Hosting**. Configure shared Imgur and Cloudinary credentials under **Settings → 3rd Party APIs**. Self-hosted and embedded images work without a third-party account. See [Newsletters](./newsletters.md#set-up-email-and-images).
 
 ## Imgur
 

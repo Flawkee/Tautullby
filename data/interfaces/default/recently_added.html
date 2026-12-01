@@ -32,23 +32,29 @@ DOCUMENTATION :: END
 
 % if data != None:
 <%
-    from tautullby.helpers import cast_to_int, page, short_season
+    from functools import partial
+    from tautullby.helpers import cast_to_int, page as build_page, short_season
 %>
 % if data:
 <div class="dashboard-recent-media-row">
     <div id="recently-added-row-scroller">
         <ul class="dashboard-recent-media list-unstyled">
             % for item in data:
-            <div class="dashboard-recent-media-instance">
-                <li data-type="${item['media_type']}">
+            <%
+                instance_id = item.get('instance_id')
+                page = partial(build_page, instance_id=instance_id)
+                card_id = f"{instance_id}-{item['rating_key']}" if instance_id else item['rating_key']
+            %>
+                <li data-type="${item['media_type']}" class="dashboard-recent-media-instance">
+                    <%include file="instance_badges.html" args="sources=[item]"/>
                     % if item['media_type'] == 'movie':
                     <a href="${page('info', item['rating_key'])}" title="${item['title']}">
                         <div class="dashboard-recent-media-poster">
                             <div class="dashboard-recent-media-poster-face" style="background-image: url(${page('pms_image_proxy', item['thumb'], item['rating_key'], 300, 450, fallback='poster')});">
                                 <div class="dashboard-recent-media-overlay">
-                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${item['rating_key']}">
+                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${card_id}">
                                         <script>
-                                            $('#added_at-${item['rating_key']}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
+                                            $('#added_at-${card_id}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
                                         </script>
                                     </div>
                                 </div>
@@ -70,9 +76,9 @@ DOCUMENTATION :: END
                         <div class="dashboard-recent-media-poster">
                             <div class="dashboard-recent-media-poster-face" style="background-image: url(${page('pms_image_proxy', item['thumb'], item['rating_key'], 300, 450, fallback='poster')});">
                                 <div class="dashboard-recent-media-overlay">
-                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${item['rating_key']}">
+                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${card_id}">
                                         <script>
-                                            $('#added_at-${item['rating_key']}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
+                                            $('#added_at-${card_id}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
                                         </script>
                                     </div>
                                 </div>
@@ -100,9 +106,9 @@ DOCUMENTATION :: END
                             <div class="dashboard-recent-media-poster-face" style="background-image: url(${page('pms_image_proxy', item['parent_thumb'], item['parent_rating_key'], 300, 450, fallback='poster')});">
                             % endif
                                 <div class="dashboard-recent-media-overlay">
-                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${item['rating_key']}">
+                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${card_id}">
                                         <script>
-                                            $('#added_at-${item['rating_key']}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
+                                            $('#added_at-${card_id}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
                                         </script>
                                     </div>
                                 </div>
@@ -126,9 +132,9 @@ DOCUMENTATION :: END
                         <div class="dashboard-recent-media-poster">
                             <div class="dashboard-recent-media-poster-face" style="background-image: url(${page('pms_image_proxy', item['grandparent_thumb'], item['grandparent_rating_key'], 300, 450, fallback='poster')});">
                                 <div class="dashboard-recent-media-overlay">
-                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${item['rating_key']}">
+                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${card_id}">
                                         <script>
-                                            $('#added_at-${item['rating_key']}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
+                                            $('#added_at-${card_id}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
                                         </script>
                                     </div>
                                 </div>
@@ -156,9 +162,9 @@ DOCUMENTATION :: END
                         <div class="dashboard-recent-media-cover">
                             <div class="dashboard-recent-media-cover-face" style="background-image: url(${page('pms_image_proxy', item['thumb'], item['rating_key'], 300, 300, fallback='cover')});">
                                 <div class="dashboard-recent-media-overlay">
-                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${item['rating_key']}">
+                                    <div class="dashboard-recent-media-overlay-text" id="added_at-${card_id}">
                                         <script>
-                                            $('#added_at-${item['rating_key']}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
+                                            $('#added_at-${card_id}').text('Added ' + moment(${item['added_at']}, "X").fromNow())
                                         </script>
                                     </div>
                                 </div>
@@ -179,7 +185,6 @@ DOCUMENTATION :: END
                     </div>
                     % endif
                 </li>
-            </div>
             % endfor
         </ul>
     </div>

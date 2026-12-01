@@ -50,12 +50,11 @@ def test_guest_gets_no_banner(pages, monkeypatch):
     assert "no longer valid" not in page
 
 
-def test_link_opens_the_emby_server_tab_from_any_page(pages, monkeypatch):
+def test_link_opens_the_emby_instance_api_key_from_any_page(pages, monkeypatch):
     monkeypatch.setattr(tautullby, "EMBY_ACCOUNTS_BAD_TOKEN", "tok")
     monkeypatch.setattr(tautullby, "HTTP_ROOT", "/tautullby/")
     page = pages.history()
-    assert 'href="%ssettings#tabs_tabs-emby_media_server"' % tautullby.HTTP_ROOT in page
-    assert 'data-tab-destination="emby_media_server" data-target="pms_token"' in page
+    assert 'href="%semby_instances?show=api-key"' % tautullby.HTTP_ROOT in page
 
 
 def test_token_banner_replaces_the_update_bar(pages, monkeypatch):
@@ -76,4 +75,4 @@ def test_settings_page_has_one_banner(pages, monkeypatch):
 
 def test_link_text_is_update_api_key(pages, monkeypatch):
     monkeypatch.setattr(tautullby, "EMBY_ACCOUNTS_BAD_TOKEN", "tok")
-    assert re.search(r'<a href="[^"]*settings#[^"]*"[^>]*>update the API key</a>', pages.history())
+    assert re.search(r'<a href="[^"]*emby_instances\?show=api-key"[^>]*>update the API key</a>', pages.history())

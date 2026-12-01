@@ -4,8 +4,9 @@
     import sys
 
     import tautullby
-    from tautullby import common, notifiers, newsletters
+    from tautullby import common, instances, notifiers, newsletters
     from tautullby.helpers import anon_url, checked, json_dumps_for_html
+    from tautullby.webauth import emby_admin_login_available
 
     docker_setting = 'disabled' if tautullby.DOCKER else ''
     docker_msg = '<span class="setting-message small">(Controlled by Docker Container)</span>' if tautullby.DOCKER else ''
@@ -19,6 +20,11 @@
 <%def name="headerIncludes()">
 </%def>
 
+<%def name="edit_default(tab)">
+    % if all_instances and emby_registry:
+    <p class="help-block"><a href="${http_root}settings?instance_id=${emby_registry.default.id}#tabs_tabs-${tab}">Edit these settings for ${emby_registry.default.name}</a></p>
+    % endif
+</%def>
 <%def name="body()">
 <div class="container">
     % if tautullby.CONFIG.CHECK_DOCKER_MOUNT and tautullby.DOCKER and not tautullby.DOCKER_MOUNT:
@@ -31,45 +37,15 @@
         </div>
     </div>
     % endif
-    <div class="row">
-        <div class="col-md-12">
-            <div class='card-back-full'>
-                <div class="header-bar">
-                    <span><i class="fa fa-cogs"></i> Settings</span>
-                </div>
-                <div class="button-bar">
-                    % if config['show_advanced_settings'] == 1:
-                    <button id="menu_link_show_advanced_settings" class="btn btn-dark active"><i class="fa fa-wrench"></i> Hide Advanced</button>
-                    % else:
-                    <button id="menu_link_show_advanced_settings" class="btn btn-dark"><i class="fa fa-wrench"></i> Show Advanced</button>
-                    % endif
-                    % if config['check_github']:
-                    <button id="menu_link_update_check" class="btn btn-dark"><i class="fa fa-arrow-alt-circle-up"></i> Check for Updates</button>
-                    % endif
-                    <button id="menu_link_restart" class="btn btn-dark"><i class="fa fa-refresh"></i> Restart</button>
-                    <button id="menu_link_shutdown" class="btn btn-dark"><i class="fa fa-power-off"></i> Shutdown</button>
-                </div>
-            </div>
-        </div>
-    </div>
+    <%include file="settings_toolbar.html"/>
     <div class="row">
         <!-- Nav tabs -->
         <div class="col-md-3">
-            <ul class="nav-settings list-unstyled" role="tablist">
-                <li role="presentation" class="active"><a id="nav-help_info" href="#tabs-help_info" aria-controls="tabs-help_info" role="tab" data-toggle="tab">Help & Info</a></li>
-                <li role="presentation"><a id="nav-tabs-general" href="#tabs-general" aria-controls="tabs-general" role="tab" data-toggle="tab">General</a></li>
-                <li role="presentation"><a id="nav-tabs-homepage" href="#tabs-homepage" aria-controls="tabs-homepage" role="tab" data-toggle="tab">Homepage</a></li>
-                <li role="presentation"><a id="nav-tabs-web_interface" href="#tabs-web_interface" aria-controls="tabs-web_interface" role="tab" data-toggle="tab">Web Interface</a></li>
-                <li role="presentation"><a id="nav-tabs-emby_media_server" href="#tabs-emby_media_server" aria-controls="tabs-emby_media_server" role="tab" data-toggle="tab">Emby Server</a></li>
-                <li role="presentation"><a id="nav-tabs-notifications" href="#tabs-notifications" aria-controls="tabs-notifications" role="tab" data-toggle="tab">Notifications & Newsletters</a></li>
-                <li role="presentation"><a id="nav-tabs-notification_agents" href="#tabs-notification_agents" aria-controls="tabs-notification_agents" role="tab" data-toggle="tab">Notification Agents</a></li>
-                <li role="presentation"><a id="nav-tabs-newsletter_agents" href="#tabs-newsletter_agents" aria-controls="tabs-newsletter_agents" role="tab" data-toggle="tab">Newsletter Agents</a></li>
-                <li role="presentation"><a id="nav-tabs-3rd_party_apis" href="#tabs-3rd_party_apis" aria-controls="tabs-3rd_party_apis" role="tab" data-toggle="tab">3rd Party APIs</a></li>
-                <li role="presentation"><a id="nav-tabs-import_backups" href="#tabs-import_backups" aria-controls="tabs-import_backups" role="tab" data-toggle="tab">Import & Backups</a></li>
-            </ul>
+            <%include file="settings_navigation.html"/>
         </div>
         <div class="col-md-9">
             <form action="configUpdate" method="post" class="form" id="configUpdate" data-parsley-validate>
+                <input type="hidden" name="settings_form" value="1">
                 <input type="hidden" id="show_advanced_settings" name="show_advanced_settings" value="${config['show_advanced_settings']}" required>
                 <div class="tab-content">
                     <div role="tabpanel" class="tab-pane active" id="tabs-help_info">
@@ -150,7 +126,8 @@
                         </div>
 
                         <div class="padded-header">
-                            <h3>History Logging</h3>
+                            <h3>History Logging${instance_heading}</h3>
+                            ${edit_default("general")}
                         </div>
 
                         <div class="form-group advanced-setting">
@@ -509,6 +486,12 @@
                                         <li class="card card-sortable">
                                             <div class="card-handle"><i class="fa fa-bars"></i></div>
                                             <label>
+                                                <input type="checkbox" id="hscard-top_genres" name="hscard-top_genres" value="top_genres"> Top Genres by Play Count
+                                            </label>
+                                        </li>
+                                        <li class="card card-sortable">
+                                            <div class="card-handle"><i class="fa fa-bars"></i></div>
+                                            <label>
                                                 <input type="checkbox" id="hscard-top_users" name="hscard-top_users" value="top_users"> Most Active User
                                             </label>
                                         </li>
@@ -531,7 +514,8 @@
                         </div>
 
                         <div class="padded-header">
-                            <h3>Library Statistics</h3>
+                            <h3>Library Statistics${instance_heading}</h3>
+                            ${edit_default("homepage")}
                         </div>
 
                         <div class="form-group">
@@ -740,18 +724,20 @@
 
                         <input type="checkbox" name="auth_changed" id="auth_changed" value="1" style="display: none;">
 
+                        <h4>Emby sign-in${instance_heading}</h4>
+                        ${edit_default("web_interface")}
                         <div class="checkbox">
                             <label>
                                 <input type="checkbox" class="auth-settings" name="http_emby_admin" id="http_emby_admin" value="1" ${config['http_emby_admin']} data-parsley-trigger="change"> Allow Emby Admin Login
                             </label>
                             <span id="allowEmbyCheck" class="settings-warning"></span>
-                            <p class="help-block">Allow the Emby server admin to login as a Tautullby admin using their Emby Server account.</p>
+                            <p class="help-block">Emby administrators who sign in through this server can manage all Tautullby settings and instances.</p>
                         </div>
                         <div class="checkbox">
                             <label>
                                 <input type="checkbox" id="allow_tautullby_login" name="allow_tautullby_login" value="1" ${config['allow_tautullby_login']}> Allow Tautullby Login
                             </label>
-                            <p class="help-block">Allow the Tautullby admin to login using the username and password. If unchecked, only Sign In with Emby works and Allow Emby Admin Login must be enabled.</p>
+                            <p class="help-block">Allow Tautullby username and password sign-in. To turn this off, enable Emby Admin Login on at least one active Emby instance.</p>
                         </div>
                         <div class="checkbox">
                             <label>
@@ -795,253 +781,11 @@
 
                     </div>
 
-                    <div role="tabpanel" class="tab-pane" id="tabs-emby_media_server">
-
-                        <div class="padded-header">
-                            <h3 id="resources-xml">Emby Server <small style="color: #fff;">Version <span id="pms_version">${config['pms_version']}</span></small></h3>
-                        </div>
-
-                        <div class="form-group has-feedback" id="pms_ip_group">
-                            <label for="pms_ip_selectize">Emby IP Address or Hostname</label>
-                            <div class="row">
-                                <div class="col-md-9" id="selectize-pms-ip-container">
-                                    <div class="input-group">
-                                        <select class="form-control pms-settings selectize-pms-ip" id="pms_ip_selectize" data-parsley-trigger="change" aria-describedby="server-verified" data-parsley-errors-container="#pms_ip_error" required>
-                                            <option value="${config['pms_ip']}:${config['pms_port']}"
-                                                    data-identifier="${config['pms_identifier']}"
-                                                    data-ip="${config['pms_ip']}"
-                                                    data-port="${config['pms_port']}"
-                                                    data-ssl="${config['pms_ssl']}"
-                                                    data-label="${config['pms_name'] or 'Local'}"
-                                                    selected>${config['pms_ip']}</option>
-                                        </select>
-                                        <span class="input-group-btn">
-                                            <button class="btn btn-form" type="button" id="verify_server_button">Verify Server</button>
-                                        </span>
-                                    </div>
-                                    <span class="form-control-feedback" id="pms_verify" aria-hidden="true" style="display: none; right: 110px;"></span>
-                                </div>
-                                <div id="pms_ip_error" class="alert alert-danger settings-alert" role="alert"></div>
-                            </div>
-                            <p class="help-block">Select your Emby Server from the dropdown menu or enter an IP address or hostname.</p>
-                        </div>
-                        <div class="form-group">
-                            <label for="pms_port">Emby Port</label>
-                            <div class="row">
-                                <div class="col-md-2">
-                                    <input data-parsley-type="integer" class="form-control pms-settings" type="text" id="pms_port" name="pms_port" value="${config['pms_port']}" size="30" data-parsley-trigger="change" data-parsley-errors-container="#pms_port_error" required>
-                                </div>
-                                <div id="pms_port_error" class="alert alert-danger settings-alert" role="alert"></div>
-                            </div>
-                            <p class="help-block">Port that Emby Server is listening on.</p>
-                        </div>
-                        <div class="checkbox">
-                            <label>
-                                <input type="checkbox" id="pms_ssl_checkbox" class="checkbox-toggle pms-settings" data-id="pms_ssl" value="1" ${checked(config['pms_ssl'])}> Use Secure Connection
-                                <input type="hidden" id="pms_ssl" name="pms_ssl" value="${config['pms_ssl']}">
-                            </label>
-                            <p class="help-block">Connect using HTTPS if your Emby server is configured for secure connections.</p>
-                        </div>
-                        <div class="form-group">
-                            <label for="pms_url">Emby Server URL</label>
-                            <div class="row">
-                                <div class="col-md-9">
-                                    <input type="text" class="form-control" id="pms_url" name="pms_url" value="${config['pms_url']}" size="30" readonly>
-                                </div>
-                            </div>
-                            <p class="help-block">
-                                The server URL that Tautullby will use to connect to your Emby server. Retrieved automatically.
-                            </p>
-                        </div>
-                        <div class="form-group advanced-setting">
-                            <label for="pms_url">Emby Server Identifier</label>
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="input-group">
-                                        <span class="input-group-btn">
-                                            <button class="btn btn-form reveal-token" type="button"><i class="fa fa-eye-slash"></i></button>
-                                        </span>
-                                        <input type="password" class="form-control" id="pms_identifier" name="pms_identifier" value="${config['pms_identifier']}" size="30" readonly>
-                                    </div>
-                                </div>
-                            </div>
-                            <p class="help-block">
-                                The unique identifier for your Emby server. Retrieved automatically.
-                            </p>
-                        </div>
-                        <div class="checkbox advanced-setting">
-                            <label>
-                                <input type="checkbox" class="pms-settings" id="pms_url_manual" name="pms_url_manual" value="1" ${config['pms_url_manual']}> Manual Connection
-                            </label>
-                            <p class="help-block">Use the user defined connection details. Do not retrieve the server connection URL automatically.</p>
-                        </div>
-                        <div class="form-group advanced-setting">
-                            <label for="pms_web_url">Emby Web URL</label>
-                            <div class="row">
-                                <div class="col-md-9">
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="pms_web_url" name="pms_web_url" value="${config['pms_web_url']}" size="30" data-parsley-trigger="change" data-parsley-pattern="^https?:\/\/\S+$" data-parsley-errors-container="#pms_web_url_error"  data-parsley-error-message="Invalid Emby Web URL">
-                                        <span class="input-group-btn">
-                                            <button class="btn btn-form" type="button" id="test_pms_web_button">Test URL</button>
-                                        </span>
-                                    </div>
-                                </div>
-                                <div id="pms_web_url_error" class="alert alert-danger settings-alert" role="alert"></div>
-                            </div>
-                            <p class="help-block">
-                                Override the Emby web URL used in links on the media info pages and in notifications. Leave it blank to open the configured Emby web client.
-                            </p>
-                        </div>
-
-                        <input type="hidden" id="pms_ip" name="pms_ip" value="${config['pms_ip']}">
-                        <input type="checkbox" name="server_changed" id="server_changed" value="1" style="display: none;">
-
-                        <div class="form-group advanced-setting">
-                            <label for="pms_logs_folder">Emby Logs Folder</label>
-                            <div class="row">
-                                <div class="col-md-7">
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="pms_logs_folder" name="pms_logs_folder" value="${config['pms_logs_folder']}" size="30" data-parsley-trigger="change" data-parsley-pattern="^[^\~\%]" data-parsley-errors-container="#pms_logs_folder_error"  data-parsley-error-message="Shortcuts are not recognized.">
-                                        <span class="input-group-btn">
-                                            <button class="btn btn-form" type="button" id="pms_logs_folder_browse" data-toggle="browse" data-filter=".folderonly" data-target="#pms_logs_folder">Browse</button>
-                                        </span>
-                                    </div>
-                                </div>
-                                <div id="pms_logs_folder_error" class="alert alert-danger settings-alert" role="alert"></div>
-                            </div>
-                            <p class="help-block">
-                                Optional: Set your Emby logs folder to use Tautullby as a log viewer. Emby logs are not needed for Tautullby to function.
-                                A complete folder path is required, shortcuts are not recognized, and the logs must be accessible from the machine where Tautullby is installed.
-                            </p>
-                        </div>
-                        <div class="checkbox advanced-setting">
-                            <label>
-                                <input type="checkbox" id="cache_images" name="cache_images" value="1" ${config['cache_images']}> Cache Emby Images
-                            </label>
-                            <p class="help-block">
-                                Enable to cache images from Emby to reduce API calls and improve loading times.<br />
-                                Note: Video preview thumbnails (BIF) are not cached.
-                            </p>
-                        </div>
-
-                        <div class="padded-header">
-                            <h3>Server Monitoring</h3>
-                        </div>
-
-                        <div class="checkbox">
-                            <label>
-                                <input type="checkbox" id="monitor_pms_updates" name="monitor_pms_updates" value="1" ${config['monitor_pms_updates']}> Monitor Emby Updates
-                            </label>
-                            <p class="help-block">Enable to have Tautullby check if updates are available for the Emby Server.</p>
-                        </div>
-                        <div id="pms_update_options">
-                            <div class="form-group">
-                                <div class="row">
-                                    <div class="col-md-3">
-                                        <label for="pms_update_channel">Update Channel</label>
-                                        <select class="form-control" id="pms_update_channel" name="pms_update_channel">
-                                            <option value="emby">Use Server Setting</option>
-                                            <option value="public">Public</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-5">
-                                        <label for="pms_update_distro_build">Release</label>
-                                        <select class="form-control" id="pms_update_distro_build" name="pms_update_distro_build">
-                                        </select>
-                                        <input type="hidden" class="form-control" id="pms_update_distro" name="pms_update_distro">
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="pms_update_check_interval">Emby Update Check Interval</label>
-                                <div class="row">
-                                    <div class="col-md-2">
-                                        <input type="text" class="form-control" data-parsley-type="integer" id="pms_update_check_interval" name="pms_update_check_interval" value="${config['pms_update_check_interval']}" size="3" data-parsley-min="1" data-parsley-trigger="change" data-parsley-errors-container="#pms_update_check_interval_error" required>
-                                    </div>
-                                    <div id="pms_update_check_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
-                                </div>
-                                <p class="help-block">
-                                    The interval (in hours) Tautullby will check for a new Emby Server update. Minimum 1, default 24.
-                                </p>
-                            </div>
-                            <div class="checkbox advanced-setting">
-                                <label>
-                                    <input type="checkbox" name="notify_server_update_repeat" id="notify_server_update_repeat" value="1" ${config['notify_server_update_repeat']}> Repeat Emby Server Update Notifications
-                                </label>
-                                <p class="help-block">
-                                    Enable to allow Tautullby to send repeat Emby server update notifications everytime it checks for updates.
-                                    Disable to only send one notifications for each Emby server version.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="form-group advanced-setting">
-                            <label for="refresh_users_interval">Users List Refresh Interval</label>
-                            <div class="row">
-                                <div class="col-md-2">
-                                    <input type="text" class="form-control" data-parsley-type="integer" id="refresh_users_interval" name="refresh_users_interval" value="${config['refresh_users_interval']}" size="5" data-parsley-range="[1,24]" data-parsley-trigger="change" data-parsley-errors-container="#refresh_users_interval_error" required>
-                                </div>
-                                <div id="refresh_users_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
-                            </div>
-                            <p class="help-block">The interval (in hours) Tautullby will request an updated user list from Emby. Minimum 1, maximum 24, default 12.</p>
-                        </div>
-                        <div class="checkbox advanced-setting">
-                            <label>
-                                <input type="checkbox" id="refresh_users_on_startup" name="refresh_users_on_startup" value="1" ${config['refresh_users_on_startup']}> Refresh Users List on Startup
-                            </label>
-                            <p class="help-block">Refresh the users list when Tautullby starts.</p>
-                        </div>
-                        <div class="checkbox advanced-setting">
-                            <label>
-                                <input type="checkbox" id="auto_unarchive_users" name="auto_unarchive_users" value="1" ${config['auto_unarchive_users']}> Automatically Unarchive Returning Users
-                            </label>
-                            <p class="help-block">Unarchive an archived user when they regain access to the Emby server. Users which never lost access stay archived.</p>
-                        </div>
-
-                        <div class="form-group advanced-setting">
-                            <label for="refresh_libraries_interval">Libraries List Refresh Interval</label>
-                            <div class="row">
-                                <div class="col-md-2">
-                                    <input type="text" class="form-control" data-parsley-type="integer" id="refresh_libraries_interval" name="refresh_libraries_interval" value="${config['refresh_libraries_interval']}" size="5" data-parsley-range="[1,24]" data-parsley-trigger="change" data-parsley-errors-container="#refresh_libraries_interval_error" required>
-                                </div>
-                                <div id="refresh_libraries_interval_error" class="alert alert-danger settings-alert" role="alert"></div>
-                            </div>
-                            <p class="help-block">The interval (in hours) Tautullby will request an updated libraries list from your Emby Server. Minimum 1, maximum 24, default 12.</p>
-                        </div>
-                        <div class="checkbox advanced-setting">
-                            <label>
-                                <input type="checkbox" id="refresh_libraries_on_startup" name="refresh_libraries_on_startup" value="1" ${config['refresh_libraries_on_startup']}> Refresh Libraries List on Startup
-                            </label>
-                            <p class="help-block">Refresh the libraries list when Tautullby starts.</p>
-                        </div>
-
-                        <div class="padded-header">
-                            <h3>Emby Authentication</h3>
-                        </div>
-
-                        <div class="form-group has-feedback">
-                            <label for="pms_token">Emby API Key</label>
-                            <div class="row">
-                                <div class="col-md-8">
-                                    <div class="input-group">
-                                        <input type="password" class="form-control pms-settings" id="pms_token" name="pms_token" autocomplete="new-password">
-                                        <span class="input-group-btn">
-                                            <button id="sign-in-emby" class="btn btn-form" type="button">Verify API Key</button>
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                            <p class="help-block">Create a key under API Keys in the Emby Server dashboard. Leave this field blank to use the saved key.</p>
-                        </div>
-
-                        <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
-
-                    </div>
-
                     <div role="tabpanel" class="tab-pane" id="tabs-notifications">
 
                         <div class="padded-header">
-                            <h3>Current Activity Notifications</h3>
+                            <h3>Notifications &amp; Newsletters${instance_heading}</h3>
+                            <h4>Current Activity Notifications</h4>
                         </div>
 
                         <div class="form-group">
@@ -1292,54 +1036,8 @@
                             <p class="help-block">Enter the full path to where newsletter files will be saved.</p>
                         </div>
 
-                        <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
-
-                    </div>
-
-                    <div role="tabpanel" class="tab-pane" id="tabs-notification_agents">
-
                         <div class="padded-header">
-                            <h3>Notification Agents</h3>
-                        </div>
-
-                        <p class="help-block">
-                            Add a new notification agent, or configure an existing notification agent by clicking on the item below.
-                        </p>
-                        <p class="help-block">
-                            Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/notification-agents-guide.md')}" target="_blank" rel="noreferrer">Notification Agents Guide</a> for instructions on setting up each notification agent.
-                        </p>
-                        <br />
-                        <div id="tautullby-notifiers-table">
-                            <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading notification agents...</div>
-                            <br>
-                        </div>
-
-                    </div>
-
-                    <div role="tabpanel" class="tab-pane" id="tabs-newsletter_agents">
-
-                        <div class="padded-header">
-                            <h3>Newsletter Agents</h3>
-                        </div>
-
-                        <p class="help-block">
-                            Add a new newsletter agent, or configure an existing newsletter agent by clicking on the item below.
-                        </p>
-                        <p class="help-block">
-                            Choose how to deliver newsletter posters under Image Hosting.
-                        </p>
-                        <br/>
-                        <div id="tautullby-newsletters-table">
-                            <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading newsletter agents...</div>
-                            <br>
-                        </div>
-
-                    </div>
-
-                    <div role="tabpanel" class="tab-pane" id="tabs-3rd_party_apis">
-
-                        <div class="padded-header">
-                            <h3>Image Hosting</h3>
+                            <h3>Image Hosting${instance_heading}</h3>
                         </div>
 
                         <p class="help-block">Image hosting is used to provide posters and artwork for some notification agents and newsletters.</p>
@@ -1366,7 +1064,63 @@
                             </div>
                             <p class="help-block">The embed option includes posters directly in saved newsletter HTML and emails.</p>
                         </div>
-                        <div id="imgur_upload_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 1 else 'block'}">
+                        <div id="self_host_image_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 2 else 'block'}">
+                            <div class="form-group">
+                                <p class="help-block" id="self_host_image_message">Note: The <span class="inline-pre">${http_root}image</span> endpoint on your domain must be publicly accessible from the internet.</p>
+                                <p class="help-block settings-warning base-url-warning">Warning: Public Tautullby domain not set under <a data-tab-destination="web_interface" data-target="http_base_url">Web Interface</a>.</p>
+                            </div>
+                        </div>
+                        <p class="help-block">
+                            Configure shared Imgur and Cloudinary credentials in <a href="${http_root}settings#tabs_tabs-3rd_party_apis">3rd Party APIs</a>.
+                        </p>
+                        <p><input type="button" class="btn btn-bright save-button" value="Save" data-success="Changes saved successfully"></p>
+
+                    </div>
+
+                    <div role="tabpanel" class="tab-pane" id="tabs-notification_agents">
+
+                        <div class="padded-header">
+                            <h3>Notification Agents${instance_heading}</h3>
+                        </div>
+
+                        <p class="help-block">
+                            Add a new notification agent, or configure an existing notification agent by clicking on the item below.
+                        </p>
+                        <p class="help-block">
+                            Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/notification-agents-guide.md')}" target="_blank" rel="noreferrer">Notification Agents Guide</a> for instructions on setting up each notification agent.
+                        </p>
+                        <br />
+                        <div id="tautullby-notifiers-table">
+                            <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading notification agents...</div>
+                            <br>
+                        </div>
+
+                    </div>
+
+                    <div role="tabpanel" class="tab-pane" id="tabs-newsletter_agents">
+
+                        <div class="padded-header">
+                            <h3>Newsletter Agents${instance_heading}</h3>
+                        </div>
+
+                        <p class="help-block">
+                            Add a new newsletter agent, or configure an existing newsletter agent by clicking on the item below.
+                        </p>
+                        <p class="help-block">
+                            Choose how to deliver newsletter posters under Notifications &amp; Newsletters.
+                        </p>
+                        <br/>
+                        <div id="tautullby-newsletters-table">
+                            <div class='text-muted'><i class="fa fa-refresh fa-spin"></i> Loading newsletter agents...</div>
+                            <br>
+                        </div>
+
+                    </div>
+
+                    <div role="tabpanel" class="tab-pane" id="tabs-3rd_party_apis">
+
+                        <div class="padded-header"><h3>Image Hosting Providers</h3></div>
+                        <div>
                             <div class="form-group">
                                 <p class="help-block">
                                     Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/3rd-party-apis-guide.md')}" target="_blank" rel="noreferrer">3rd Party APIs Guide</a> for instructions on setting up Imgur.<br>
@@ -1388,13 +1142,7 @@
                                 <p class="help-block">Enter your Imgur API Client ID.</p>
                             </div>
                         </div>
-                        <div id="self_host_image_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 2 else 'block'}">
-                            <div class="form-group">
-                                <p class="help-block" id="self_host_image_message">Note: The <span class="inline-pre">${http_root}image</span> endpoint on your domain must be publicly accessible from the internet.</p>
-                                <p class="help-block settings-warning base-url-warning">Warning: Public Tautullby domain not set under <a data-tab-destination="web_interface" data-target="http_base_url">Web Interface</a>.</p>
-                            </div>
-                        </div>
-                        <div id="cloudinary_upload_options" style="overflow: hidden; display: ${'none' if config['notify_upload_posters'] != 3 else 'block'}">
+                        <div>
                             <div class="form-group">
                                 <p class="help-block">
                                     Please see the <a href="${anon_url('https://github.com/Flawkee/Tautullby/blob/nightly/website/docs/3rd-party-apis-guide.md')}" target="_blank" rel="noreferrer">3rd Party APIs Guide</a> for instructions on setting up Cloudinary.
@@ -2099,41 +1847,12 @@ Rating: {rating}/10   --> Rating: /10
         </div>
     </div>
 </div>
-<div id="browse-path-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="browse-path-modal">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"><i class="fa fa-remove"></i></button>
-                <h4 class="modal-title">File Browser</h4>
-            </div>
-            <div class="modal-body">
-                <div class="row">
-                    <div class="col-md-12">
-                        <div class="form-group">
-                            <label for="browse-path">Select a <span id="browse-path-type"></span> Below</label>
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <input type="text" class="form-control" id="browse-path" name="browse-path" value="" size="30" disabled>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-12" style="height: 400px; overflow: auto;">
-                        <ul id="browse-path-list" class="stacked-configs list-unstyled">
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <span id="browse-path-status-message" style="padding-right: 25px;"></span>
-                <input type="button" id="select-browse-file" class="btn btn-bright" value="Select">
-            </div>
-        </div>
-    </div>
-</div>
+<%include file="browse_path_modal.html"/>
+
 </%def>
 
 <%def name="javascriptIncludes()">
+<script src="${http_root}js/browse-path.js${cache_param}"></script>
 % if tautullby.CONFIG.FIRST_RUN_COMPLETE:
 <script src="${http_root}js/factory_reset.js${cache_param}"></script>
 % endif
@@ -2214,61 +1933,16 @@ Rating: {rating}/10   --> Rating: /10
         });
     }
 
-    $("#browse-path-modal").on('hidden.bs.modal', function() {
-        $("#select-browse-file").unbind('click');
-    });
-
-    function openBrowsePath(key, path, filter_ext, file_description, select_target) {
-        $("#browse-path-type").text(file_description);
-        $("#browse-path-modal").modal('show');
-
-        $("#select-browse-file").click(function () {
-            $("#browse-path-modal").modal('hide');
-            $(select_target).val($("#browse-path").val()).change();
-        });
-
-        browsePath(key, path, filter_ext);
-    }
-
-    function browsePath(key, path, filter_ext) {
-        $("#browse-path-status-message").html('<i class="fa fa-fw fa-spin fa-refresh"></i>');
-        getBrowsePath(key, path, filter_ext).then(function (data) {
-            if (data.result === 'error') {
-                $("#browse-path-status-message").html("<i class='fa fa-exclamation-triangle'></i> " + data.message);
-            } else {
-                $("#browse-path-status-message").html("");
-
-                $('#browse-path').val(data.path);
-                var browse_list = $('#browse-path-list');
-                browse_list.parent().animate({ scrollTop: 0 }, 0);
-                browse_list.empty();
-
-                $.each(data.data, function(i, item) {
-                    var browse_item = $('<li/>')
-                        .html("<span><i class='fa fa-fw fa-" + item.icon + "'></i>&nbsp; " + item.title + "</span>")
-                        .addClass(item.type + ' pointer')
-                        .data('key', item.key)
-                        .data('path', item.path)
-                        .appendTo(browse_list)
-                });
-
-                $('#browse-path-list li').click(function (){
-                    $('#browse-path').val($(this).data('path'));
-                    if ($(this).hasClass('folder')) {
-                        browsePath($(this).data('key'), null, filter_ext)
-                    }
-                });
-            }
-        });
-    }
-
 $(document).ready(function() {
 
     // Javascript to enable link to tab
     var hash = document.location.hash;
     var prefix = "tabs_";
     if (hash) {
-        $('.nav-settings #nav-' + hash.replace('#' + prefix, "")).tab('show');
+        const tab = hash.replace(/^#(?:tabs_tabs-|tab_tabs-|tabs-)/, '');
+        $('.nav-settings a[data-toggle="tab"]').filter(function () {
+            return this.getAttribute('href') === '#tabs-' + tab;
+        }).tab('show');
     }
 
     // Change hash for page-reload
@@ -2278,7 +1952,6 @@ $(document).ready(function() {
 
     // Global Variables
     settingsChanged = false;
-    serverChanged = false;
     authChanged = false;
     httpChanged = false;
     directoryChanged = false;
@@ -2292,13 +1965,8 @@ $(document).ready(function() {
     }
 
     function preSaveChecks(_callback) {
-        verifyPMSWebURL();
         baseURLSet();
-        if (serverChanged) {
-            verifyServer(_callback);
-        } else if (typeof _callback === "function") {
-            _callback();
-        }
+        _callback();
     }
 
     // Alert the user that their changes require a restart.
@@ -2310,16 +1978,19 @@ $(document).ready(function() {
         getSchedulerTable();
         getNotifiersTable();
         getNewslettersTable();
-        loadUpdateDistros();
         toggleRevealTokens();
-        if ($('#pms_token').val()) {
-            $('#pms_token').val('');
-            $('#token_error_bar').hide();
-        }
         settingsChanged = false;
     }
 
     var configForm = $("#configUpdate");
+    % if all_instances:
+    const instanceFields = new Set(${json_dumps_for_html(emby_settings) | n});
+    configForm.find(':input[name]').each(function () {
+        if (this.name === 'settings_form') return;
+        const name = this.name.startsWith('use_') ? this.name.slice(4) : this.name;
+        if (instanceFields.has(name) || name === 'auth_changed') this.disabled = true;
+    });
+    % endif
     configForm.change(function () {
         settingsChanged = true;
     });
@@ -2334,15 +2005,6 @@ $(document).ready(function() {
         }
     }
 
-    function advancedSettings() {
-        var advanced_button = $('#menu_link_show_advanced_settings');
-        if (advanced_button.hasClass('active')) {
-            $('.advanced-setting').show();
-        } else {
-            $('.advanced-setting').hide();
-        }
-    }
-
     $('.save-button').click(function() {
         preSaveChecks(function () { saveSettings(true, postSaveChecks) });
     });
@@ -2351,50 +2013,12 @@ $(document).ready(function() {
     initConfigCheckbox('#enable_https');
     initConfigCheckbox('#https_create_cert');
     initConfigCheckbox('#check_github');
-    initConfigCheckbox('#monitor_pms_updates');
     initConfigCheckbox('#newsletter_self_hosted');
-
-    $('#menu_link_shutdown').click(function() {
-        $('#confirm-message').text("Are you sure you want to shutdown Tautullby?");
-        $('#confirm-modal').modal();
-        $('#confirm-modal').one('click', '#confirm-button', function () {
-            postAndShowPage('shutdown');
-        });
-    });
-
-    $('#menu_link_restart').click(function() {
-        $("#confirm-message").text("Are you sure you want to restart Tautullby?");
-        $('#confirm-modal').modal();
-        $('#confirm-modal').one('click', '#confirm-button', function () {
-            postAndShowPage('restart');
-        });
-    });
-
-    $('#menu_link_update_check').click(function() {
-        $(this).html('<i class="fa fa-spin fa-refresh"></i> Checking').prop('disabled', true);
-        checkUpdate(function () {
-            $('#menu_link_update_check').html('<i class="fa fa-arrow-alt-circle-up"></i> Check for Updates')
-                    .prop('disabled', false);
-        });
-    });
 
     $('#modal_link_restart').click(function() {
         postAndShowPage('restart');
     });
 
-    $('#menu_link_show_advanced_settings').click(function() {
-        $(this).toggleClass('active');
-        if ($(this).hasClass('active')) {
-            $(this).html('<i class="fa fa-wrench"></i> Hide Advanced');
-            $('#show_advanced_settings').val(1);
-        } else {
-            $(this).html('<i class="fa fa-wrench"></i> Show Advanced');
-            $('#show_advanced_settings').val(0);
-        }
-        advancedSettings()
-    });
-
-    advancedSettings();
     getConfigurationTable();
     getSchedulerTable();
     getNotifiersTable();
@@ -2502,12 +2126,6 @@ $(document).ready(function() {
         directoryChanged = true;
     });
 
-    $( ".pms-settings" ).change(function() {
-        serverChanged = true;
-        $("#server_changed").prop('checked', true);
-        $("#pms_verify").hide();
-    });
-
     $('.checkbox-toggle').click(function () {
         var configToggle = $(this).data('id');
         if ($(this).is(':checked')) {
@@ -2515,204 +2133,6 @@ $(document).ready(function() {
         } else {
             $('#'+configToggle).val(0);
         }
-    });
-
-    var $select_pms = $('#pms_ip_selectize').selectize({
-        createOnBlur: true,
-        openOnFocus: true,
-        maxItems: 1,
-        closeAfterSelect: true,
-        sortField: 'label',
-        searchField: ['label', 'value'],
-        inputClass: 'form-control selectize-input',
-        dropdownParent: '#selectize-pms-ip-container',
-        render: {
-            item: function (item, escape) {
-                if (!item.label) {
-                    $.extend(item,
-                        $(this.revertSettings.$children)
-                             .filter('[value="' + item.value + '"]').data()
-                    );
-                }
-                var label = item.label || item.value;
-                var caption = item.label ? item.ip : null;
-                return '<div data-identifier="' + item.clientIdentifier +
-                        '" data-ip="' + item.ip +
-                        '" data-port="' + item.port +
-                        '" data-ssl="' + item.httpsRequired +
-                        '" data-label="' + item.label + '">' +
-                        '<span class="item-text">' + escape(label) + '</span>' +
-                        (caption ? '<span class="item-value">' + escape(caption) + '</span>' : '') +
-                        '</div>';
-            },
-            option: function (item, escape) {
-                var label = item.label || item.value;
-                var caption = item.label ? item.value : null;
-                return '<div data-identifier="' + item.clientIdentifier +
-                        '" data-ip="' + item.ip +
-                        '" data-port="' + item.port +
-                        '" data-ssl="' + item.httpsRequired +
-                        '" data-label="' + item.label + '">' +
-                        escape(label) +
-                        (caption ? '<span class="caption">' + escape(caption) + '</span>' : '') +
-                        '</div>';
-            }
-        },
-        create: function(input) {
-            return {label: '', value: input};
-        },
-        onInitialize: function () {
-            var s = this;
-            this.revertSettings.$children.each(function () {
-                $.extend(s.options[this.value], $(this).data());
-            });
-        },
-        onChange: function (item) {
-            var pms_ip_selected = this.getItem(item)[0];
-            var identifier = $(pms_ip_selected).data('identifier');
-            var ip = $(pms_ip_selected).data('ip');
-            var port = $(pms_ip_selected).data('port');
-            var ssl = $(pms_ip_selected).data('ssl');
-            var value = $(pms_ip_selected).data('value');
-
-            $("#pms_identifier").val(identifier !== 'undefined' ? identifier : '');
-            $('#pms_ip').val(ip !== 'undefined' ? ip : value);
-            $('#pms_port').val(port !== 'undefined' ? port : 8096);
-            $('#pms_ssl_checkbox').prop('checked', (ssl !== 'undefined' && ssl === 1));
-            $('#pms_ssl').val(ssl !== 'undefined' && ssl === 1 ? 1 : 0);
-            $('#pms_url_manual').prop('checked', false);
-            $('#pms_url').val('Please verify your server above to retrieve the URL');
-        },
-        onDropdownOpen: function() {
-            this.clear();
-        }
-    });
-    var select_pms = $select_pms[0].selectize;
-
-    function getServerOptions() {
-        $.ajax({
-            url: 'discover',
-            success: function (result) {
-                if (result) {
-                    var existing_ip = $('#pms_ip').val();
-                    var existing_port = $('#pms_port').val();
-                    result.forEach(function (item) {
-                        if (item.ip === existing_ip && item.port === existing_port) {
-                            select_pms.updateOption(item.value, item);
-                        } else {
-                            select_pms.addOption(item);
-                        }
-                    });
-                }
-            }
-        })
-    }
-    getServerOptions();
-
-    function verifyServer(_callback) {
-        var pms_ip = $("#pms_ip").val();
-        var pms_port = $("#pms_port").val();
-        var pms_ssl = $("#pms_ssl").val();
-        var pms_url_manual = $("#pms_url_manual").is(':checked') ? 1 : 0;
-
-        if (pms_ip && pms_port) {
-            $("#pms_verify").html('<i class="fa fa-refresh fa-spin"></i>').fadeIn('fast');
-            showMsg('Verifying Emby server...', true, true, 10000, false);
-            $.ajax({
-                url: 'get_server_id',
-                type: 'POST',
-                data: {
-                    hostname: pms_ip,
-                    token: $('#pms_token').val().trim(),
-                    port: pms_port,
-                    ssl: pms_ssl,
-                    manual: pms_url_manual,
-                    get_url: true,
-                    test_websocket: true
-                },
-                cache: true,
-                async: true,
-                timeout: 30000,
-                error: function (jqXHR, textStatus, errorThrown) {
-                    $("#pms_verify").html('<i class="fa fa-close"></i>').fadeIn('fast');
-                    $("#pms_ip_group").addClass("has-error");
-                    var msg = 'Could not verify your server.'
-                    if (textStatus === 'timeout') {
-                        msg += ' Server took too long to respond.'
-                    } else {
-                        msg += ' Error: ' + jqXHR.status
-                    }
-                    showMsg('<i class="fa fa-exclamation-circle"></i> ' + msg, false, true, 5000, true)
-                },
-                success: function(xhr, status) {
-                    var result = xhr;
-                    var identifier = result.identifier;
-                    var url = result.url;
-                    var ws = result.ws;
-                    if (identifier) {
-                        $("#pms_identifier").val(identifier);
-
-                        if (url) {
-                            $("#pms_url").val(url);
-                        }
-
-                        if (ws === false) {
-                            $("#pms_verify").html('<i class="fa fa-close"></i>').fadeIn('fast');
-                            $("#pms_ip_group").addClass("has-error");
-                            showMsg('<i class="fa fa-exclamation-circle"></i> Server found but unable to connect websocket.<br>Check the <a href="logs">logs</a> for errors.', false, true, 5000, true)
-                        } else {
-                            $("#pms_verify").html('<i class="fa fa-check"></i>').fadeIn('fast');
-                            $("#pms_ip_group").removeClass("has-error");
-                            showMsg('<i class="fa fa-check"></i> Server verified.', false, true, 5000);
-                            serverChanged = false;
-                        }
-
-                        if (typeof _callback === "function") {
-                            _callback();
-                        }
-                    } else {
-                        $("#pms_verify").html('<i class="fa fa-close"></i>').fadeIn('fast');
-                        $("#pms_ip_group").addClass("has-error");
-                        showMsg('<i class="fa fa-exclamation-circle"></i> Could not verify your server.', false, true, 5000, true)
-                    }
-                }
-            });
-        } else {
-            $("#pms_verify").html('<i class="fa fa-close"></i>').fadeIn('fast');
-            $("#pms_ip_group").addClass("has-error");
-            showMsg('<i class="fa fa-exclamation-circle"></i> Emby IP address and port cannot be blank.', false, true, 5000, true)
-        }
-    }
-
-    $('#verify_server_button').on('click', function(){
-        verifyServer();
-    });
-
-    function verifyPMSWebURL() {
-        var pms_web_url = $.trim($("#pms_web_url").val());
-        $("#pms_web_url").val(pms_web_url);
-    }
-
-    $('#test_pms_web_button').on('click', function(){
-        var pms_web_url = $.trim($("#pms_web_url").val());
-        const serverUrl = $('#pms_url').val();
-        const url = pms_web_url || (/^https?:\/\//i.test(serverUrl) && serverUrl.replace(/\/$/, '') + '/web/index.html');
-        if (url) window.open(url, '_blank', 'noopener');
-    });
-
-    $.ajax({
-        url: "check_pms_token",
-        type: 'GET',
-        statusCode: {
-            401: function (xhr, status) {
-                $("#updatebar").hide();
-                $("#token_error_bar").show();
-            }
-        }
-    });
-
-    $('#sign-in-emby').on('click', function() {
-        verifyServer();
     });
 
     // Load database import modal
@@ -2738,10 +2158,6 @@ $(document).ready(function() {
             }
         });
     });
-
-    pms_version = false;
-    pms_logs_debug = false;
-    pms_logs = false;
 
     // Sortable home_sections
     function set_home_sections() {
@@ -2843,6 +2259,9 @@ $(document).ready(function() {
     });
 
     function allowEmbyAdminCheck () {
+        % if all_instances:
+        return;
+        % endif
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
             $("#http_emby_admin").attr("checked", false).attr("disabled", true);
             $("#allowEmbyCheck").html("You must set an admin username and password above to allow Emby admin login.");
@@ -2858,6 +2277,9 @@ $(document).ready(function() {
     });
 
     function allowGuestAccessCheck () {
+        % if all_instances:
+        return;
+        % endif
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
             $("#allow_guest_access").attr("checked", false).attr("disabled", true);
             $("#allowGuestCheck").html("You must set an admin username and password above to allow guest access.");
@@ -2874,7 +2296,9 @@ $(document).ready(function() {
     });
 
     function allowTautullbyLoginCheck() {
-        if ($('#http_emby_admin').is(':checked')) {
+        <% emby_admin_available = (emby_admin_login_available() if all_instances else bool(emby_registry and any(
+             item is not instances.current() and item.config.HTTP_EMBY_ADMIN for item in emby_registry.enabled()))) %>
+        if (${str(emby_admin_available).lower()}${'' if all_instances else " || $('#http_emby_admin').is(':checked')" | n}) {
             $("#allow_tautullby_login").attr("disabled", false);
         } else {
             $("#allow_tautullby_login").attr("checked", false).attr("disabled", true);
@@ -2897,58 +2321,6 @@ $(document).ready(function() {
 
     $('#log_blacklist').change(function () {
         unmaskLoginIPCheck();
-    });
-
-    // Load PMS downloads
-    function loadUpdateDistros() {
-        var update_params_ajax = $.getJSON('get_server_update_params', function (data) { return data; });
-
-        $.when(update_params_ajax).done(function() {
-            var update_params = update_params_ajax.responseJSON;
-
-            var emby_premiere = update_params.emby_premiere;
-            var platform = update_params.pms_platform;
-            var update_channel = update_params.pms_update_channel;
-            var update_distro = update_params.pms_update_distro;
-            var update_distro_build = update_params.pms_update_distro_build;
-
-            $('#pms_update_channel option[value=beta]').remove();
-            if (emby_premiere) {
-                $('#pms_update_channel').append($('<option></option>').text('Beta').val('beta'))
-            }
-            $('#pms_update_channel option[value=' + update_channel + ']').prop('selected', true);
-
-            $.ajax({
-                url: 'get_pms_downloads',
-                type: 'GET',
-                data: { update_channel: update_channel },
-                dataType: 'json',
-                success: function (downloads) {
-                    var platform_downloads = downloads.computer[platform] || downloads.nas[platform];
-                    if (platform_downloads) {
-                        $("#pms_update_distro_build option").remove();
-                        $.each(platform_downloads.releases, function (index, item) {
-                            var label = (platform_downloads.releases.length === 1) ? platform_downloads.name : platform_downloads.name + ' - ' + item.label;
-                            var selected = (item.distro === update_distro && item.build === update_distro_build) ? true : false;
-                            $('#pms_update_distro_build')
-                                    .append($('<option></option>')
-                                            .text(label)
-                                            .val(item.build)
-                                            .attr('data-distro', item.distro)
-                                            .prop('selected', selected));
-                        });
-                        $('#pms_update_distro').val($('#pms_update_distro_build option:selected').data('distro'))
-                    }
-                }
-            });
-        });
-    }
-    loadUpdateDistros();
-
-
-    $('#pms_update_distro_build').change(function () {
-        var distro = $("option:selected", this).data('distro')
-        $('#pms_update_distro').val(distro)
     });
 
     // Add a new notification agent
@@ -3007,20 +2379,10 @@ $(document).ready(function() {
 
     function imageUpload() {
         var upload_val = $('#notify_upload_posters').val();
-        if (upload_val === '1') {
-            $('#imgur_upload_options').slideDown();
-        } else {
-            $('#imgur_upload_options').slideUp();
-        }
         if (upload_val === '2') {
             $('#self_host_image_options').slideDown();
         } else {
             $('#self_host_image_options').slideUp();
-        }
-        if (upload_val === '3') {
-            $('#cloudinary_upload_options').slideDown();
-        } else {
-            $('#cloudinary_upload_options').slideUp();
         }
         var parent;
         if (upload_val === '1' || upload_val === '3') {
@@ -3110,7 +2472,7 @@ $(document).ready(function() {
         if (setting) {
             _setting = '#' + setting;
             if ($(_setting).closest('.advanced-setting').length && !$('#menu_link_show_advanced_settings').hasClass('active')) {
-                $('#menu_link_show_advanced_settings').click()
+                $('#menu_link_show_advanced_settings').trigger('settings:reveal');
             }
             var body_container = $('.body-container');
             var scroll_pos = setting ? body_container.scrollTop() + $(_setting).offset().top - 100 : 0;
@@ -3123,18 +2485,6 @@ $(document).ready(function() {
         var tab = $(this).data('tab-destination');
         var setting = $(this).data('target');
         gotoSetting(tab, setting)
-    });
-
-    $('#resources-xml').on('tripleclick', function () {
-        openEmbyXML('/api/resources', true, {includeHttps: 1});
-    });
-
-    $('body').on('click', '[data-toggle=browse]', function () {
-        var filter = $(this).data('filter');
-        var target = $(this).data('target');
-        var path = $(target).val();
-        var description = $(this).data('description') || $("label[for='" + target.replace('#', '') + "']").text();
-        openBrowsePath(null, path, filter, description, target);
     });
 
     toggleRevealTokens();

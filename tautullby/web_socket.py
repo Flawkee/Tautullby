@@ -26,6 +26,9 @@ import certifi
 import websocket
 
 import tautullby
+from tautullby import instances
+from types import SimpleNamespace
+import sys
 from tautullby import activity_handler
 from tautullby import activity_pinger
 from tautullby import activity_processor
@@ -43,18 +46,22 @@ pong_timer = None
 pong_count = 0
 
 
-def start_thread():
-    global listener, listener_stop
+def connection_state():
+    return instances.scoped_value('websocket_state', sys.modules[__name__], lambda: SimpleNamespace(
+        listener_lock=threading.Lock(), listener=None, listener_stop=None, pong_timer=None, pong_count=0))
 
-    if not tautullby.CONFIG.PMS_TOKEN:
+
+def start_thread():
+
+    if not tautullby.CONFIG.PMS_TOKEN or (instances.current() and not instances.current().enabled):
         return
-    with listener_lock:
-        if listener and listener.is_alive() and not listener_stop.is_set():
+    with connection_state().listener_lock:
+        if connection_state().listener and connection_state().listener.is_alive() and not connection_state().listener_stop.is_set():
             return
-        listener_stop = threading.Event()
-        listener = threading.Thread(target=run, args=(listener_stop,),
+        connection_state().listener_stop = threading.Event()
+        connection_state().listener = threading.Thread(target=instances.bind(run), args=(connection_state().listener_stop,),
                                     name='emby-websocket', daemon=True)
-        listener.start()
+        connection_state().listener.start()
 
 
 def on_connect():
@@ -65,7 +72,7 @@ def on_connect():
         logger.info("Tautullby WebSocket :: Emby Server is back up.")
         tautullby.EMBY_SERVER_UP = True
 
-        if activity_handler.ACTIVITY_SCHED.get_job('on_intdown'):
+        if activity_handler.scheduler().get_job('on_intdown'):
             logger.debug("Tautullby WebSocket :: Cancelling scheduled Emby server down callback.")
             activity_handler.schedule_callback('on_intdown', remove_job=True)
         else:
@@ -109,15 +116,15 @@ def reconnect():
 
 
 def shutdown():
-    with listener_lock:
-        if listener_stop:
-            listener_stop.set()
+    with connection_state().listener_lock:
+        if connection_state().listener_stop:
+            connection_state().listener_stop.set()
     close()
 
 
 def close():
     logger.info("Tautullby WebSocket :: Disconnecting websocket.")
-    with listener_lock:
+    with connection_state().listener_lock:
         connected = tautullby.WEBSOCKET
         tautullby.WEBSOCKET = None
         tautullby.WS_CONNECTED = False
@@ -134,30 +141,26 @@ def send_ping():
             close()
             return
 
-        global pong_timer
-        pong_timer = threading.Timer(5.0, wait_pong)
-        pong_timer.daemon = True
-        pong_timer.start()
+        connection_state().pong_timer = threading.Timer(5.0, instances.bind(wait_pong))
+        connection_state().pong_timer.daemon = True
+        connection_state().pong_timer.start()
 
 
 def wait_pong():
-    global pong_count
-    pong_count += 1
+    connection_state().pong_count += 1
 
-    logger.warn("Tautullby WebSocket :: Failed to receive pong from websocket, ping attempt %s." % str(pong_count))
+    logger.warn("Tautullby WebSocket :: Failed to receive pong from websocket, ping attempt %s." % str(connection_state().pong_count))
 
-    if pong_count >= tautullby.CONFIG.WEBSOCKET_CONNECTION_ATTEMPTS:
-        pong_count = 0
+    if connection_state().pong_count >= tautullby.CONFIG.WEBSOCKET_CONNECTION_ATTEMPTS:
+        connection_state().pong_count = 0
         close()
 
 
 def receive_pong():
     # logger.debug("Tautullby WebSocket :: Received pong.")
-    global pong_timer
-    global pong_count
-    if pong_timer:
-        pong_timer = pong_timer.cancel()
-        pong_count = 0
+    if connection_state().pong_timer:
+        connection_state().pong_timer = connection_state().pong_timer.cancel()
+        connection_state().pong_count = 0
 
 
 def connection_options(client=None):
@@ -185,7 +188,8 @@ def run(stopped=None):
 
     if stopped is None:
         stopped = threading.Event()
-    uri, header, sslopt = connection_options()
+    client = EmbyClient()
+    uri, header, sslopt = connection_options(client)
     if not uri:
         return
 
@@ -195,6 +199,8 @@ def run(stopped=None):
             return
         if attempt and stopped.wait(tautullby.CONFIG.WEBSOCKET_CONNECTION_TIMEOUT):
             return
+        if not emby_accounts.matches_instance(client):
+            break
         try:
             logger.info("Opening Emby WebSocket.")
             ws = create_connection(uri, timeout=tautullby.CONFIG.PMS_TIMEOUT, header=header,
@@ -209,7 +215,7 @@ def run(stopped=None):
         try:
             ws.settimeout(None)
             ws.send(json.dumps({'MessageType': 'SessionsStart', 'Data': '0,10000'}))
-            with listener_lock:
+            with connection_state().listener_lock:
                 if stopped.is_set():
                     return
                 tautullby.WEBSOCKET = ws
@@ -225,7 +231,7 @@ def run(stopped=None):
         except Exception:
             logger.exception("Emby WebSocket event processing failed.")
         finally:
-            with listener_lock:
+            with connection_state().listener_lock:
                 if tautullby.WEBSOCKET is ws:
                     tautullby.WEBSOCKET = None
                     tautullby.WS_CONNECTED = False

@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from itertools import count
 
 import tautullby
+from tautullby import instances
 from tautullby import activity_handler
 from tautullby import activity_processor
 from tautullby import database
@@ -40,14 +41,15 @@ _added_types = 'Movie,Series,Season,Episode,MusicArtist,MusicAlbum,Audio,MusicVi
 
 
 def check_active_sessions(ws_request=False):
+    if instances.current() and not instances.current().enabled:
+        return
 
-    with monitor_lock:
+    with instances.scoped_value('monitor_lock', monitor_lock, threading.Lock):
         monitor_db = database.MonitorDatabase()
         monitor_process = activity_processor.ActivityProcessor()
         db_streams = monitor_process.get_sessions(include_stale_paused=True)
 
-        pms_connect = pmsconnect.PmsConnect()
-        session_list = pms_connect.get_current_activity(include_stale_paused=True)
+        session_list = pmsconnect.PmsConnect().get_current_activity(include_stale_paused=True)
 
         logger.debug("Tautullby Monitor :: Checking for active streams.")
 
@@ -239,7 +241,7 @@ def _queue_added(client, rating_key):
         return
     if int(rating_key) in activity_handler.RECENTLY_ADDED_QUEUE:
         return
-    if (activity_handler.ACTIVITY_SCHED.get_job('rating_key-{}'.format(rating_key))
+    if (activity_handler.scheduler().get_job('rating_key-{}'.format(rating_key))
             or datafactory.DataFactory().get_recently_added_item(rating_key)):
         return
     item = client.get_metadata_details(rating_key=rating_key)
@@ -264,10 +266,10 @@ def _queue_added(client, rating_key):
 
 
 def check_recently_added(items_added=None):
-    if not tautullby.CONFIG.PMS_TOKEN:
+    if not tautullby.CONFIG.PMS_TOKEN or (instances.current() and not instances.current().enabled):
         return
     client = pmsconnect.PmsConnect()
-    with library_lock:
+    with instances.scoped_value('library_lock', library_lock, threading.Lock):
         if items_added is not None:
             for rating_key in dict.fromkeys(str(value) for value in items_added):
                 _queue_added(client, rating_key)
@@ -317,6 +319,8 @@ def check_remote_access():
 
 
 def connect_server(log=True, startup=False):
+    if instances.current() and not instances.current().enabled:
+        return
     if log and not startup:
         logger.info("Tautullby Monitor :: Attempting to reconnect Emby server...")
 
@@ -328,7 +332,7 @@ def connect_server(log=True, startup=False):
 
 def check_server_updates():
 
-    with monitor_lock:
+    with instances.scoped_value('monitor_lock', monitor_lock, threading.Lock):
         logger.info("Tautullby Monitor :: Checking for PMS updates...")
 
         emby_tv = emby_accounts.EmbyAccounts()

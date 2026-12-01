@@ -20,6 +20,7 @@ from pathlib import Path
 from apscheduler.triggers.date import DateTrigger
 
 import tautullby
+from tautullby import instances
 from tautullby import activity_processor
 from tautullby import common
 from tautullby import datafactory
@@ -40,6 +41,26 @@ RECENTLY_ADDED_QUEUE = {}
 # the metadata cache file was re-read every tick.
 _MARKERS_CACHE = {}
 _MARKERS_CACHE_TTL = 60  # seconds
+
+
+def scheduler():
+    return instances.scoped_value('activity_scheduler', ACTIVITY_SCHED, lambda: None)
+
+
+def reset_scheduler(value):
+    global ACTIVITY_SCHED
+    if instances.secondary():
+        instances.current().runtime['activity_scheduler'] = value
+    else:
+        ACTIVITY_SCHED = value
+
+
+def added_queue():
+    return instances.scoped_value('added_queue', RECENTLY_ADDED_QUEUE, dict)
+
+
+def markers_cache():
+    return instances.scoped_value('markers_cache', _MARKERS_CACHE, dict)
 
 
 class ActivityHandler(object):
@@ -393,7 +414,7 @@ class ActivityHandler(object):
         # A new handler is built per websocket message, so memoize the
         # markers at module level instead of re-reading and re-parsing the
         # metadata cache file from disk on every event
-        cached = _MARKERS_CACHE.get(self.session_key)
+        cached = markers_cache().get(self.session_key)
         if cached is not None and cached[0] == self.rating_key \
                 and helpers.timestamp() - cached[2] < _MARKERS_CACHE_TTL:
             markers = cached[1]
@@ -402,7 +423,7 @@ class ActivityHandler(object):
             if not self.metadata:
                 return
             markers = self.metadata.get('markers') or []
-            _MARKERS_CACHE[self.session_key] = (self.rating_key, markers, helpers.timestamp())
+            markers_cache()[self.session_key] = (self.rating_key, markers, helpers.timestamp())
 
         marker_flag = False
 
@@ -502,21 +523,20 @@ class TimelineHandler(object):
         if self.identifier != 'com.emby_app.plugins.library':
             return
 
-        global RECENTLY_ADDED_QUEUE
 
         # Add a new media item to the recently added queue
         if self.media_type and self.section_id > 0 and self.state_type == 0 and self.metadata_state == 'created':
 
             if self.media_type in ('episode', 'track'):
-                grandparent_set = RECENTLY_ADDED_QUEUE.get(self.grandparent_rating_key, set())
+                grandparent_set = added_queue().get(self.grandparent_rating_key, set())
                 grandparent_set.add(self.parent_rating_key)
-                RECENTLY_ADDED_QUEUE[self.grandparent_rating_key] = grandparent_set
+                added_queue()[self.grandparent_rating_key] = grandparent_set
 
-                parent_set = RECENTLY_ADDED_QUEUE.get(self.parent_rating_key, set())
+                parent_set = added_queue().get(self.parent_rating_key, set())
                 parent_set.add(self.rating_key)
-                RECENTLY_ADDED_QUEUE[self.parent_rating_key] = parent_set
+                added_queue()[self.parent_rating_key] = parent_set
 
-                RECENTLY_ADDED_QUEUE[self.rating_key] = {self.grandparent_rating_key}
+                added_queue()[self.rating_key] = {self.grandparent_rating_key}
 
                 logger.debug("Tautullby TimelineHandler :: Library item '%s' (%s, grandparent %s) "
                                 "added to recently added queue."
@@ -529,9 +549,9 @@ class TimelineHandler(object):
                                     seconds=tautullby.CONFIG.NOTIFY_RECENTLY_ADDED_DELAY)
 
             elif self.media_type in ('season', 'album'):
-                parent_set = RECENTLY_ADDED_QUEUE.get(self.parent_rating_key, set())
+                parent_set = added_queue().get(self.parent_rating_key, set())
                 parent_set.add(self.rating_key)
-                RECENTLY_ADDED_QUEUE[self.parent_rating_key] = parent_set
+                added_queue()[self.parent_rating_key] = parent_set
 
                 logger.debug("Tautullby TimelineHandler :: Library item '%s' (%s , parent %s) "
                                 "added to recently added queue."
@@ -544,8 +564,8 @@ class TimelineHandler(object):
                                     seconds=tautullby.CONFIG.NOTIFY_RECENTLY_ADDED_DELAY)
 
             elif self.media_type in ('movie', 'show', 'artist'):
-                queue_set = RECENTLY_ADDED_QUEUE.get(self.rating_key, set())
-                RECENTLY_ADDED_QUEUE[self.rating_key] = queue_set
+                queue_set = added_queue().get(self.rating_key, set())
+                added_queue()[self.rating_key] = queue_set
 
                 logger.debug("Tautullby TimelineHandler :: Library item '%s' (%s) "
                                 "added to recently added queue."
@@ -560,7 +580,7 @@ class TimelineHandler(object):
         # A movie, show, or artist is done processing
         elif self.media_type in ('movie', 'show', 'artist') and self.section_id > 0 and \
                 self.state_type == 5 and self.metadata_state is None and self.queue_size is None and \
-                self.rating_key in RECENTLY_ADDED_QUEUE:
+                self.rating_key in added_queue():
 
             logger.debug("Tautullby TimelineHandler :: Library item '%s' (%s) "
                             "done processing metadata."
@@ -568,7 +588,7 @@ class TimelineHandler(object):
 
         # An item was deleted, make sure it is removed from the queue
         elif self.state_type == 9 and self.metadata_state == 'deleted':
-            if self.rating_key in RECENTLY_ADDED_QUEUE and not RECENTLY_ADDED_QUEUE[self.rating_key]:
+            if self.rating_key in added_queue() and not added_queue()[self.rating_key]:
                 logger.debug("Tautullby TimelineHandler :: Library item %s "
                                 "removed from recently added queue."
                                 % str(self.rating_key))
@@ -622,7 +642,7 @@ class ReachabilityHandler(object):
 
             tautullby.EMBY_REMOTE_ACCESS_UP = False
 
-            if not ACTIVITY_SCHED.get_job('on_extdown'):
+            if not scheduler().get_job('on_extdown'):
                 logger.debug("Tautullby ReachabilityHandler :: Scheduling remote access down callback in %d seconds.",
                                 tautullby.CONFIG.NOTIFY_REMOTE_ACCESS_THRESHOLD)
                 schedule_callback('on_extdown', func=self.on_extdown, args=[server_response],
@@ -633,7 +653,7 @@ class ReachabilityHandler(object):
 
             tautullby.EMBY_REMOTE_ACCESS_UP = True
 
-            if ACTIVITY_SCHED.get_job('on_extdown'):
+            if scheduler().get_job('on_extdown'):
                 logger.debug("Tautullby ReachabilityHandler :: Cancelling scheduled remote access down callback.")
                 schedule_callback('on_extdown', remove_job=True)
             else:
@@ -647,22 +667,22 @@ def del_keys(key):
     if isinstance(key, set):
         for child_key in key:
             del_keys(child_key)
-    elif key in RECENTLY_ADDED_QUEUE:
-        del_keys(RECENTLY_ADDED_QUEUE.pop(key))
+    elif key in added_queue():
+        del_keys(added_queue().pop(key))
 
 
 def schedule_callback(id, func=None, remove_job=False, args=None, **kwargs):
-    if ACTIVITY_SCHED.get_job(id):
+    if scheduler().get_job(id):
         if remove_job:
-            ACTIVITY_SCHED.remove_job(id)
+            scheduler().remove_job(id)
         else:
-            ACTIVITY_SCHED.reschedule_job(
+            scheduler().reschedule_job(
                 id, args=args, trigger=DateTrigger(
                     run_date=datetime.now(timezone.utc) + timedelta(**kwargs),
                     timezone=timezone.utc))
     elif not remove_job:
-        ACTIVITY_SCHED.add_job(
-            func, args=args, id=id, trigger=DateTrigger(
+        scheduler().add_job(
+            instances.bind(func), args=args, id=id, trigger=DateTrigger(
                 run_date=datetime.now(timezone.utc) + timedelta(**kwargs),
                 timezone=timezone.utc),
             misfire_grace_time=None)
@@ -710,14 +730,14 @@ def clear_recently_added_queue(rating_key, title):
     logger.debug("Tautullby TimelineHandler :: Starting callback for library item '%s' (%s) after delay.",
                  title, str(rating_key))
 
-    child_keys = RECENTLY_ADDED_QUEUE[rating_key]
+    child_keys = added_queue()[rating_key]
 
     if tautullby.CONFIG.NOTIFY_GROUP_RECENTLY_ADDED_GRANDPARENT and len(child_keys) > 1:
         on_created(rating_key, child_keys=child_keys)
 
     elif child_keys:
         for child_key in child_keys:
-            grandchild_keys = RECENTLY_ADDED_QUEUE.get(child_key, [])
+            grandchild_keys = added_queue().get(child_key, [])
 
             if tautullby.CONFIG.NOTIFY_GROUP_RECENTLY_ADDED_PARENT and len(grandchild_keys) > 1:
                 on_created(child_key, child_keys=grandchild_keys)
@@ -778,10 +798,10 @@ def on_created(rating_key, **kwargs):
 
 
 def clear_markers_cache():
-    _MARKERS_CACHE.clear()
+    markers_cache().clear()
 
 
 def delete_metadata_cache(session_key):
-    _MARKERS_CACHE.pop(session_key, None)
+    markers_cache().pop(session_key, None)
     file = Path(tautullby.CONFIG.CACHE_DIR) / 'session_metadata' / f'metadata-sessionKey-{session_key}.json'
     file.unlink(missing_ok=True)

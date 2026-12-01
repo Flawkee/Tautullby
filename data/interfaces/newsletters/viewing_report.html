@@ -165,6 +165,13 @@
                     % if data.get('busiest'):
                     <p style="margin:10px 0;text-align:center;"><strong style="color:#52b54b;">Busiest month</strong> ${data['busiest']['month']} · ${watch_time(data['busiest']['minutes'])}</p>
                     % endif
+                    % if data.get('top_genres'):
+                    ${section_title('Your top genres')}
+                    % for genre in data['top_genres']:
+                    <p style="margin:6px 0;text-align:center;">${genre['label']} · ${watch_time(round(genre['seconds'] / 60))}</p>
+                    % endfor
+                    <p style="margin:10px 0;text-align:center;font-size:13px;color:#aaaaaa;">Watch time counts toward every genre tagged on a title.</p>
+                    % endif
                     % if data.get('recipient'):
                     ${rankings(stats, 'Your top movies', 'Your top series', assets)}
                     % else:

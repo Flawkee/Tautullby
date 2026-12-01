@@ -1,0 +1,191 @@
+<%inherit file="base.html"/>
+<%! import tautullby %>
+
+<%def name="field(item, key, label, description, value='', kind='text', required=False, minimum=None, maximum=None, wide=False, advanced=False)">
+    <% field_id = 'emby-' + key + '-' + (item['id'] or 'new') %>
+    <div class="emby-instance-field${' emby-instance-wide' if wide else ''}${' advanced-setting' if advanced else ''}">
+        <label for="${field_id}">${label}</label>
+        <input class="form-control" id="${field_id}" name="${key}" type="${kind}" value="${value}"
+               aria-describedby="${field_id}-help"
+               ${'required' if required else ''}
+               ${'autocomplete="new-password"' if kind == 'password' else '' | n}
+               ${f'min="{minimum}"' if minimum is not None else '' | n}
+               ${f'max="{maximum}"' if maximum is not None else '' | n}>
+        <p class="help-block" id="${field_id}-help">${description}</p>
+    </div>
+</%def>
+
+<%def name="checkbox(item, key, label, description, checked=None, advanced=False)">
+    <% help_id = 'emby-' + key + '-' + (item['id'] or 'new') + '-help' %>
+    <div class="emby-instance-option${' advanced-setting' if advanced else ''}">
+        <label class="emby-instance-checkbox">
+            <input type="checkbox" name="${key}" value="1" aria-describedby="${help_id}"
+                   ${'checked' if (item['settings'][key] if checked is None else checked) else ''}>
+            ${label}
+        </label>
+        <p class="help-block" id="${help_id}">${description}</p>
+    </div>
+</%def>
+
+<%def name="connection_form(item)">
+    <% existing = bool(item['id']) %>
+    <form class="emby-instance-form" data-existing="${'true' if existing else 'false'}">
+        <input type="hidden" name="show_advanced_settings" value="${tautullby.CONFIG.SHOW_ADVANCED_SETTINGS}">
+        % if existing:
+        <input type="hidden" name="target" value="${item['id']}">
+        % endif
+        <fieldset>
+            <legend>Connection</legend>
+            <div class="emby-instance-fields">
+                ${field(item, 'name', 'Display name', 'Leave blank to use the name reported by Emby.', item['name'])}
+                ${field(item, 'host', 'Host or IP address', 'Enter an IP address or hostname, or paste a full Emby URL to fill in the connection details.', item['host'], required=True)}
+                ${field(item, 'port', 'Port', 'Use the port where Emby or its reverse proxy listens.', item['port'], kind='number', required=True, minimum=1, maximum=65535)}
+                ${field(item, 'prefix', 'URL path prefix', 'Optional path used by your reverse proxy, such as /media.', item['prefix'], advanced=True)}
+                <%
+                    key_help = 'Create a key under API Keys in the Emby Server dashboard.'
+                    if existing:
+                        key_help += ' Leave this field blank to use the saved key.'
+                    web_field = 'emby-web-url-' + (item['id'] or 'new')
+                %>
+                ${field(item, 'key', 'New API key' if existing else 'API key', key_help, kind='password', required=not existing, wide=True)}
+                <div class="emby-instance-field emby-instance-wide advanced-setting">
+                    <label for="${web_field}">Emby Web URL</label>
+                    <div class="input-group">
+                        <input name="web_url" id="${web_field}" class="form-control" type="url" value="${item['web_url']}" aria-describedby="${web_field}-help">
+                        <span class="input-group-btn"><button type="button" class="btn btn-form" data-test-web-url>Open</button></span>
+                    </div>
+                    <p class="help-block" id="${web_field}-help">Override the Emby web URL used in media links, notifications, and newsletters. Leave it blank to open the configured Emby web client.</p>
+                </div>
+            </div>
+            <div class="emby-instance-options">
+                ${checkbox(item, 'secure', 'Use HTTPS', 'Connect using HTTPS if your Emby server is configured for secure connections.', checked=item['secure'])}
+                ${checkbox(item, 'verify', 'Verify TLS certificate', 'Check the server certificate when connecting over HTTPS.', checked=item['verify'], advanced=True)}
+                ${checkbox(item, 'pms_url_manual', 'Manual connection', 'Use the user defined connection details. Do not retrieve the server connection URL automatically.', advanced=True)}
+                % if not existing:
+                ${checkbox(item, 'make_default', 'Make this the default instance', 'Preselect this instance at sign-in and use it for API requests that omit an instance.', checked=False)}
+                % endif
+            </div>
+            <dl class="emby-connection-info">
+                <div><dt>Connection URL</dt><dd data-connection-url>${item['url'] or '—'}</dd>
+                    <dd class="help-block">The URL Tautullby uses to connect to this Emby server. Retrieved automatically.</dd></div>
+                <div><dt>Emby version</dt><dd data-emby-version>${item['version'] or '—'}</dd>
+                    <dd class="help-block">The version reported by the Emby server.</dd></div>
+                <div class="advanced-setting"><dt>Server identifier</dt><dd data-emby-identifier>${item['identifier'] or '—'}</dd>
+                    <dd class="help-block">The unique identifier for your Emby server. Retrieved automatically.</dd></div>
+            </dl>
+        </fieldset>
+        <fieldset>
+            <legend>Monitoring</legend>
+            <div class="emby-instance-options">
+                ${checkbox(item, 'monitor_pms_updates', 'Monitor Emby updates', 'Have Tautullby check for updates to the Emby server.')}
+                ${checkbox(item, 'notify_server_update_repeat', 'Repeat update notifications', 'Send a notification every time Tautullby checks and finds an update. Turn this off to send one notification per server version.', advanced=True)}
+                ${checkbox(item, 'refresh_users_on_startup', 'Refresh users on startup', 'Refresh the users list when Tautullby starts.', advanced=True)}
+                ${checkbox(item, 'refresh_libraries_on_startup', 'Refresh libraries on startup', 'Refresh the libraries list when Tautullby starts.', advanced=True)}
+                ${checkbox(item, 'auto_unarchive_users', 'Unarchive returning users', 'Unarchive an archived user when they regain access to the Emby server. Users who never lost access stay archived.', advanced=True)}
+                ${checkbox(item, 'cache_images', 'Cache Emby images', 'Cache images from Emby to reduce API calls and improve loading times. Video preview thumbnails (BIF) are excluded.', advanced=True)}
+            </div>
+            <div class="emby-instance-fields">
+                ${field(item, 'pms_update_check_interval', 'Update check interval (hours)', 'How often Tautullby checks for an Emby Server update. The minimum is 1 hour and the default is 24.', item['settings']['pms_update_check_interval'], kind='number', required=True, minimum=1)}
+                ${field(item, 'refresh_users_interval', 'Users refresh interval (hours)', 'How often Tautullby refreshes the Emby users list. Enter 1–24 hours. The default is 12.', item['settings']['refresh_users_interval'], kind='number', required=True, minimum=1, maximum=24, advanced=True)}
+                ${field(item, 'refresh_libraries_interval', 'Libraries refresh interval (hours)', 'How often Tautullby refreshes the Emby libraries list. Enter 1–24 hours. The default is 12.', item['settings']['refresh_libraries_interval'], kind='number', required=True, minimum=1, maximum=24, advanced=True)}
+                <% log_field = 'emby-logs-' + (item['id'] or 'new') %>
+                <div class="emby-instance-field emby-instance-wide advanced-setting">
+                    <label for="${log_field}">Emby logs folder</label>
+                    <div class="input-group">
+                        <input class="form-control" type="text" name="pms_logs_folder" id="${log_field}" value="${item['settings']['pms_logs_folder']}" aria-describedby="${log_field}-help">
+                        <span class="input-group-btn"><button type="button" class="btn btn-form" data-toggle="browse" data-filter=".folderonly" data-description="folder" data-target="#${log_field}">Browse</button></span>
+                    </div>
+                    <p class="help-block" id="${log_field}-help">Optional. Set this folder to view Emby logs in Tautullby. Use a complete path that the Tautullby host can access. Shortcuts are unsupported.</p>
+                </div>
+            </div>
+        </fieldset>
+        <p class="emby-instance-feedback" role="status" aria-live="polite"></p>
+        <div class="emby-instance-actions">
+            <button class="btn btn-bright" name="operation" value="${'edit' if existing else 'add'}">${'Save changes' if existing else 'Add instance'}</button>
+            <button class="btn btn-dark" name="operation" value="test">Test connection</button>
+            % if not existing:
+            <button class="btn btn-dark" type="button" id="cancel-emby-instance">Cancel</button>
+            % elif not item['default']:
+                % if item['state'] == 'enabled':
+                <button class="btn btn-dark" name="operation" value="default" formnovalidate>Set as default</button>
+                <button class="btn btn-dark" name="operation" value="disabled" formnovalidate>Disable</button>
+                % else:
+                <button class="btn btn-dark" name="operation" value="enabled" formnovalidate>Enable</button>
+                    % if item['state'] == 'disabled':
+                    <button class="btn btn-dark" name="operation" value="archived" formnovalidate>Archive</button>
+                    % endif
+                <button class="btn btn-danger" type="button" data-delete-instance="${item['name']}">Delete permanently</button>
+                % endif
+            % endif
+        </div>
+    </form>
+</%def>
+
+<%def name="body()">
+<div class="container">
+    <%include file="settings_toolbar.html"/>
+    <div class="row">
+        <div class="col-md-3"><%include file="settings_navigation.html" args="section='instances'"/></div>
+        <div class="col-md-9">
+            <section class="table-card-back emby-instances-settings" data-show="${show}">
+                <div class="emby-instance-toolbar">
+                    <h3>Emby Instances</h3>
+                    <div class="emby-instance-actions">
+                        <button class="btn btn-dark" id="backup-emby-installation" type="button">Back up all instances</button>
+                        <button class="btn btn-bright" id="add-emby-instance" type="button" aria-controls="new-emby-instance"><i class="fa fa-plus" aria-hidden="true"></i> Add Emby instance</button>
+                    </div>
+                </div>
+                <p class="help-block">The default instance is preselected at sign-in and handles API requests that omit an instance.</p>
+                % if pending:
+                <p class="alert alert-warning">Deletion pending for ${', '.join(pending)}. Tautullby finishes deleting the data when it restarts.</p>
+                % endif
+                <p id="instance-status" role="status"></p>
+                <details class="emby-instance-card" name="emby-settings-instance" id="new-emby-instance" hidden>
+                    <summary>New Emby instance</summary>
+                    ${connection_form(new)}
+                </details>
+                % for item in rows:
+                <details class="emby-instance-card" name="emby-settings-instance" data-instance="${item['id']}" ${'open' if item['expanded'] else ''}>
+                    <summary>
+                        <strong>${item['name']}</strong>
+                        % if item['default']:
+                        <span class="label label-success">Default</span>
+                        % endif
+                        <span class="emby-instance-state">${item['state'].title() if item['state'] != 'enabled' else 'Offline' if item['online'] is False else 'Online' if item['online'] else 'Enabled'}</span>
+                    </summary>
+                    ${connection_form(item)}
+                </details>
+                % endfor
+            </section>
+        </div>
+    </div>
+</div>
+</%def>
+
+<%def name="modalIncludes()">
+<%include file="browse_path_modal.html"/>
+<div class="modal fade" id="delete-emby-instance-modal" tabindex="-1" role="dialog" aria-labelledby="delete-emby-instance-title">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><i class="fa fa-remove" aria-hidden="true"></i></button>
+                <h4 class="modal-title" id="delete-emby-instance-title">Delete Emby instance</h4>
+            </div>
+            <div class="modal-body">
+                <p>Permanently delete <strong id="delete-emby-instance-name"></strong> and its Tautullby settings, history, and managed files?</p>
+                <p>Tautullby will restart to complete the deletion. Existing backups will be kept.</p>
+                <p id="delete-emby-instance-error" role="alert"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-dark" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirm-delete-emby-instance">Delete permanently</button>
+            </div>
+        </div>
+    </div>
+</div>
+</%def>
+
+<%def name="javascriptIncludes()">
+<script src="${http_root}js/browse-path.js${cache_param}"></script>
+<script src="${http_root}js/emby-instance-settings.js${cache_param}&amp;delete-dialog=1"></script>
+</%def>

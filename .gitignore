@@ -34,6 +34,8 @@ version.txt
 branch.txt
 .TEST
 .upgrade-backup/
+/emby-instances.json
+/instances/
 
 # HTTPS Cert/Key #
 ##################

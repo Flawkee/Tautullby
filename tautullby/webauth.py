@@ -96,10 +96,14 @@ def emby_user_login(username, password):
 
 def tautullby_login_disabled():
     """Return True when Allow Tautullby Login is off, Allow Emby Admin is on and the setup wizard is done."""
-    return bool(not tautullby.CONFIG.ALLOW_TAUTULLBY_LOGIN
-                and tautullby.CONFIG.HTTP_EMBY_ADMIN
-                and tautullby.CONFIG.FIRST_RUN_COMPLETE
-                and (not instances.registry or instances.registry.data['grants']))
+    return bool(not tautullby.CONFIG.ALLOW_TAUTULLBY_LOGIN and tautullby.CONFIG.FIRST_RUN_COMPLETE
+                and emby_admin_login_available())
+
+
+def emby_admin_login_available():
+    if instances.registry:
+        return any(item.config.HTTP_EMBY_ADMIN for item in instances.registry.enabled())
+    return bool(tautullby.CONFIG.HTTP_EMBY_ADMIN)
 
 
 def check_credentials(username=None, password=None, token=None, admin_login='0', emby_login='0'):
@@ -178,8 +182,6 @@ def check_jwt_token():
                 return None
     if registry:
         payload['instance_id'] = source.id
-        payload['global_admin'] = payload['user_group'] == 'admin' and (
-            not payload.get('user_id') or registry.is_promoted(source, payload.get('emby_user_id')))
     return payload
 
 
@@ -194,11 +196,6 @@ def check_auth(*args, **kwargs):
         if payload:
             cherrypy.request.login = payload
             instance_web.authorize_session(payload)
-            if (instances.registry and conditions and payload.get('user_group') == 'admin'
-                    and not payload.get('global_admin')
-                    and instance_web.endpoint() not in instance_web.INSTANCE_ADMIN_ROUTES):
-                raise cherrypy.HTTPError(403, 'Only a Tautullby administrator can use this setting.')
-
             for condition in conditions:
                 # A condition is just a callable that returns true or false
                 if not condition():

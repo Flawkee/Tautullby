@@ -20,29 +20,6 @@ AGGREGATE_VIEWS = frozenset({
     'get_plays_by_date', 'get_plays_per_month',
 })
 LEGACY_LINKS = frozenset({'newsletter', 'newsletter_preferences', 'newsletter_auth', 'image'})
-INSTANCE_ADMIN_ROUTES = frozenset('''
-    home_stats get_home_stats get_activity get_history get_library_list get_user_list get_all_users
-    get_library_media_info get_libraries get_users get_user_ips get_user_logins get_library_stats
-    get_library_settings get_user_details get_user_table get_users_table get_libraries_table
-    refresh_users_list refresh_libraries_list get_library_cards get_media_info get_artist_albums
-    get_notifiers_table get_notifier_config get_notifier_config_modal get_notifier_parameters
-    add_notifier_config delete_notifier send_notification send_manual_on_created
-    set_notifier_config update_notifier_config test_notifier get_notification_log delete_notification_log
-    get_notify_text_preview zapier_test_hook
-    get_newsletters_table get_newsletter_config get_newsletter_config_modal add_newsletter_config delete_newsletter set_newsletter_config
-    update_newsletter_config newsletter_preview real_newsletter send_newsletter test_newsletter get_newsletter_log
-    delete_newsletter_log get_newsletters get_notifiers newsletter_config notifier_config
-    logs get_log get_emby_log get_emby_logs download_emby_log get_notification_log
-    settings configUpdate verify_emby_server check_pms_token get_server_resources get_server_id
-    get_pms_update get_server_info get_server_update_params get_server_list get_emby_instances
-    emby_instances update_emby_instance edit_user edit_user_dialog edit_library edit_library_dialog
-    delete_user delete_library delete_history terminate_session check_new_newsletter_agents
-    get_stream_data get_stream_details get_export_fields export_metadata get_export_list export_metadata_modal
-    download_export get_export delete_export exporter_docs get_sync get_sync_list delete_sync
-    get_plays_by_genre get_full_users_list get_full_libraries_list get_user get_library get_user_names
-    get_library_sections get_user_recently_watched get_synced_items get_sync_lists delete_sync_rows
-    get_sync_transcode_queue
-'''.split())
 
 
 def endpoint():
@@ -67,7 +44,7 @@ def browser_scope():
 
 def global_admin():
     login = cherrypy.request.login
-    return not tautullby.AUTH_ENABLED or bool(isinstance(login, dict) and login.get('global_admin'))
+    return not tautullby.AUTH_ENABLED or (isinstance(login, dict) and login.get('user_group') == 'admin')
 
 
 def settings_mode():
@@ -75,7 +52,7 @@ def settings_mode():
     if registry:
         if selected() == 'all':
             return 'app'
-        if not global_admin() or (browser_scope() and len(registry.registered()) > 1):
+        if browser_scope() and len(registry.registered()) > 1:
             return 'instance'
     return 'legacy'
 
@@ -99,7 +76,7 @@ def start_request():
         implicit = registry.primary.id
     elif method == 'api' or request.path_info in ('/auth/login', '/auth/signin', '/auth/logout'):
         implicit = registry.default.id
-    elif payload and payload.get('user_id') and not registry.is_promoted(origin, payload.get('emby_user_id')):
+    elif payload and payload.get('user_group') != 'admin' and payload.get('user_id'):
         implicit = origin.id if origin else registry.default.id
     elif method in AGGREGATE_VIEWS and len(registry.enabled()) > 1:
         implicit = 'all'
@@ -132,7 +109,7 @@ def end_request():
 def authorize_session(payload):
     if instances.registry is None:
         return
-    if payload.get('global_admin'):
+    if payload.get('user_group') == 'admin':
         return
     current = instances.current()
     if selected() == 'all' or current is None or payload.get('instance_id') != current.id or not current.enabled:
@@ -143,7 +120,7 @@ def display_instances(login):
     registry = instances.registry
     if not registry:
         return []
-    if login.get('global_admin') or not tautullby.AUTH_ENABLED:
+    if login.get('user_group') == 'admin':
         records = registry.enabled()
     else:
         item = registry.get(login.get('instance_id'))

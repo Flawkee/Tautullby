@@ -87,7 +87,6 @@ class EmbyUsers:
             )
             users.append({
                 'user_id': str(emby_user_id(native_id)),
-                'emby_native_id': str(native_id).strip().casefold(),
                 'username': user['Name'],
                 'connect_account_id': (str(user['ConnectUserId']).strip().casefold()
                                        if user.get('ConnectLinkType') and user.get('ConnectUserId') else None),

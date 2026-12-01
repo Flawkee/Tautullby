@@ -200,16 +200,13 @@ class WebInterface(object):
     @requireAuth(member_of('admin'))
     def emby_instances(self, **kwargs):
         registry = instances.registry
-        scope = instances.current()
-        global_admin = instance_web.global_admin()
-        members = (registry.registered() if global_admin else [scope]) if registry else []
         rows = []
-        for member in members:
+        for member in registry.registered() if registry else ():
             row = member.public_info()
             row.update(default=member is registry.default, url=member.config.PMS_URL_OVERRIDE or member.config.PMS_URL,
                        web_url=member.config.PMS_WEB_URL, verify=member.config.VERIFY_SSL_CERT)
             rows.append(row)
-        return serve_template('emby_instances.html', title='Settings', rows=rows, global_admin=global_admin)
+        return serve_template('emby_instances.html', title='Settings', rows=rows)
 
     @cherrypy.expose
     @cherrypy.tools.json_out()
@@ -220,16 +217,13 @@ class WebInterface(object):
         registry = instances.registry
         if not registry:
             return {'instances': [], 'default': None}
-        members = registry.registered() if instance_web.endpoint() == 'api' or instance_web.global_admin() else [instances.current()]
-        return {'instances': [member.public_info() for member in members], 'default': registry.default.id}
+        return {'instances': [member.public_info() for member in registry.registered()], 'default': registry.default.id}
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])
     @cherrypy.tools.json_out()
     @requireAuth(member_of('admin'))
     def backup_emby_installation(self, **kwargs):
-        if not instance_web.global_admin():
-            raise cherrypy.HTTPError(403)
         if not instances.registry:
             raise cherrypy.HTTPError(409, 'The instance registry is unavailable.')
         return {'result': 'success', 'file': instance_backup.create().name}
@@ -238,15 +232,11 @@ class WebInterface(object):
     @cherrypy.tools.allow(methods=['POST'])
     @cherrypy.tools.json_out()
     @requireAuth(member_of('admin'))
-    def update_emby_instance(self, operation, target='', name='', url='', key='', web_url='', verify='1',
-                             user_id='', **kwargs):
+    def update_emby_instance(self, operation, target='', name='', url='', key='', web_url='', verify='1', **kwargs):
         registry = instances.registry
         if not registry or not tautullby.CONFIG.FIRST_RUN_COMPLETE:
             raise cherrypy.HTTPError(409, 'Complete setup before adding Emby servers.')
         item = registry.get(target)
-        if operation not in ('edit', 'test') or item is not instances.current():
-            if not instance_web.global_admin():
-                raise cherrypy.HTTPError(403, 'Only a Tautullby administrator can perform this action.')
         if operation not in ('add', 'test') and item is None:
             raise cherrypy.HTTPError(404, 'Emby instance not found.')
         if key:
@@ -285,17 +275,6 @@ class WebInterface(object):
                         tautullby.stop_instance(item)
                         if item.primary:
                             tautullby.start_instance(item)
-            elif operation in ('promote', 'revoke'):
-                with instances.scope(item):
-                    member = users.Users().get_user_details(user_id=user_id)
-                    identity = database.MonitorDatabase().select_single(
-                        'SELECT emby_native_id FROM users WHERE user_id = ?', [user_id])
-                if not identity or not identity['emby_native_id']:
-                    raise ValueError('Refresh the Emby user list before changing this administrator’s access.')
-                if operation == 'promote' and (not member or not member['is_admin'] or not member['is_active']
-                                               or member['is_archived'] or member['deleted_user']):
-                    raise ValueError('Choose an active administrator of this Emby instance.')
-                registry.set_promotion(item, identity['emby_native_id'], operation == 'promote')
             else:
                 raise ValueError('Unknown Emby instance action.')
         except ValueError as error:
@@ -3650,13 +3629,6 @@ class WebInterface(object):
         for setting in config.SETTINGS:
             settings_dict[setting.lower()] = getattr(tautullby.CONFIG, setting)
 
-        if instances.registry and not instance_web.global_admin():
-            for key in settings_dict:
-                if (not instances.owns_setting(key.upper()) and isinstance(settings_dict[key], str)
-                        and (key in ('api_key', 'http_username', 'jwt_secret')
-                             or any(part in key.upper() for part in config._BLACKLIST_KEYS))):
-                    settings_dict[key] = ''
-
         for setting in config.CHECKED_SETTINGS:
             settings_dict[setting.lower()] = checked(getattr(tautullby.CONFIG, setting))
 
@@ -3672,8 +3644,7 @@ class WebInterface(object):
 
         return serve_template(template_name="settings.html", title="Settings", config=settings_dict,
                               emby_registry=instances.registry, settings_mode=instance_web.settings_mode(),
-                              emby_settings=[key.lower() for key in settings_dict if instances.owns_setting(key.upper())],
-                              global_admin=instance_web.global_admin())
+                              emby_settings=[key for key in settings_dict if instances.owns_setting(key.upper())])
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['GET', 'HEAD'])

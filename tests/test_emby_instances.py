@@ -8,11 +8,12 @@ import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
 import arrow
+import cherrypy
 import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 
 import tautullby
-from tautullby import database, emby_analytics, instance_backup, instances, newsletter_delivery, newsletter_handler, newsletters
+from tautullby import database, emby_analytics, instance_backup, instance_web, instances, newsletter_delivery, newsletter_handler, newsletters, webauth
 from tautullby.emby import EmbyClient
 from tests.test_newsletter_calendar import ANCHOR, NATIVE, VIEWER, add_play
 
@@ -53,6 +54,39 @@ def test_context_uses_independent_configuration_and_database(catalog):
             'username': 'Alpha viewer'}
     with pytest.raises(ValueError, match='already registered'):
         registry.add('BETA', 'Duplicate', {})
+
+
+def test_emby_admin_access_uses_the_authenticated_role_from_the_sign_in_instance(catalog, monkeypatch):
+    registry, other = catalog
+    other.config.HTTP_EMBY_ADMIN = 1
+    other.config.ALLOW_GUEST_ACCESS = 1
+    payload = {'instance_id': other.id, 'user_id': VIEWER, 'user_group': 'admin'}
+    monkeypatch.setattr(webauth, 'decode_jwt_token', lambda: payload.copy())
+    monkeypatch.setattr(webauth, 'get_jwt_token', lambda: 'sign-in-token')
+    monkeypatch.setattr(instance_web, 'selected', lambda: registry.primary.id)
+    with instances.scope(other):
+        db = database.MonitorDatabase()
+        db.insert('users', {'user_id': VIEWER, 'username': 'Viewer', 'is_admin': 1, 'is_active': 1, 'allow_guest': 1})
+        db.insert('user_login', {'user_id': VIEWER, 'jwt_token': 'sign-in-token'})
+    with instances.scope(registry.primary):
+        instance_web.authorize_session(webauth.check_jwt_token())
+        payload['user_group'] = 'guest'
+        with pytest.raises(cherrypy.HTTPError, match='Sign in to this Emby instance'):
+            instance_web.authorize_session(webauth.check_jwt_token())
+        payload['user_group'] = 'admin'
+        other.config.HTTP_EMBY_ADMIN = 0
+        assert webauth.check_jwt_token() is None
+
+
+def test_local_login_can_be_disabled_with_emby_admin_enabled_on_another_instance(catalog):
+    registry, other = catalog
+    registry.app.FIRST_RUN_COMPLETE = 1
+    registry.app.ALLOW_TAUTULLBY_LOGIN = 0
+    registry.app.HTTP_EMBY_ADMIN = 0
+    other.config.HTTP_EMBY_ADMIN = 1
+    assert webauth.tautullby_login_disabled()
+    registry.change_state(other, 'disabled')
+    assert not webauth.tautullby_login_disabled()
 
 
 def test_instance_registry_and_database_restore(catalog, tmp_path):

@@ -773,10 +773,8 @@ def dbcheck(filename=None):
         "filter_all TEXT, filter_movies TEXT, filter_tv TEXT, filter_music TEXT, filter_photos TEXT)"
     )
 
-    user_columns = {row[1] for row in c_db.execute('PRAGMA table_info(users)')}
-    for column in ('connect_account_id', 'emby_native_id'):
-        if column not in user_columns:
-            c_db.execute(f'ALTER TABLE users ADD COLUMN {column} TEXT')
+    if 'connect_account_id' not in {row[1] for row in c_db.execute('PRAGMA table_info(users)')}:
+        c_db.execute('ALTER TABLE users ADD COLUMN connect_account_id TEXT')
     c_db.execute('CREATE TABLE IF NOT EXISTS emby_item_identity ('
                  'item_id TEXT PRIMARY KEY, provider_ids TEXT NOT NULL, genres TEXT)')
 

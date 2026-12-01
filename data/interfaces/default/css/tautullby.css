@@ -4718,7 +4718,18 @@ a[data-tab-destination] {
     }
 }
 
-.emby-instance-selector { display: inline-block; width: auto; max-width: min(40vw, 220px); margin: 9px 0; }
+.navbar-brand-group {
+    display: flex;
+    float: left;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 60px);
+}
+.navbar-brand-group > .navbar-brand { flex: none; }
+.emby-instance-selector { width: auto; min-width: 0; max-width: min(40vw, 220px); text-overflow: ellipsis; }
+@media (min-width: 768px) {
+    .navbar-brand-group { max-width: none; }
+}
 .emby-instance-card { padding: 12px; border-bottom: 1px solid #45474a; }
 .emby-instance-card form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 0; }
 .emby-genre-panel, .multi-instance-view .table-card-back { margin-bottom: 12px; }

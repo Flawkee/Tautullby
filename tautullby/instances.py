@@ -220,9 +220,12 @@ class Registry:
         self.lock = threading.RLock()
         if self.path.is_file():
             self.data = json.loads(self.path.read_text(encoding='utf-8'))
+            if 'grants' in self.data:
+                del self.data['grants']
+                self.save()
         else:
             primary = str(uuid4())
-            self.data = {'primary': primary, 'default': primary, 'grants': [], 'instances': [
+            self.data = {'primary': primary, 'default': primary, 'instances': [
                 {'id': primary, 'emby_id': app.PMS_IDENTIFIER or '', 'name': '', 'state': 'enabled'},
             ]}
             self.save()
@@ -299,21 +302,6 @@ class Registry:
                 raise ValueError('The default Emby instance must be enabled.')
             self.data['default'] = item.id
             self.save()
-
-    def is_promoted(self, item, native_id):
-        return bool(item and item.enabled and native_id
-                    and [item.id, str(native_id).casefold()] in self.data['grants'])
-
-    def set_promotion(self, item, native_id, enabled):
-        with self.lock:
-            grant = [item.id, str(native_id).casefold()]
-            grants = self.data['grants']
-            if enabled and grant not in grants:
-                grants.append(grant)
-            elif not enabled and grant in grants:
-                grants.remove(grant)
-            self.save()
-
 
 def initialize(root, config):
     global registry

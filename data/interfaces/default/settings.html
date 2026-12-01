@@ -6,6 +6,7 @@
     import tautullby
     from tautullby import common, notifiers, newsletters
     from tautullby.helpers import anon_url, checked, json_dumps_for_html
+    from tautullby.webauth import emby_admin_login_available
 
     docker_setting = 'disabled' if tautullby.DOCKER else ''
     docker_msg = '<span class="setting-message small">(Controlled by Docker Container)</span>' if tautullby.DOCKER else ''
@@ -43,13 +44,13 @@
                     % else:
                     <button id="menu_link_show_advanced_settings" class="btn btn-dark"><i class="fa fa-wrench"></i> Show Advanced</button>
                     % endif
-                    % if global_admin and settings_mode != 'instance':
+                    % if settings_mode != 'instance':
                     % if config['check_github']:
                     <button id="menu_link_update_check" class="btn btn-dark"><i class="fa fa-arrow-alt-circle-up"></i> Check for Updates</button>
                     % endif
                     <button id="menu_link_restart" class="btn btn-dark"><i class="fa fa-refresh"></i> Restart</button>
                     <button id="menu_link_shutdown" class="btn btn-dark"><i class="fa fa-power-off"></i> Shutdown</button>
-                    % elif global_admin:
+                    % else:
                     <a class="btn btn-dark" href="settings?instance_id=all">Application Settings</a>
                     % endif
                 </div>
@@ -756,13 +757,13 @@
                                 <input type="checkbox" class="auth-settings" name="http_emby_admin" id="http_emby_admin" value="1" ${config['http_emby_admin']} data-parsley-trigger="change"> Allow Emby Admin Login
                             </label>
                             <span id="allowEmbyCheck" class="settings-warning"></span>
-                            <p class="help-block">Allow the Emby server admin to login as a Tautullby admin using their Emby Server account.</p>
+                            <p class="help-block">Emby administrators who sign in through this server can manage all Tautullby settings and instances.</p>
                         </div>
                         <div class="checkbox">
                             <label>
                                 <input type="checkbox" id="allow_tautullby_login" name="allow_tautullby_login" value="1" ${config['allow_tautullby_login']}> Allow Tautullby Login
                             </label>
-                            <p class="help-block">Allow the Tautullby admin to login using the username and password. If unchecked, only Sign In with Emby works and Allow Emby Admin Login must be enabled.</p>
+                            <p class="help-block">Allow Tautullby username and password sign-in. To turn this off, enable Emby Admin Login on at least one active Emby instance.</p>
                         </div>
                         <div class="checkbox">
                             <label>
@@ -2861,6 +2862,9 @@ $(document).ready(function() {
     });
 
     function allowEmbyAdminCheck () {
+        % if settings_mode == 'app':
+        return;
+        % endif
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
             $("#http_emby_admin").attr("checked", false).attr("disabled", true);
             $("#allowEmbyCheck").html("You must set an admin username and password above to allow Emby admin login.");
@@ -2876,6 +2880,9 @@ $(document).ready(function() {
     });
 
     function allowGuestAccessCheck () {
+        % if settings_mode == 'app':
+        return;
+        % endif
         if ($('#http_username').val() == '' || $('#http_password').val() == '') {
             $("#allow_guest_access").attr("checked", false).attr("disabled", true);
             $("#allowGuestCheck").html("You must set an admin username and password above to allow guest access.");
@@ -2892,11 +2899,13 @@ $(document).ready(function() {
     });
 
     function allowTautullbyLoginCheck() {
-        if ($('#http_emby_admin').is(':checked')) {
+        % if settings_mode != 'instance':
+        if (${str(emby_admin_login_available()).lower() if settings_mode == 'app' else "$('#http_emby_admin').is(':checked')" | n}) {
             $("#allow_tautullby_login").attr("disabled", false);
         } else {
             $("#allow_tautullby_login").attr("checked", false).attr("disabled", true);
         }
+        % endif
     }
     allowTautullbyLoginCheck();
 

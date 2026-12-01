@@ -5,9 +5,7 @@
     <div class="table-card-header"><div class="header-bar"><span>Emby Instances</span></div></div>
     <div class="table-card-back">
         <p>Legacy API requests follow the instance selected as the sign-in default.</p>
-        % if global_admin:
         <button class="btn btn-dark" id="backup-emby-installation" type="button">Back up all instances</button>
-        % endif
         <p id="instance-status" role="status"></p>
         % for item in rows:
         <details class="emby-instance-card" data-instance="${item['id']}">
@@ -23,7 +21,7 @@
                     <a class="btn btn-dark" href="settings?instance_id=${item['id']}#tabs-emby_media_server">Settings and agents</a>
                     <button class="btn btn-dark" name="operation" value="test">Test connection</button>
                     <button class="btn btn-bright" name="operation" value="edit">Save connection</button>
-                    % if global_admin and not item['default']:
+                    % if not item['default']:
                         % if item['state'] == 'enabled':
                         <button class="btn btn-dark" name="operation" value="default" formnovalidate>Set as default</button>
                         <button class="btn btn-dark" name="operation" value="disabled" formnovalidate>Disable</button>
@@ -36,17 +34,8 @@
                     % endif
                 </div>
             </form>
-            % if global_admin:
-            <form class="emby-instance-form emby-promotion-form">
-                <input type="hidden" name="target" value="${item['id']}">
-                <label>Emby administrator <select class="form-control" name="user_id" required><option value="">Choose an account</option></select></label>
-                <button class="btn btn-dark" name="operation" value="promote">Grant global admin</button>
-                <button class="btn btn-dark" name="operation" value="revoke">Revoke global admin</button>
-            </form>
-            % endif
         </details>
         % endfor
-        % if global_admin:
         <details class="emby-instance-card">
             <summary>Add Emby instance</summary>
             <form class="emby-instance-form">
@@ -59,7 +48,6 @@
                 <button class="btn btn-bright" name="operation" value="add">Add instance</button></div>
             </form>
         </details>
-        % endif
     </div>
 </div>
 </%def>
@@ -70,20 +58,6 @@
         $('#instance-status').text('Creating a backup…');
         $.post('backup_emby_installation').done((data) => $('#instance-status').text('Saved ' + data.file + ' to the configured backup folder.'))
             .fail(() => $('#instance-status').text('Unable to create the installation backup.'));
-    });
-    $('.emby-promotion-form').each(function () {
-        const form = this;
-        const id = form.elements.target.value;
-        form.closest('details').addEventListener('toggle', () => {
-            if (!form.closest('details').open || form.elements.user_id.options.length > 1) return;
-            $.getJSON('get_full_users_list?instance_id=' + encodeURIComponent(id), (rows) => {
-                for (const row of rows || []) {
-                    if (row.is_admin && row.is_active && !row.is_archived) {
-                        form.elements.user_id.add(new Option(row.username, row.user_id));
-                    }
-                }
-            });
-        });
     });
     $('.emby-instance-form').on('submit', function (event) {
         event.preventDefault();

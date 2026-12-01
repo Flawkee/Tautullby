@@ -2,17 +2,14 @@
 
 ## 2026.1201.1038
 
-- Monitor multiple Emby servers from one installation. The All dashboard uses the same cards for combined activity, watch statistics, library statistics, and recently added media, with badges identifying source servers.
-- All uses the standard Libraries, Users, History, and Graphs pages. Row links and edits target the source instance, and playback graphs combine the selected servers and viewers.
-- Each instance keeps its own Emby connection, user permissions, notification agents, newsletter deliveries, and subscriptions. Existing installations retain their data as the first instance.
-- Manage connections, monitoring, and the default server under Emby Instances, with per-setting help and the shared Settings toolbar. Instance-specific settings show the server name and open on the default instance from All.
-- Keep shared admin settings editable from every Emby instance and load dashboard artwork from the server that owns it.
-- Fixed a Watch Statistics security issue in poster links and hover labels.
-- Search within the selected Emby instance or across all enabled servers. Result badges open each server's copy of a title.
-- Emby administrators can manage all Tautullby instances and open release notes when Emby Admin Login is enabled on their sign-in instance.
-- Disable an instance, then archive its data or permanently delete it on restart.
-- Find Top Genres by Play Count under Watch Statistics. Personal Viewing Recaps include the recipient’s top genres. Back up all configured instances together.
-- Updated the README and hosted docs with a dashboard preview and instructions for installing, upgrading, and moving multi-instance setups.
+- Monitor multiple Emby servers and switch between individual and combined views.
+- Manage connections, user permissions, notifications, and newsletters per instance. Existing installations migrate automatically.
+- Search one server or all enabled servers, with badges that open each server’s copy.
+- See top genres in Watch Statistics and personal Viewing Recaps.
+- Back up all instances together. Archive or delete disabled instances.
+- Manage all instances when signed in as an Emby administrator with Emby Admin Login enabled.
+- Fixed dashboard artwork and shared settings access across instances.
+- Fixed a security issue in Watch Statistics.
 
 ## 2026.1130.2254
 

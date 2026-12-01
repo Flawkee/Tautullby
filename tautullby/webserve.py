@@ -607,15 +607,23 @@ class WebInterface(object):
     @cherrypy.expose
     @requireAuth()
     def home_stats(self, time_range=30, stats_type='plays', stats_count=10, include_archived=None, **kwargs):
+        include_archived = helpers.bool_true(include_archived)
         if instance_web.selected() == 'all':
             stats_data = multi_views.dashboard_stats(time_range, stats_type, stats_count,
-                                                    helpers.bool_true(include_archived))
-            return serve_template(template_name="home_stats.html", title="Stats", data=stats_data)
-        data_factory = datafactory.DataFactory()
-        stats_data = data_factory.get_home_stats(time_range=time_range,
-                                                 stats_type=stats_type,
-                                                 stats_count=stats_count,
-                                                 include_archived=helpers.bool_true(include_archived))
+                                                     include_archived)
+        else:
+            cards = tautullby.CONFIG.HOME_STATS_CARDS
+            stats_data = datafactory.DataFactory().get_home_stats(time_range=time_range, stats_type=stats_type,
+                                                                 stats_count=stats_count, include_archived=include_archived)
+            if 'top_genres' in cards:
+                days = min(366, max(1, helpers.cast_to_int(time_range) or 30))
+                limit = min(50, max(1, helpers.cast_to_int(stats_count) or 10))
+                end = helpers.timestamp()
+                start = end - days * 86400
+                rows = emby_analytics.history_rows(start, end, include_archived=include_archived,
+                                                  grouping=tautullby.CONFIG.GROUP_HISTORY_TABLES)
+                stats_data = [*(stats_data or []), emby_analytics.genre_card(rows, start, end, limit)]
+                stats_data.sort(key=lambda card: cards.index(card['stat_id']))
 
         return serve_template(template_name="home_stats.html", title="Stats", data=stats_data)
 

@@ -7,7 +7,8 @@ import unicodedata
 from tautullby import database, instances, newsletter_reporting, session
 
 
-def history_rows(start, end, media_type='', section_id='', user_id='', device='', include_archived=False, include_live=False):
+def history_rows(start, end, media_type='', section_id='', user_id='', device='', include_archived=False, include_live=False,
+                 grouping=True):
     filters = ['h.started < ?', 'h.stopped > ?', 'COALESCE(u.deleted_user, 0) = 0',
                'COALESCE(l.deleted_section, 0) = 0']
     if not include_live:
@@ -28,8 +29,9 @@ def history_rows(start, end, media_type='', section_id='', user_id='', device=''
         if value not in ('', None):
             filters.append(f'{column} = ?')
             args.append(value)
+    reference = 'h.reference_id' if grouping else 'NULL AS reference_id'
     rows = database.MonitorDatabase().select(
-        'SELECT h.id, h.reference_id, h.rating_key, h.grandparent_rating_key, h.media_type, '
+        f'SELECT h.id, {reference}, h.rating_key, h.grandparent_rating_key, h.media_type, '
         'h.user_id, h.user, h.player, h.section_id, h.started, h.stopped, h.paused_counter, '
         'm.title, m.grandparent_title, m.genres, m.thumb, m.grandparent_thumb, m.art, m.guid, h.live, sm.transcode_decision, '
         'COALESCE(grouping.provider_ids, "[]") AS provider_ids, grouping.genres AS series_genres, '
@@ -51,8 +53,8 @@ def _play_id(row):
     return (row.get('instance_id'), row['user_id'], row['rating_key'], row.get('reference_id') or row['id'])
 
 
-def genres(rows, start, end, limit=10, metric='duration'):
-    categories = defaultdict(lambda: {'label': '', 'seconds': 0.0, 'plays': set()})
+def genres(rows, start, end, limit=10, metric='duration', *, include_sources=False):
+    categories = defaultdict(lambda: {'label': '', 'seconds': 0.0, 'plays': set(), 'sources': {}})
     for row in rows:
         seconds = newsletter_reporting._viewing_seconds(row, start, end)
         if not seconds:
@@ -66,10 +68,24 @@ def genres(rows, start, end, limit=10, metric='duration'):
             category['seconds'] += seconds
             if start < row['stopped'] <= end:
                 category['plays'].add(_play_id(row))
-    result = [{'label': value['label'], 'seconds': round(value['seconds']), 'plays': len(value['plays'])}
-              for value in categories.values()]
+                if include_sources and row.get('instance_id'):
+                    category['sources'][row['instance_id']] = row['instance_name']
+    result = []
+    for value in categories.values():
+        genre = {'label': value['label'], 'seconds': round(value['seconds']), 'plays': len(value['plays'])}
+        if include_sources:
+            genre['sources'] = [dict(instance_id=identifier, instance_name=name)
+                                for identifier, name in sorted(value['sources'].items(), key=lambda item: item[1].casefold())]
+        result.append(genre)
     field = 'plays' if metric == 'plays' else 'seconds'
     return sorted(result, key=lambda row: (-row[field], row['label'].casefold()))[:limit]
+
+
+def genre_card(rows, start, end, limit, combined=False):
+    ranking = genres(rows, start, end, limit, metric='plays', include_sources=combined)
+    return {'stat_id': 'top_genres', 'stat_title': 'Top Genres by Play Count', 'stat_type': 'total_plays',
+            'rows': [dict(title=row['label'], total_plays=row['plays'], sources=row.get('sources', []))
+                     for row in ranking if row['plays']]}
 
 
 def viewer_id(row):

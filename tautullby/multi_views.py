@@ -191,7 +191,8 @@ def dashboard_stats(time_range, metric, count, include_archived=False):
     sort_field = 'total_duration' if metric == 'duration' else 'total_plays'
     enabled_cards = tautullby.CONFIG.HOME_STATS_CARDS
     cards = {}
-    source_cards = [key for key in enabled_cards if key not in _MEDIA_CARDS and key != 'most_concurrent']
+    combined_cards = {*_MEDIA_CARDS, 'top_genres', 'most_concurrent'}
+    source_cards = [key for key in enabled_cards if key not in combined_cards]
 
     def fetch():
         results = datafactory.DataFactory().get_home_stats(time_range=days, stats_type=metric, stats_count=sys.maxsize,
@@ -220,15 +221,16 @@ def dashboard_stats(time_range, metric, count, include_archived=False):
 
     end = helpers.timestamp()
     start = end - days * 86400
-    if set(enabled_cards).intersection(_MEDIA_CARDS) or 'most_concurrent' in enabled_cards:
+    if combined_cards.intersection(enabled_cards):
         def history():
-            rows = emby_analytics.history_rows(start, end, include_archived=include_archived, include_live=True)
-            if not tautullby.CONFIG.GROUP_HISTORY_TABLES:
-                for row in rows:
-                    row['reference_id'] = None
-            return rows
+            return emby_analytics.history_rows(start, end, include_archived=include_archived,
+                                               include_live='most_concurrent' in enabled_cards,
+                                               grouping=tautullby.CONFIG.GROUP_HISTORY_TABLES)
 
         rows = [row for _, history_rows in over_instances(history) for row in history_rows]
+        if 'top_genres' in enabled_cards:
+            cards['top_genres'] = emby_analytics.genre_card((row for row in rows if not row['live']),
+                                                           start, end, limit, combined=True)
         for ranking_metric, prefix in ((metric, 'top_'), ('viewers', 'popular_')):
             keys = [key for key in enabled_cards if key in _MEDIA_CARDS and key.startswith(prefix)]
             if not keys:

@@ -4781,7 +4781,6 @@ a[data-tab-destination] {
     .emby-instance-card form { padding: 16px; }
     .emby-instance-fields, .emby-instance-options, .emby-connection-info { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
-.emby-genre-panel { margin-bottom: 12px; }
 .dashboard-instance-badge {
     display: inline-block;
     max-width: 16ch;
@@ -4819,7 +4818,3 @@ a[data-tab-destination] {
     white-space: nowrap;
     overflow: hidden;
 }
-.emby-genre-panel form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#emby-genre-list li { display: flex; align-items: center; gap: 12px; margin: 5px 0; }
-#emby-genre-list li > span { min-width: 160px; }
-#emby-genre-list meter { width: min(50vw, 420px); }

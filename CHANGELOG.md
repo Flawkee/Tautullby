@@ -8,7 +8,7 @@
 - Manage connections, monitoring, and the default server under Emby Instances, with per-setting help and the shared Settings toolbar. Instance-specific settings show the server name and open on the default instance from All.
 - Emby administrators can manage all Tautullby instances and open release notes when Emby Admin Login is enabled on their sign-in instance.
 - Disable an instance, then archive its data or permanently delete it on restart.
-- See genre statistics in Graphs and personal Viewing Recaps. Back up all configured instances together.
+- Find Top Genres by Play Count under Watch Statistics. Personal Viewing Recaps include the recipient’s top genres. Back up all configured instances together.
 
 ## 2026.1130.2254
 

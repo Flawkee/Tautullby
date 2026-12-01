@@ -116,7 +116,7 @@ _CONFIG_DEFINITIONS = {
     'HOME_SECTIONS': (list, 'General', ['current_activity', 'watch_stats', 'library_stats', 'recently_added']),
     'HOME_LIBRARY_CARDS': (list, 'General', []),
     'HOME_STATS_CARDS': (list, 'General', ['top_movies', 'popular_movies', 'top_tv', 'popular_tv', 'top_music',
-        'popular_music', 'last_watched', 'top_libraries', 'top_users', 'top_platforms', 'most_concurrent']),
+        'popular_music', 'last_watched', 'top_libraries', 'top_genres', 'top_users', 'top_platforms', 'most_concurrent']),
     'HOME_REFRESH_INTERVAL': (int, 'General', 10),
     'HTTPS_CREATE_CERT': (int, 'General', 1),
     'HTTPS_CERT': (str, 'General', ''),
@@ -808,3 +808,12 @@ class Config(object):
                                         and not self.ALLOW_PUBLIC_NO_PASSWORD)
 
             self.CONFIG_VERSION = 23
+
+        if self.CONFIG_VERSION == 23:
+            cards = self.HOME_STATS_CARDS.copy()
+            if 'top_genres' not in cards:
+                position = cards.index('top_users') if 'top_users' in cards else len(cards)
+                cards.insert(position, 'top_genres')
+                self.HOME_STATS_CARDS = cards
+
+            self.CONFIG_VERSION = 24

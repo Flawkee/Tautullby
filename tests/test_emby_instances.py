@@ -249,6 +249,11 @@ def test_genres_overlap_and_grouped_play_is_counted_per_instance():
               for row in emby_analytics.genres([first, second, other], 100, 200)}
     assert result == {'Action': (100, 2), 'Drama': (60, 1)}
 
+    card = emby_analytics.genre_card([first, second, other], 100, 200, 10, combined=True)
+    assert card['stat_type'] == 'total_plays'
+    assert [(row['title'], row['total_plays'], [source['instance_id'] for source in row['sources']])
+            for row in card['rows']] == [('Action', 2, ['a', 'b']), ('Drama', 1, ['a'])]
+
 
 def test_registered_instance_refuses_a_different_server(catalog, monkeypatch):
     registry, _ = catalog

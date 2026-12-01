@@ -832,7 +832,7 @@
             }
             var href = '#';
 
-            if (stat_id === 'most_concurrent') {
+            if (stat_id === 'most_concurrent' || stat_id === 'top_genres') {
                 return
             } else if (stat_id === 'top_libraries') {
                 $('#stats-background-' + stat_id).css('background-image', 'url(' + rowPage('pms_image_proxy', art || library_art, null, 500, 280, 40, '282828', 3, fallback_art) + ')');

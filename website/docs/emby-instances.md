@@ -31,6 +31,6 @@ Combined rankings group movies and series with matching provider IDs. Conflictin
 
 **All** uses the standard Libraries, Users, History, and Graphs pages. Instance badges identify the source of table rows. Viewer and library filter options show the instance name so you can distinguish memberships and libraries across servers. Individual links and edits stay scoped to their source.
 
-**Graphs → Top Genres** includes plays and watch time, with period and media filters. Each play counts toward every genre tagged on its title. Personal Viewing Recaps use genres from the recipient's recorded playback on that server.
+**Home → Watch Statistics → Top Genres by Play Count** ranks genres over the selected dashboard period. Each play counts toward every genre tagged on its title. In **All**, badges show which servers contributed plays. Personal Viewing Recaps use genres from the recipient's recorded playback on that server.
 
 Use `cmd=get_instances` in `/api/v2` to find IDs. Pass `instance_id` to target a server, or `instance_id=all` for supported aggregate reads such as `get_activity`, `get_history`, and `get_plays_by_genre`.

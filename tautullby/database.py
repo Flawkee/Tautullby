@@ -23,7 +23,7 @@ from contextlib import closing, contextmanager
 
 import tautullby
 from tautullby import helpers
-from tautullby import logger, migration
+from tautullby import instances, logger, migration
 
 
 FILENAME = "tautullby.db"
@@ -493,6 +493,8 @@ def optimize_db():
 def db_filename(filename=None):
     """ Returns the filepath to the db """
     if filename is None:
+        if instances.secondary():
+            return instances.current().db
         return os.path.join(tautullby.DATA_DIR, FILENAME)
     return filename
 
@@ -514,11 +516,13 @@ def make_backup(cleanup=False, scheduler=False):
     else:
         backup_file = 'tautullby.backup-{}{}.db.zip'.format(helpers.now(), corrupt)
     backup_folder = tautullby.CONFIG.BACKUP_DIR
+    if instances.secondary():
+        backup_folder = os.path.join(backup_folder, 'instances', instances.current().id)
     backup_file_fp = os.path.join(backup_folder, backup_file)
 
     # In case the user has deleted it manually
     if not os.path.exists(backup_folder):
-        os.makedirs(backup_folder)
+        os.makedirs(backup_folder, exist_ok=True)
 
     with tempfile.NamedTemporaryFile(delete=False, dir=tautullby.DATA_DIR, suffix=f".{FILENAME}") as temp:
         temp_path = temp.name

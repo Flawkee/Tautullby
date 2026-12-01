@@ -2,11 +2,14 @@
     import tautullby
     from tautullby.webauth import tautullby_login_disabled
     from tautullby import libraries, users, version
+    from tautullby import instance_web, instances
     from tautullby.helpers import anon_url
     from tautullby.notifiers import BROWSER_NOTIFIERS
 
     has_archived = _session['user_group'] == 'admin' and bool(users.Users().get_archived_user_ids() or
                                                               libraries.Libraries().get_archived_section_ids())
+    server_choices = instance_web.display_instances(_session)
+    selected_server = instance_web.selected() or ''
 %>
 <!doctype html>
 
@@ -16,6 +19,10 @@
     <title>Tautullby - ${title} | ${server_name}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="">
+    <meta name="emby-instance" content="${instance_web.browser_scope()}">
+    % if instance_web.global_admin() and instances.registry:
+    <meta name="emby-default-instance" content="${instances.registry.default.id}">
+    % endif
     <meta name="author" content="">
     <meta name="referrer" content="no-referrer">
     <meta name="csrf-token" content="${_csrf_token}">
@@ -72,7 +79,7 @@
     <% token_bad = tautullby.emby_accounts_token_is_bad() %>
     <div id="token_error_bar"${'' if token_bad else ' style="display: none;"'|n}>
         <i class="fa fa-exclamation-triangle"></i> Your Emby API key is no longer valid.<br>
-        Please <a href="${http_root}settings#tabs_tabs-emby_media_server" data-tab-destination="emby_media_server" data-target="pms_token">update the API key</a>.
+        Please <a href="${http_root}emby_instances?show=api-key">update the API key</a>.
     </div>
     % if token_bad:
     <div id="updatebar" style="display: none;"></div>
@@ -113,15 +120,31 @@
                     <span class="icon-bar"></span>
                     <span class="icon-bar"></span>
                 </button>
-                <a class="navbar-brand" href="home" title="Tautullby">
-                    <% default_logo = http_root + 'images/logo-tautullby-45.png' + cache_param %>
-                    <img id="app-brand-logo" src="${branding_logo or default_logo}" data-default-logo="${default_logo}" height="45" alt="Tautullby">
-                </a>
+                <div class="navbar-brand-group">
+                    <a class="navbar-brand" href="home" title="Tautullby">
+                        <% default_logo = http_root + 'images/logo-tautullby-45.png' + cache_param %>
+                        <img id="app-brand-logo" src="${branding_logo or default_logo}" data-default-logo="${default_logo}" height="45" alt="Tautullby">
+                    </a>
+                    % if server_choices:
+                    <label class="sr-only" for="emby-instance-selector">Emby instance</label>
+                    <select class="form-control emby-instance-selector" id="emby-instance-selector">
+                        % if instance_web.global_admin():
+                        <option value="all" ${'selected' if selected_server == 'all' else ''}>All</option>
+                        % endif
+                        % for server in server_choices:
+                        <option value="${server['id']}" ${'selected' if selected_server == server['id'] else ''}>${server['name']}${' (offline)' if server['online'] is False else ''}</option>
+                        % endfor
+                    </select>
+                    % endif
+                </div>
             </div>
             <div class="collapse navbar-collapse navbar-right" id="navbar-collapse-1">
                 <ul class="nav navbar-nav">
                     <li>
                         <form action="search" method="get" class="form" id="search_form">
+                            % if instance_web.browser_scope():
+                            <input type="hidden" name="instance_id" value="${selected_server}">
+                            % endif
                             <div class="input-group">
                                 <span class="input-textbox">
                                     <input type="text" class="form-control" name="query" id="query" aria-label="Search" placeholder="Search Emby library..."/>
@@ -286,6 +309,7 @@ ${next.modalIncludes()}
 <script src="${http_root}js/jquery.tripleclick.min.js"></script>
 <script src="${http_root}js/blurhash_pure_js_port.min.js"></script>
 <script src="${http_root}js/script.js${cache_param}"></script>
+<script src="${http_root}js/emby-instances.js${cache_param}"></script>
 <script src="${http_root}js/ajaxNotifications.js"></script>
 <script>
     // Every page sends this with its stats. The browser keeps it across pages.
@@ -327,8 +351,8 @@ ${next.modalIncludes()}
         setCookie('updateDismiss', 'true', 0);
         $.ajax({
             url: 'update_check',
-            complete: function (xhr, status) {
-                var result = $.parseJSON(xhr.responseText);
+            dataType: 'json',
+            success: function (result) {
                 var msg = '';
                 if (result.update === false) {
                     showMsg('<i class="fa fa-check"></i> ' + result.message, false, true, 2000);
@@ -355,33 +379,61 @@ ${next.modalIncludes()}
                     $('#updatebar').html(msg).fadeIn();
                 }
 
-                if (_callback) {
-                    _callback();
-                }
-            }
+            },
+            error: function () {
+                showMsg('<i class="fa fa-times"></i> Could not check for updates.', false, true, 5000, true);
+            },
+            complete: _callback
         });
     }
 
-    $("#nav-shutdown").click(function() {
-        $("#confirm-message").text("Are you sure you want to shutdown Tautullby?");
-        $('#confirm-modal').modal();
-        $('#confirm-modal').one('click', '#confirm-button', function () {
-            postAndShowPage("shutdown");
+    for (const action of ['shutdown', 'restart']) {
+        $('#nav-' + action + ', #menu_link_' + action).click(function (event) {
+            event.preventDefault();
+            const verb = action === 'shutdown' ? 'shut down' : 'restart';
+            $('#confirm-message').text('Are you sure you want to ' + verb + ' Tautullby?');
+            $('#confirm-modal').off('click', '#confirm-button').one('click', '#confirm-button', function () {
+                postAndShowPage(action);
+            }).modal();
         });
+    }
+
+    $('#nav-update, #menu_link_update_check').click(function (event) {
+        event.preventDefault();
+        const button = $(this);
+        if (button.prop('disabled')) return;
+        const label = button.html();
+        button.html('<i class="fa fa-fw fa-spin fa-refresh"></i> Checking').prop('disabled', true);
+        checkUpdate(() => button.html(label).prop('disabled', false));
     });
 
-    $("#nav-restart").click(function() {
-        $("#confirm-message").text("Are you sure you want to restart Tautullby?");
-        $('#confirm-modal').modal();
-        $('#confirm-modal').one('click', '#confirm-button', function () {
-            postAndShowPage("restart");
+    const advancedSettingsButton = $('#menu_link_show_advanced_settings');
+    if (advancedSettingsButton.length) {
+        const preferenceKey = advancedSettingsButton.attr('data-preference-key');
+        const configuredDefault = advancedSettingsButton.hasClass('active');
+        function showAdvancedSettings(visible) {
+            advancedSettingsButton.toggleClass('active', visible).attr('aria-expanded', String(visible));
+            advancedSettingsButton.find('span').text(visible ? 'Hide Advanced' : 'Show Advanced');
+            $('.advanced-setting').toggle(visible);
+            $('input[name="show_advanced_settings"]').val(visible ? '1' : '0');
+        }
+        function restoreAdvancedSettings() {
+            const preference = getLocalStorage(preferenceKey, undefined, false);
+            showAdvancedSettings(preference === undefined ? configuredDefault : preference === '1');
+        }
+        restoreAdvancedSettings();
+        advancedSettingsButton.on('click', () => {
+            const visible = !advancedSettingsButton.hasClass('active');
+            setLocalStorage(preferenceKey, visible ? '1' : '0', false);
+            showAdvancedSettings(visible);
+        }).on('settings:reveal', () => showAdvancedSettings(true));
+        window.addEventListener('pageshow', restoreAdvancedSettings);
+        window.addEventListener('storage', (event) => {
+            if (event.storageArea === localStorage && (event.key === preferenceKey || event.key === null)) {
+                restoreAdvancedSettings();
+            }
         });
-    });
-
-    $('#nav-update').click(function () {
-        $(this).html('<i class="fa fa-fw fa-spin fa-refresh"></i> Checking');
-        checkUpdate(function () { $('#nav-update').html('<i class="fa fa-fw fa-arrow-alt-circle-up"></i> Check for Updates'); });
-    });
+    }
 
     % endif
 
@@ -406,13 +458,7 @@ ${next.modalIncludes()}
     });
 
     $('#search_form').submit(function (e) {
-        if ($('#query').val().trim() != '') {
-            $.ajax({
-                type: 'GET',
-                url: 'search',
-                data: { query: $('#query').val() }
-            })
-        } else {
+        if ($('#query').val().trim() === '') {
             e.preventDefault();
             if ($(window).width() >= 768) {
                 $('#search_button').removeClass('btn-inactive');

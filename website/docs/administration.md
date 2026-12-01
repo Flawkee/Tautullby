@@ -20,3 +20,5 @@ To reset the app, select **Factory Reset**, type `RESET`, and copy the generated
 Select the desired Git remote and branch under **Settings → General → Git Remote / Branch**. Use `main` for stable releases and `nightly` for staging. **Check for Updates** follows the configured channel. Git installations can also use **Checkout Branch** and **Repair Git Install** when applicable.
 
 Docker deployments update by pulling and recreating the container while keeping its data volume. See [Update the container](./installation.md#update-the-container).
+
+Maintainers can find the staging and production publishing steps in the [release process](https://github.com/Flawkee/Tautullby/blob/main/RELEASING.md).

@@ -1573,7 +1573,7 @@ def zipdir(path, ziph):
                                                os.path.join(path, '.')))
 
 
-def page(endpoint, *args, **kwargs):
+def page(endpoint, *args, instance_id=None, **kwargs):
     endpoints = {
         'pms_image_proxy': pms_image_proxy,
         'info': info_page,
@@ -1586,7 +1586,15 @@ def page(endpoint, *args, **kwargs):
     if endpoint in endpoints:
         params = endpoints[endpoint](*args, **kwargs)
 
-    return endpoint + '?' + urlencode(params)
+    if instance_id:
+        params['instance_id'] = instance_id
+    url = endpoint + '?' + urlencode(params)
+    if instance_id or endpoint not in endpoints:
+        return url
+
+    from tautullby import instances
+    # Images embedded in HTML load directly and never pass through the AJAX scope handler.
+    return instances.scoped_url(url)
 
 
 def pms_image_proxy(img=None, rating_key=None, width=None, height=None,
@@ -1860,4 +1868,7 @@ def base64str(text):
 
 
 def hash_pms_uuid():
-    return hashlib.sha256(tautullby.CONFIG.PMS_UUID.encode()).hexdigest()[:10]
+    from tautullby import instances
+
+    config = instances.registry.app if instances.registry else tautullby.CONFIG
+    return hashlib.sha256(config.PMS_UUID.encode()).hexdigest()[:10]

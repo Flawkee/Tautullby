@@ -491,7 +491,7 @@ class Graphs(object):
                   'series': series_output}
         return output
 
-    def get_total_plays_by_top_10_platforms(self, time_range='30', y_axis='plays', user_id=None, grouping=None):
+    def get_total_plays_by_top_10_platforms(self, time_range='30', y_axis='plays', user_id=None, grouping=None, limit=10):
         monitor_db = database.MonitorDatabase()
 
         time_range = helpers.cast_to_int(time_range) or 30
@@ -518,7 +518,7 @@ class Graphs(object):
                         "    GROUP BY %s) AS sh " \
                         "GROUP BY sh.platform " \
                         "ORDER BY total_count DESC, sh.platform ASC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
             else:
@@ -541,7 +541,7 @@ class Graphs(object):
                         "    GROUP BY %s) AS sh " \
                         "GROUP BY sh.platform " \
                         "ORDER BY total_duration DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
         except Exception as e:
@@ -585,7 +585,7 @@ class Graphs(object):
                   'series': series_output}
         return output
 
-    def get_total_plays_by_top_10_users(self, time_range='30', y_axis='plays', user_id=None, grouping=None):
+    def get_total_plays_by_top_10_users(self, time_range='30', y_axis='plays', user_id=None, grouping=None, limit=10, with_user_ids=False):
         monitor_db = database.MonitorDatabase()
 
         time_range = helpers.cast_to_int(time_range) or 30
@@ -615,7 +615,7 @@ class Graphs(object):
                         "JOIN users AS u ON u.user_id = sh.user_id " \
                         "GROUP BY sh.user_id " \
                         "ORDER BY total_count DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
             else:
@@ -641,7 +641,7 @@ class Graphs(object):
                         "JOIN users AS u ON u.user_id = sh.user_id " \
                         "GROUP BY sh.user_id " \
                         "ORDER BY total_duration DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
         except Exception as e:
@@ -660,7 +660,7 @@ class Graphs(object):
             if session_user_id:
                 categories.append(item['username'] if str(item['user_id']) == session_user_id else 'Emby User')
             else:
-                categories.append(item['friendly_name'])
+                categories.append(item['friendly_name'] or item['username'])
 
             series_1.append(item['tv_count'])
             series_2.append(item['movie_count'])
@@ -688,6 +688,8 @@ class Graphs(object):
 
         output = {'categories': categories,
                   'series': series_output}
+        if with_user_ids:
+            output["user_ids"] = [item["user_id"] for item in result]
         return output
 
     def get_total_plays_per_stream_type(self, time_range='30', y_axis='plays', user_id=None, grouping=None):
@@ -776,7 +778,7 @@ class Graphs(object):
                   'series': [series_1_output, series_2_output, series_3_output]}
         return output
 
-    def get_total_concurrent_streams_per_stream_type(self, time_range='30', user_id=None):
+    def get_total_concurrent_streams_per_stream_type(self, time_range='30', user_id=None, records_only=False):
         monitor_db = database.MonitorDatabase()
 
         time_range = helpers.cast_to_int(time_range) or 30
@@ -784,6 +786,27 @@ class Graphs(object):
 
         user_cond = self._make_user_cond(user_id)
 
+        try:
+            # Unlike the sibling graphs the time filter must be inside the
+            # main WHERE (there is no aggregate subquery), so the stopped
+            # index bounds the scan instead of reading every row ever
+            # recorded. The + on started stops SQLite from walking the
+            # started index to skip the sort, which reads every row too.
+            query = "SELECT date(session_history.started, 'unixepoch', 'localtime') AS date_played, " \
+                    "session_history.started, session_history.stopped, session_history.transcode_decision " \
+                    "FROM session_history " \
+                    "WHERE session_history.stopped >= %s %s " \
+                    "ORDER BY +session_history.started" % (timestamp, user_cond)
+
+            result = monitor_db.select(query)
+        except Exception as e:
+            logger.exception("Tautullby Graphs :: Unable to execute database query for get_total_concurrent_streams_per_stream_type: %s." % e)
+            return None
+
+        return result if records_only else self.concurrent_chart(result, time_range)
+
+    @staticmethod
+    def concurrent_chart(result, time_range):
         def calc_most_concurrent(result):
             times = []
             for item in result:
@@ -805,23 +828,6 @@ class Graphs(object):
                     count += d['count']
 
             return final_count
-
-        try:
-            # Unlike the sibling graphs the time filter must be inside the
-            # main WHERE (there is no aggregate subquery), so the stopped
-            # index bounds the scan instead of reading every row ever
-            # recorded. The + on started stops SQLite from walking the
-            # started index to skip the sort, which reads every row too.
-            query = "SELECT date(session_history.started, 'unixepoch', 'localtime') AS date_played, " \
-                    "session_history.started, session_history.stopped, session_history.transcode_decision " \
-                    "FROM session_history " \
-                    "WHERE session_history.stopped >= %s %s " \
-                    "ORDER BY +session_history.started" % (timestamp, user_cond)
-
-            result = monitor_db.select(query)
-        except Exception as e:
-            logger.exception("Tautullby Graphs :: Unable to execute database query for get_total_concurrent_streams_per_stream_type: %s." % e)
-            return None
 
         result_by_date_and_decision = helpers.group_by_keys(result, ('date_played', 'transcode_decision'))
         result_by_date = helpers.group_by_keys(result, 'date_played')
@@ -872,7 +878,7 @@ class Graphs(object):
                   'series': [series_1_output, series_2_output, series_3_output, series_4_output]}
         return output
 
-    def get_total_plays_by_source_resolution(self, time_range='30', y_axis='plays', user_id=None, grouping=None):
+    def get_total_plays_by_source_resolution(self, time_range='30', y_axis='plays', user_id=None, grouping=None, limit=10):
         monitor_db = database.MonitorDatabase()
 
         time_range = helpers.cast_to_int(time_range) or 30
@@ -900,7 +906,7 @@ class Graphs(object):
                         "JOIN session_history_media_info AS shmi ON shmi.id = sh.id " \
                         "GROUP BY resolution " \
                         "ORDER BY total_count DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
             else:
@@ -920,7 +926,7 @@ class Graphs(object):
                         "JOIN session_history_media_info AS shmi ON shmi.id = sh.id " \
                         "GROUP BY resolution " \
                         "ORDER BY total_duration DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
         except Exception as e:
@@ -950,7 +956,7 @@ class Graphs(object):
                   'series': [series_1_output, series_2_output, series_3_output]}
         return output
 
-    def get_total_plays_by_stream_resolution(self, time_range='30', y_axis='plays', user_id=None, grouping=None):
+    def get_total_plays_by_stream_resolution(self, time_range='30', y_axis='plays', user_id=None, grouping=None, limit=10):
         monitor_db = database.MonitorDatabase()
 
         time_range = helpers.cast_to_int(time_range) or 30
@@ -991,7 +997,7 @@ class Graphs(object):
                         "JOIN session_history_media_info AS shmi ON shmi.id = sh.id " \
                         "GROUP BY resolution " \
                         "ORDER BY total_count DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
             else:
@@ -1024,7 +1030,7 @@ class Graphs(object):
                         "JOIN session_history_media_info AS shmi ON shmi.id = sh.id " \
                         "GROUP BY resolution " \
                         "ORDER BY total_duration DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
         except Exception as e:
@@ -1054,7 +1060,7 @@ class Graphs(object):
                   'series': [series_1_output, series_2_output, series_3_output]}
         return output
 
-    def get_stream_type_by_top_10_platforms(self, time_range='30', y_axis='plays', user_id=None, grouping=None):
+    def get_stream_type_by_top_10_platforms(self, time_range='30', y_axis='plays', user_id=None, grouping=None, limit=10):
         monitor_db = database.MonitorDatabase()
 
         time_range = helpers.cast_to_int(time_range) or 30
@@ -1080,7 +1086,7 @@ class Graphs(object):
                         "    GROUP BY %s) AS sh " \
                         "GROUP BY sh.platform " \
                         "ORDER BY total_count DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
             else:
@@ -1098,7 +1104,7 @@ class Graphs(object):
                         "    GROUP BY %s) AS sh " \
                         "GROUP BY sh.platform " \
                         "ORDER BY total_duration DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
         except Exception as e:
@@ -1129,7 +1135,7 @@ class Graphs(object):
 
         return output
 
-    def get_stream_type_by_top_10_users(self, time_range='30', y_axis='plays', user_id=None, grouping=None):
+    def get_stream_type_by_top_10_users(self, time_range='30', y_axis='plays', user_id=None, grouping=None, limit=10, with_user_ids=False):
         monitor_db = database.MonitorDatabase()
 
         time_range = helpers.cast_to_int(time_range) or 30
@@ -1158,7 +1164,7 @@ class Graphs(object):
                         "JOIN users AS u ON u.user_id = sh.user_id " \
                         "GROUP BY u.user_id " \
                         "ORDER BY total_count DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
             else:
@@ -1179,7 +1185,7 @@ class Graphs(object):
                         "JOIN users AS u ON u.user_id = sh.user_id " \
                         "GROUP BY u.user_id " \
                         "ORDER BY total_duration DESC " \
-                        "LIMIT 10" % (timestamp, user_cond, group_by)
+                        "LIMIT %d" % (timestamp, user_cond, group_by, limit)
 
                 result = monitor_db.select(query)
         except Exception as e:
@@ -1197,7 +1203,7 @@ class Graphs(object):
             if session_user_id:
                 categories.append(item['username'] if str(item['user_id']) == session_user_id else 'Emby User')
             else:
-                categories.append(item['friendly_name'])
+                categories.append(item['friendly_name'] or item['username'])
 
             series_1.append(item['dp_count'])
             series_2.append(item['ds_count'])
@@ -1213,6 +1219,8 @@ class Graphs(object):
         output = {'categories': categories,
                   'series': [series_1_output, series_2_output, series_3_output]}
 
+        if with_user_ids:
+            output["user_ids"] = [item["user_id"] for item in result]
         return output
 
     def _make_user_cond(self, user_id, cond_prefix='AND'):

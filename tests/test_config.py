@@ -105,7 +105,7 @@ def test_upgrade_migrates_fresh_config_to_latest_version(tmp_path):
 
     config = tautullby.config.Config(str(ini_path))
 
-    assert config.CONFIG_VERSION == 23
+    assert config.CONFIG_VERSION == 24
     assert config.GIT_USER == "Flawkee"
     assert config.GIT_REPO == "Tautullby"
     assert config.HTTP_ROOT == ""
@@ -134,7 +134,7 @@ def test_upgrade_migrates_old_style_values(tmp_path):
 
     config = tautullby.config.Config(str(ini_path))
 
-    assert config.CONFIG_VERSION == 23
+    assert config.CONFIG_VERSION == 24
     assert config.PMS_UPDATE_CHANNEL == "beta"
     assert config.HTTP_ROOT == "/tautullby/"
     assert config.JWT_UPDATE_SECRET == 1
@@ -186,7 +186,7 @@ def test_upgrade_migrates_more_old_style_values(tmp_path, monkeypatch):
 
     config = tautullby.config.Config(str(ini_path))
 
-    assert config.CONFIG_VERSION == 23
+    assert config.CONFIG_VERSION == 24
     assert config.HTTP_ROOT == ""
     assert config.MONITOR_PMS_UPDATES == 0
     assert config.BUFFER_THRESHOLD == 10
@@ -196,6 +196,8 @@ def test_upgrade_migrates_more_old_style_values(tmp_path, monkeypatch):
     assert config.HTTP_HASHED_PASSWORD == 1
     assert config.HOME_STATS_CARDS.count("top_libraries") == 1
     assert (config.HOME_STATS_CARDS.index("top_libraries")
+            == config.HOME_STATS_CARDS.index("top_genres") - 1)
+    assert (config.HOME_STATS_CARDS.index("top_genres")
             == config.HOME_STATS_CARDS.index("top_users") - 1)
     assert config.ANON_REDIRECT == ""
     assert config.ANON_REDIRECT_DYNAMIC == 1

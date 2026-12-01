@@ -22,13 +22,14 @@
 
 from datetime import datetime, timedelta, timezone
 from hmac import compare_digest
-from urllib.parse import quote, unquote
+from urllib.parse import urlencode
 
 import cherrypy
 from hashing_passwords import check_hash
 import jwt
 
 import tautullby
+from tautullby import instance_web, instances
 from tautullby import logger, migration
 from tautullby.database import MonitorDatabase
 from tautullby.emby_users import is_emby_user_id
@@ -62,6 +63,7 @@ def emby_user_login(username, password):
         return None
 
     if tautullby.CONFIG.HTTP_EMBY_ADMIN and emby_user['is_admin'] and user_details['is_admin']:
+        user_details['native_id'] = emby_user['native_id']
         return user_details, 'admin'
 
     if (not tautullby.CONFIG.ALLOW_GUEST_ACCESS or not user_details['allow_guest']
@@ -94,9 +96,14 @@ def emby_user_login(username, password):
 
 def tautullby_login_disabled():
     """Return True when Allow Tautullby Login is off, Allow Emby Admin is on and the setup wizard is done."""
-    return bool(not tautullby.CONFIG.ALLOW_TAUTULLBY_LOGIN
-                and tautullby.CONFIG.HTTP_EMBY_ADMIN
-                and tautullby.CONFIG.FIRST_RUN_COMPLETE)
+    return bool(not tautullby.CONFIG.ALLOW_TAUTULLBY_LOGIN and tautullby.CONFIG.FIRST_RUN_COMPLETE
+                and emby_admin_login_available())
+
+
+def emby_admin_login_available():
+    if instances.registry:
+        return any(item.config.HTTP_EMBY_ADMIN for item in instances.registry.enabled())
+    return bool(tautullby.CONFIG.HTTP_EMBY_ADMIN)
 
 
 def check_credentials(username=None, password=None, token=None, admin_login='0', emby_login='0'):
@@ -113,6 +120,9 @@ def check_credentials(username=None, password=None, token=None, admin_login='0',
             user_details = {'user_id': None, 'username': username}
             if username == tautullby.CONFIG.HTTP_USERNAME and check_hash(password, tautullby.CONFIG.HTTP_PASSWORD):
                 return True, user_details, 'admin'
+
+    if emby_login and instances.current() and not instances.current().enabled:
+        return False, None, None
 
     if emby_login and username and password is not None and (
         tautullby.CONFIG.HTTP_EMBY_ADMIN or (admin_login != '1' and tautullby.CONFIG.ALLOW_GUEST_ACCESS)
@@ -137,35 +147,50 @@ def get_jwt_token():
         return jwt_token.value
 
 
-def check_jwt_token():
-    jwt_token = get_jwt_token()
-
-    if jwt_token:
+def decode_jwt_token():
+    token = get_jwt_token()
+    if token:
         try:
-            payload = jwt.decode(
-                jwt_token, tautullby.CONFIG.JWT_SECRET, leeway=timedelta(seconds=10), algorithms=[JWT_ALGORITHM]
-            )
+            return jwt.decode(token, tautullby.CONFIG.JWT_SECRET, leeway=timedelta(seconds=10),
+                              algorithms=[JWT_ALGORITHM])
         except (jwt.DecodeError, jwt.ExpiredSignatureError):
             return None
 
-        if not Users().get_user_login(jwt_token=jwt_token):
-            return None
 
+def check_jwt_token():
+    payload = decode_jwt_token()
+    if not payload:
+        return None
+    registry = instances.registry
+    source = login_instance(registry, payload)
+    if registry and (source is None or (payload.get('user_id') and not source.enabled)):
+        return None
+    with instances.scope(source):
+        if not Users().get_user_login(jwt_token=get_jwt_token()):
+            return None
         if is_emby_user_id(payload.get('user_id')):
             details = Users().get_user_details(user_id=payload['user_id'])
-            if not details or not details['is_active']:
+            if not details or not details['is_active'] or details['is_archived'] or details['deleted_user']:
                 return None
             if payload['user_group'] == 'guest' and (
                 not tautullby.CONFIG.ALLOW_GUEST_ACCESS or not details['allow_guest']
-                or details['deleted_user'] or details['is_archived']
             ):
                 return None
             if payload['user_group'] == 'admin' and (
                 not tautullby.CONFIG.HTTP_EMBY_ADMIN or not details['is_admin']
             ):
                 return None
+    if registry:
+        payload['instance_id'] = source.id
+    return payload
 
-        return payload
+
+def login_instance(registry, payload):
+    if not registry:
+        return None
+    if not payload.get('user_id'):
+        return registry.primary
+    return registry.get(payload.get('instance_id') or registry.primary.id)
 
 
 def check_auth(*args, **kwargs):
@@ -178,7 +203,7 @@ def check_auth(*args, **kwargs):
 
         if payload:
             cherrypy.request.login = payload
-
+            instance_web.authorize_session(payload)
             for condition in conditions:
                 # A condition is just a callable that returns true or false
                 if not condition():
@@ -188,11 +213,14 @@ def check_auth(*args, **kwargs):
             if cherrypy.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 raise cherrypy.HTTPError(401)
             
-            redirect_uri = cherrypy.request.path_info
-            if redirect_uri:
-                redirect_uri = '?redirect_uri=' + quote(redirect_uri)
-
-            raise cherrypy.HTTPRedirect(tautullby.HTTP_ROOT + "auth/logout" + redirect_uri)
+            request = cherrypy.request
+            destination = request.path_info
+            if request.query_string:
+                destination += '?' + request.query_string
+            query = {'redirect_uri': destination}
+            if getattr(request, 'emby_explicit', False) and instance_web.selected() != 'all':
+                query['instance_id'] = instance_web.selected()
+            raise cherrypy.HTTPRedirect(tautullby.HTTP_ROOT + 'auth/logout?' + urlencode(query))
 
 
 def requireAuth(*conditions):
@@ -334,13 +362,17 @@ class AuthController(object):
         """Called on logout"""
         jwt_token = get_jwt_token()
         if jwt_token:
-            Users().clear_user_login_token(jwt_token=jwt_token)
+            registry = instances.registry
+            payload = decode_jwt_token() or {}
+            source = login_instance(registry, payload)
+            with instances.scope(source):
+                Users().clear_user_login_token(jwt_token=jwt_token)
 
         logger.info("Tautullby WebAuth :: %s user '%s' logged out of Tautullby." % (user_group.capitalize(), username))
 
     def get_loginform(self, redirect_uri=''):
         from tautullby.webserve import serve_template
-        return serve_template(template_name="login.html", title="Login", redirect_uri=unquote(redirect_uri))
+        return serve_template(template_name="login.html", title="Login", redirect_uri=redirect_uri)
 
     @cherrypy.expose
     def index(self, *args, **kwargs):
@@ -376,10 +408,10 @@ class AuthController(object):
         cherrypy.request.login = None
         cherrypy.lib.sessions.expire()
 
-        if redirect_uri:
-            redirect_uri = '?redirect_uri=' + redirect_uri
-
-        raise cherrypy.HTTPRedirect(tautullby.HTTP_ROOT + "auth/login" + redirect_uri)
+        query = {'redirect_uri': redirect_uri} if redirect_uri else {}
+        if getattr(cherrypy.request, 'emby_explicit', False) and instance_web.selected() != 'all':
+            query['instance_id'] = instance_web.selected()
+        raise cherrypy.HTTPRedirect(tautullby.HTTP_ROOT + 'auth/login' + ('?' + urlencode(query) if query else ''))
 
     @cherrypy.expose
     @cherrypy.tools.allow(methods=['POST'])
@@ -419,9 +451,14 @@ class AuthController(object):
             if user_details.get('native_id'):
                 payload['emby_user_id'] = user_details['native_id']
 
+            registry = instances.registry
+            item = (instances.current() if emby_login == '1' else registry.primary) if registry else None
+            if item is not None:
+                payload['instance_id'] = item.id
             jwt_token = jwt.encode(payload, tautullby.CONFIG.JWT_SECRET, algorithm=JWT_ALGORITHM)
 
-            self.on_login(username=user_details['username'],
+            with instances.scope(item):
+                self.on_login(username=user_details['username'],
                           user_id=user_details['user_id'],
                           user_group=user_group,
                           success=True,

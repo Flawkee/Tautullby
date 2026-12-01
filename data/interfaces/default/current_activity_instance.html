@@ -65,13 +65,15 @@ DOCUMENTATION :: END
 % if session is not None:
 <%
     from collections import defaultdict
-    from tautullby.helpers import cast_to_int, get_percent, page, short_season
+    from functools import partial
+    from tautullby.helpers import cast_to_int, get_percent, page as build_page, short_season
     from tautullby.common import VIDEO_RESOLUTION_OVERRIDES, AUDIO_CODEC_OVERRIDES, EXTRA_TYPES
     import tautullby
 %>
 <%
     data = defaultdict(lambda: 'Unknown', **session)
-    sk = data['session_key']
+    sk = session.get('dashboard_key', data['session_key'])
+    page = partial(build_page, instance_id=session.get('instance_id'))
 
     href = page('info', data['rating_key'])
     parent_href = page('info', data['parent_rating_key'])
@@ -81,9 +83,11 @@ DOCUMENTATION :: END
     season = short_season(data['parent_title'])
 %>
 <div class="dashboard-activity-instance" id="activity-instance-${sk}" data-key="${sk}" data-id="${data['session_id']}"
+    data-session-key="${data['session_key']}" data-instance-id="${session.get('instance_id', '')}"
     data-rating_key="${data['rating_key']}" data-parent_rating_key="${data['parent_rating_key']}" data-grandparent_rating_key="${data['grandparent_rating_key']}"
     data-guid="${data['guid']}">
     <div class="dashboard-activity-container">
+        <%include file="instance_badges.html" args="sources=[session]"/>
         <%
             if data['live']:
                 background_url = page('pms_image_proxy', data['art'], data['rating_key'], 500, 280, 40, '282828', 3, fallback='art-live', refresh=True)

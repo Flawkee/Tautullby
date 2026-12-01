@@ -25,7 +25,8 @@ DOCUMENTATION :: END
 
 % if data:
 <%
-    from tautullby.helpers import page
+    from functools import partial
+    from tautullby.helpers import page as build_page
 
     types = ('movie', 'show', 'artist', 'photo')
     headers = {'movie': ('Movie Libraries', ('Movies', '', '')),
@@ -37,6 +38,7 @@ DOCUMENTATION :: END
 % if section_type in data:
 <%
     row0 = data[section_type][0]
+    page = partial(build_page, instance_id=row0.get('instance_id'))
 %>
 <div class="dashboard-stats-instance" id="library-stats-instance-${section_type}" data-section_type="${section_type}">
     <div class="dashboard-stats-container">
@@ -56,12 +58,14 @@ DOCUMENTATION :: END
                         <ul class="list-unstyled dashboard-stats-info-list">
                             % for section in data[section_type]:
                             <li class="dashboard-stats-info-item ${'expanded' if loop.index == 0 else ''}" data-stat_id="${section_type}"
+                                data-instance-id="${section.get('instance_id', '')}"
                                 data-art="${section.get('art')}" data-thumb="${section.get('thumb')}" data-library_art="${section.get('library_art')}">
                                 <div class="sub-list">${loop.index + 1}</div>
-                                <div class="sub-value">
-                                    <a href="${page('library', section['section_id'])}" title="${section['section_name']}">
+                                <div class="sub-value ${'with-instance-badge' if section.get('instance_id') else ''}">
+                                    <a href="${build_page('library', section['section_id'], instance_id=section.get('instance_id'))}" title="${section['section_name']}">
                                         ${section['section_name']}
                                     </a>
+                                    <%include file="instance_badges.html" args="sources=[section]"/>
                                 </div>
                                 % if headers[section_type][1][0]:
                                 <div class="sub-count">

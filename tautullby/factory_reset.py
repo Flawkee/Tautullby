@@ -21,7 +21,7 @@ from tautullby import database, logger, migration
 USERNAME = 'tautullby'
 _PENDING = '.factory-reset-request.json'
 _DATA_NAMES = (database.FILENAME, 'branding-logo.png', 'backups', 'cache',
-               'exports', 'logs', 'newsletters', 'update', 'version.lock', 'release.lock', migration.RECOVERY_DIR)
+               'exports', 'logs', 'newsletters', 'update', 'version.lock', 'release.lock', 'emby-instances.json', 'instances', migration.RECOVERY_DIR)
 _LISTENER = ('HTTP_HOST', 'HTTP_PORT', 'HTTP_ROOT', 'HTTP_PROXY', 'ENABLE_HTTPS',
              'HTTPS_CREATE_CERT', 'HTTPS_CERT', 'HTTPS_CERT_CHAIN', 'HTTPS_KEY')
 _lock = threading.Lock()

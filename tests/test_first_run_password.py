@@ -96,7 +96,7 @@ def test_upgrade_without_password(app_config, monkeypatch):
     saved = tautullby.config.Config(config._config_file)
     assert check_hash(password, saved.HTTP_PASSWORD)
     assert saved.HTTP_GENERATED_PASSWORD == saved.HTTP_PASSWORD
-    assert saved.CONFIG_VERSION == 23
+    assert saved.CONFIG_VERSION == 24
     # A remember-me cookie from before the upgrade no longer decodes.
     token = jwt.encode({"user_group": "admin"}, "0123456789abcdef0123456789abcdef", algorithm=webauth.JWT_ALGORITHM)
     with pytest.raises(jwt.DecodeError):
@@ -127,7 +127,7 @@ def test_upgrade_keeps_existing_password(app_config, monkeypatch):
     assert lines == []
     assert config.HTTP_PASSWORD == "existing"
     assert config.HTTP_USERNAME == ""
-    assert config.CONFIG_VERSION == 23
+    assert config.CONFIG_VERSION == 24
     assert not config.no_password_upgrade
     assert config.JWT_SECRET == "0123456789abcdef0123456789abcdef"
 
@@ -137,7 +137,7 @@ def test_upgrade_keeps_the_public_opt_out(app_config, monkeypatch):
     config, lines = upgrade(app_config, monkeypatch)
     assert lines == []
     assert config.HTTP_PASSWORD == ""
-    assert config.CONFIG_VERSION == 23
+    assert config.CONFIG_VERSION == 24
 
 
 def test_upgrade_during_wizard(app_config, monkeypatch):

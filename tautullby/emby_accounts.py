@@ -3,8 +3,8 @@
 from urllib.parse import quote, urlsplit
 
 import tautullby
-from tautullby import common, helpers
-from tautullby.emby import EmbyClient, configured_url, server_url
+from tautullby import common, helpers, instances
+from tautullby.emby import EmbyClient, configured_url, matches_instance, server_url
 from tautullby.emby_server import add, container
 from tautullby.emby_users import EmbyUsers, emby_user_id
 
@@ -35,18 +35,28 @@ def get_server_resources(return_presence=False, return_server=False, return_info
     destination = override or url
     use_key = not return_server or destination.rstrip('/') == configured_url().rstrip('/')
     client = EmbyAccounts(url=destination, token=None if use_key else '')
+    if not return_server and not matches_instance(client, fresh=True):
+        return 0 if return_presence else None
     info = client._get('/System/Info' if client.token else '/System/Info/Public')
     connected = isinstance(info, dict) and bool(info.get('Id'))
+    item = instances.current()
+    if (connected and not return_server and item and item.record['emby_id']
+            and str(info['Id']).casefold() != item.record['emby_id'].casefold()):
+        return 0 if return_presence else None
     if return_presence:
         return int(connected and bool(client.token))
     if connected:
         server.update(pms_name=info.get('ServerName') or server['pms_name'],
-                      pms_identifier=info['Id'], pms_version=info.get('Version', ''),
+                      pms_identifier=(item.record['emby_id'] if item and not return_server
+                                      and item.record['emby_id'] else info['Id']),
+                      pms_version=info.get('Version', ''),
                       pms_platform=info.get('OperatingSystemDisplayName') or info.get('OperatingSystem', ''),
                       pms_is_remote=int(bool(info.get('RemoteAddresses') and not info.get('LocalAddresses'))),
                       pms_emby_premiere=int(client.get_emby_premiere_status()) if client.token else 0)
     if return_server:
         return server
+    if connected and item and item.primary and client.token and instances.registry:
+        instances.registry.identify_primary(info['Id'])
     config.process_kwargs(server)
     config.write()
 

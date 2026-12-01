@@ -31,3 +31,5 @@ sessions/
 update/
 .factory-reset-request.json
 .upgrade-backup/
+emby-instances.json
+instances/

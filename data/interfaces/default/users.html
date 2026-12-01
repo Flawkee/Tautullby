@@ -132,28 +132,28 @@
                     if (users_to_delete.length > 0) {
                         $('#users-to-delete').prepend('<p>Are you REALLY sure you want to delete and purge all history for the following users:</p>');
                         for (var i = 0; i < users_to_delete.length; i++) {
-                            $('#users-to-delete').append('<li>' + $('div[data-id=' + users_to_delete[i] + '] > input').val() + '</li>');
+                            $('#users-to-delete').append($('<li>').text($('div[data-id="' + users_to_delete[i] + '"] > input').val()));
                         }
                     }
 
                     if (users_to_purge.length > 0) {
                         $('#users-to-purge').prepend('<p>Are you REALLY sure you want to purge all history for the following users:</p>');
                         for (var i = 0; i < users_to_purge.length; i++) {
-                            $('#users-to-purge').append('<li>' + $('div[data-id=' + users_to_purge[i] + '] > input').val() + '</li>');
+                            $('#users-to-purge').append($('<li>').text($('div[data-id="' + users_to_purge[i] + '"] > input').val()));
                         }
                     }
 
                     if (users_to_restore.length > 0) {
                         $('#users-to-restore').prepend('<p>Are you sure you want to restore the following users:</p>');
                         for (var i = 0; i < users_to_restore.length; i++) {
-                            $('#users-to-restore').append('<li>' + $('div[data-id=' + users_to_restore[i] + '] > input').val() + '</li>');
+                            $('#users-to-restore').append($('<li>').text($('div[data-id="' + users_to_restore[i] + '"] > input').val()));
                         }
                     }
 
                     $('#confirm-modal-delete').modal();
                     $('#confirm-modal-delete').one('click', '#confirm-delete', function () {
                         if (users_to_restore.length > 0) {
-                            $.ajax({
+                            postEmbyRows({
                                 url: 'undelete_user',
                                 type: 'POST',
                                 data: { row_ids: users_to_restore.join(',') },
@@ -168,7 +168,7 @@
                             });
                         }
                         if (users_to_purge.length > 0) {
-                            $.ajax({
+                            postEmbyRows({
                                 url: 'delete_all_user_history',
                                 type: 'POST',
                                 data: { row_ids: users_to_purge.join(',') },
@@ -182,7 +182,7 @@
                             });
                         }
                         if (users_to_delete.length > 0) {
-                            $.ajax({
+                            postEmbyRows({
                                 url: 'delete_user',
                                 type: 'POST',
                                 data: { row_ids: users_to_delete.join(',') },

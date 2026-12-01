@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.1201.1600
+
+- Monitor multiple Emby servers and switch between individual and combined views.
+- Manage connections, user permissions, notifications, and newsletters per instance. Existing installations migrate automatically.
+- Search one server or all enabled servers, with badges that open each server’s copy.
+- See top genres in Watch Statistics and personal Viewing Recaps.
+- Back up all instances together. Archive or delete disabled instances.
+- Manage all instances when signed in as an Emby administrator with Emby Admin Login enabled.
+- Fixed dashboard artwork and shared settings access across instances.
+- Fixed a security issue in Watch Statistics.
+
 ## 2026.1130.2254
 
 - Require a newer release version and matching changelog entry for changes to `nightly` and promotions to `main`.

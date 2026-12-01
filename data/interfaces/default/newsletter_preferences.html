@@ -16,6 +16,9 @@
 </head>
 <body><main>
     <h1>Newsletter preferences</h1>
+    % if emby_instance:
+    <p>${emby_instance.name}</p>
+    % endif
     % if saved:
     <p role="status">Preferences saved.</p>
     % endif
@@ -25,6 +28,9 @@
     <p>There are currently no newsletters available for this address.</p>
     % endif
     <form method="post" action="${http_root}newsletter_preferences">
+        % if emby_instance:
+        <input type="hidden" name="instance_id" value="${emby_instance.id}">
+        % endif
         <input type="hidden" name="token" value="${token}">
         <input type="hidden" name="newsletter_id" value="${newsletter_id or ''}">
         <input type="hidden" name="csrf_token" value="${_csrf_token}">

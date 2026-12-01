@@ -2642,34 +2642,21 @@ class PmsConnect(EmbyMediaMixin, EmbyServer):
                     helpers.get_xml_attr(h, 'type') not in search_results_list:
                     continue
 
-                if h.getElementsByTagName('Video'):
-                    result_data = h.getElementsByTagName('Video')
-                    for result in result_data:
+                for tag in ('Video', 'Directory', 'Track'):
+                    for result in h.getElementsByTagName(tag):
                         rating_key = helpers.get_xml_attr(result, 'ratingKey')
                         metadata = self.get_metadata_details(rating_key=rating_key)
-                        search_results_list[metadata['media_type']].append(metadata)
-
-                if h.getElementsByTagName('Directory'):
-                    result_data = h.getElementsByTagName('Directory')
-                    for result in result_data:
-                        rating_key = helpers.get_xml_attr(result, 'ratingKey')
-                        metadata = self.get_metadata_details(rating_key=rating_key)
+                        if not metadata or metadata.get('media_type') not in search_results_list:
+                            continue
                         search_results_list[metadata['media_type']].append(metadata)
 
                         if metadata['media_type'] == 'show':
-                            show_seasons = self.get_item_children(rating_key=metadata['rating_key'])
-                            if show_seasons['children_count'] != 0:
-                                for season in show_seasons['children_list']:
-                                    if season['rating_key']:
-                                        metadata = self.get_metadata_details(rating_key=season['rating_key'])
-                                        search_results_list['season'].append(metadata)
-
-                if h.getElementsByTagName('Track'):
-                    result_data = h.getElementsByTagName('Track')
-                    for result in result_data:
-                        rating_key = helpers.get_xml_attr(result, 'ratingKey')
-                        metadata = self.get_metadata_details(rating_key=rating_key)
-                        search_results_list[metadata['media_type']].append(metadata)
+                            children = self.get_item_children(rating_key=metadata['rating_key']) or {}
+                            for season in children.get('children_list', ()):
+                                if season['rating_key']:
+                                    details = self.get_metadata_details(rating_key=season['rating_key'])
+                                    if details and details.get('media_type') == 'season':
+                                        search_results_list['season'].append(details)
 
         output = {'results_count': sum(len(s) for s in search_results_list.values()),
                   'results_list': search_results_list

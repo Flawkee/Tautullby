@@ -52,10 +52,28 @@ originally_available_at Returns the air date of the item.
 DOCUMENTATION :: END
 </%doc>
 
-% if data != None:
-<%
-    from tautullby.helpers import page, short_season
+<%!
+    from functools import partial
+    from tautullby.helpers import page as build_page, short_season
 %>
+
+<%def name="source_badges(child)">
+    % if child.get('sources'):
+    <div class="search-result-sources">
+        % for source in child['sources']:
+        <a class="label dashboard-instance-badge" href="${build_page('info', source['rating_key'], instance_id=source['instance_id'])}"
+           title="${source['instance_name']}" aria-label="View ${child['title']} on ${source['instance_name']}">${source['instance_name']}</a>
+        % endfor
+    </div>
+    % endif
+</%def>
+
+% if data is not None:
+% if data.get('unavailable_instances'):
+<div class="alert alert-warning" role="status">
+    Could not search ${', '.join(data['unavailable_instances'])}.
+</div>
+% endif
 % if data['results_count'] > 0:
 % if 'collection' in data['results_list'] and data['results_list']['collection']:
 <div class="item-children-wrapper">
@@ -64,7 +82,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['collection']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face poster-item" style="background-image: url(${page('pms_image_proxy', child['thumb'], child['rating_key'], 300, 450, fallback='poster')});"></div>
@@ -89,7 +111,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['movie']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face poster-item" style="background-image: url(${page('pms_image_proxy', child['thumb'], child['rating_key'], 300, 450, fallback='poster')});"></div>
@@ -114,7 +140,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['show']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face poster-item" style="background-image: url(${page('pms_image_proxy', child['thumb'], child['rating_key'], 300, 450, fallback='poster')});"></div>
@@ -139,7 +169,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['season']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face poster-item" style="background-image: url(${page('pms_image_proxy', child['thumb'], child['rating_key'], 300, 450, fallback='poster')});"></div>
@@ -164,7 +198,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['episode']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face episode-item" style="background-image: url(${page('pms_image_proxy', child['thumb'], child['rating_key'], 500, 280, fallback='art')});"></div>
@@ -190,7 +228,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['artist']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face cover-item" style="background-image: url(${page('pms_image_proxy', child['thumb'], child['rating_key'], 300, 300, fallback='cover')});"></div>
@@ -214,7 +256,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['album']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face cover-item" style="background-image: url(${page('pms_image_proxy', child['thumb'], child['rating_key'], 300, 300, fallback='cover')});"></div>
@@ -239,7 +285,11 @@ DOCUMENTATION :: END
     </div>
     <ul class="item-children-instance list-unstyled">
         % for child in data['results_list']['track']:
+        <%
+            page = partial(build_page, instance_id=child.get('instance_id'))
+        %>
         <li>
+            ${source_badges(child)}
             <a href="${page('info', child['rating_key'])}" data-rating_key="${child['rating_key']}" data-library_name="${child['library_name']}">
                 <div class="item-children-poster">
                     <div class="item-children-poster-face cover-item" style="background-image: url(${page('pms_image_proxy', child['parent_thumb'], child['parent_rating_key'], 300, 300, fallback='cover')});">
@@ -266,7 +316,7 @@ DOCUMENTATION :: END
 % endif
 % else:
 <div class="item-children-wrapper">
-    No search results found.
+    ${ 'No search results from available instances.' if data.get('unavailable_instances') else 'No search results found.'}
 </div>
 % endif
 % endif

@@ -1,0 +1,6 @@
+<%page args="sources"/>
+% for source in sources:
+    % if source.get('instance_name'):
+    <span class="label dashboard-instance-badge" title="${source['instance_name']}">${source['instance_name']}</span>
+    % endif
+% endfor

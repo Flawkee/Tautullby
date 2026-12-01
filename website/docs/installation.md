@@ -101,9 +101,15 @@ python3 Tautullby.py
 
 On Windows, use `python Tautullby.py`. The startup log provides your first setup credentials. Open port 8181, sign in, and enter your Emby URL and API key. For unreleased changes, clone with `git clone --branch nightly https://github.com/Flawkee/Tautullby.git`.
 
+## Add more Emby servers
+
+The setup wizard connects your first Emby server. After setup, open **Settings → Emby Instances** and select **Add Emby instance**. Use the URL Tautullby can reach and a dedicated API key for that server. [Multiple Emby instances](./emby-instances.md)
+
 ## Upgrading an existing installation
 
 Stop Tautullby and back up its data directory and any separate configuration file. Upgrade using the same installation method and keep the same Docker volume or custom `--datadir` and `--config` arguments. The first start moves the previous database to `tautullby.db`, preserves settings and history, and renames the app's logs and scheduled backups. Installers that use the default system data directory move it to `Tautullby` automatically. The `.upgrade-backup` folder holds the previous database and configuration for recovery. To roll back, reinstall the older release and restore the full backup to its original location before starting it.
+
+The multi-instance upgrade registers your existing Emby server as the default and keeps its history and configuration. [Multi-instance data and backups](./emby-instances.md#data-and-backups)
 
 ## Installers
 
@@ -111,4 +117,4 @@ Use [GitHub Releases](https://github.com/Flawkee/Tautullby/releases) to find the
 
 ## Using an existing configuration
 
-Stop the previous instance and back up its data directory before moving it. Copy the data directory to the new installation or launch from source with `--datadir` pointing to it. At minimum, keep `config.ini` and `tautullby.db` together. Confirm the Emby URL and API key in **Settings → Emby Server** after starting the new instance.
+Stop the previous installation and back up its data directory before moving it. Copy the full data directory to the new installation or launch from source with `--datadir` pointing to it. For multi-instance installations, the data directory includes `emby-instances.json` and the `instances/` folder alongside `config.ini` and `tautullby.db`. After starting Tautullby, verify the server URLs and API keys under **Settings → Emby Instances**.

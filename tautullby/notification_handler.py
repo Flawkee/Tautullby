@@ -34,6 +34,7 @@ import arrow
 import musicbrainzngs
 
 import tautullby
+from tautullby import instances
 from tautullby import activity_processor
 from tautullby import common
 from tautullby import database
@@ -45,14 +46,16 @@ from tautullby import pmsconnect
 from tautullby import request
 
 
-def process_queue():
-    queue = tautullby.NOTIFY_QUEUE
+def process_queue(queue=None):
+    if queue is None:
+        queue = tautullby.NOTIFY_QUEUE
     while True:
         params = queue.get()
         
         if params is None:
+            queue.task_done()
             break
-        elif params:
+        elif params and queue is tautullby.NOTIFY_QUEUE:
             try:
                 if 'notification' in params:
                     notify(**params)
@@ -69,12 +72,14 @@ def process_queue():
 def start_threads(num_threads=1):
     logger.info("Tautullby NotificationHandler :: Starting background notification handler ({} threads).".format(num_threads))
     for x in range(num_threads):
-        thread = threading.Thread(target=process_queue)
+        thread = threading.Thread(target=instances.bind(process_queue), args=(tautullby.NOTIFY_QUEUE,))
         thread.daemon = True
         thread.start()
 
 
 def add_notifier_each(notifier_id=None, notify_action=None, stream_data=None, timeline_data=None, manual_trigger=False, **kwargs):
+    if instances.current() and not instances.current().enabled:
+        return
     if not notify_action:
         logger.warn("Tautullby NotificationHandler :: Notify called but no action received.")
         return
@@ -897,7 +902,7 @@ def build_media_notify_params(notify_action=None, session=None, timeline=None, m
     elif img_service == 'self-hosted' and (public_url := helpers.public_base_url()):
         img_hash = set_hash_image_info(img=poster_thumb, fallback=fallback)
         poster_info = {'poster_title': poster_title,
-                       'poster_url': public_url + 'image/' + img_hash}
+                       'poster_url': instances.scoped_url(public_url + 'image/' + img_hash)}
         notify_params.update(poster_info)
 
     if ((manual_trigger or tautullby.CONFIG.NOTIFY_GROUP_RECENTLY_ADDED_GRANDPARENT)

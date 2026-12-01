@@ -18,6 +18,7 @@ import json
 import sqlite3
 
 import tautullby
+from tautullby import emby_analytics, instances
 from tautullby import common
 from tautullby import database
 from tautullby import helpers
@@ -472,6 +473,11 @@ class ActivityProcessor(object):
                         #              % session['session_key'])
                         db.insert(table_name='session_history_metadata', value_dict=values)
                     database.bump_history_version()
+                    if instances.registry and session['media_type'] in ('movie', 'episode'):
+                        lookup_key = session['grandparent_rating_key'] if session['media_type'] == 'episode' else session['rating_key']
+                        if lookup_key and not db.select_single(
+                                'SELECT 1 FROM emby_item_identity WHERE item_id = ?', [str(lookup_key)]):
+                            emby_analytics.remember_items(pmsconnect.PmsConnect(), [lookup_key])
                     logger.info("Tautullby ActivityProcessor :: History written for session %s ratingKey %s (history id %s)."
                                 % (session['session_key'], session['rating_key'], last_id))
                 except sqlite3.OperationalError as e:

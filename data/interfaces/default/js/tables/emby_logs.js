@@ -14,7 +14,7 @@ var emby_log_table_options = {
     "language": {
                 "search": "Search: ",
                 "lengthMenu": "Show _MENU_ lines per page",
-                "emptyTable": "<a href='settings#tabs_tabs-emby_media_server'>No log information available. Have you set your logs folder in the settings?</a>",
+                "emptyTable": "<a href='emby_instances'>No log information available. Have you set the logs folder for this instance?</a>",
                 "info": "Showing _START_ to _END_ of _TOTAL_ lines",
                 "infoEmpty": "Showing 0 to 0 of 0 lines",
                 "infoFiltered": "(filtered from _MAX_ total lines)",

@@ -4743,17 +4743,39 @@ a[data-tab-destination] {
 .emby-instance-card summary { cursor: pointer; padding: 12px; background-color: #282a2d; }
 .emby-instance-card summary > span { margin-left: 8px; }
 .emby-instance-state { color: #aaa; }
-.emby-instance-card form { padding: 14px; }
-.emby-instance-card fieldset + fieldset { margin-top: 16px; }
+.emby-instance-card form { padding: 22px 24px; }
+.emby-instance-card fieldset + fieldset { margin-top: 26px; }
 .emby-instance-card legend { color: inherit; }
-.emby-instance-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 8px 14px; }
-.emby-instance-fields label > input, .emby-instance-fields label > select, .emby-instance-fields label > .input-group { margin-top: 4px; }
+.emby-instance-fields, .emby-instance-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 28px;
+}
+.emby-instance-field, .emby-instance-option { min-width: 0; }
 .emby-instance-fields .emby-instance-wide { grid-column: 1 / -1; }
-.emby-instance-options { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0; }
-.emby-instance-checkbox { font-weight: normal; }
-.emby-connection-info { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 0; overflow-wrap: anywhere; }
-.emby-connection-info div { min-width: 0; }
+.emby-instance-options { margin: 24px 0; }
+.emby-instance-options:first-of-type { margin-top: 0; }
+.emby-instance-checkbox { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.emby-instance-checkbox input { flex: none; }
+.emby-instance-form .help-block { margin: 6px 0 0; color: #b7b7b7; font-size: 0.93em; line-height: 1.45; }
+.emby-instance-option .help-block { margin-left: 21px; }
+.emby-connection-info {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 24px;
+    margin: 0;
+    padding-top: 16px;
+    border-top: 1px solid #45474a;
+    overflow-wrap: anywhere;
+}
 .emby-connection-info dd { color: #bdbdbd; }
+.emby-instance-form > .emby-instance-actions { margin-top: 22px; }
+.emby-instance-feedback { margin: 18px 0 0; }
+.emby-instance-feedback:empty { display: none; }
+@media (max-width: 767px) {
+    .emby-instance-card form { padding: 16px; }
+    .emby-instance-fields, .emby-instance-options, .emby-connection-info { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
 .emby-genre-panel, .multi-instance-view .table-card-back { margin-bottom: 12px; }
 .emby-genre-panel form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #emby-genre-list li { display: flex; align-items: center; gap: 12px; margin: 5px 0; }

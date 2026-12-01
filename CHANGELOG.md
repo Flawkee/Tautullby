@@ -4,7 +4,7 @@
 
 - Monitor multiple Emby servers from one installation. Switch between instance dashboards and combined activity, history, and rankings.
 - Each instance keeps its own Emby connection, user permissions, notification agents, newsletter deliveries, and subscriptions. Existing installations retain their data as the first instance.
-- Manage connections, monitoring, and the default server under Emby Instances. Instance-specific settings show the server name and open on the default instance from All.
+- Manage connections, monitoring, and the default server under Emby Instances, with help below each setting. Instance-specific settings show the server name and open on the default instance from All.
 - Emby administrators can manage all Tautullby instances and open release notes when Emby Admin Login is enabled on their sign-in instance.
 - See genre statistics in Graphs and personal Viewing Recaps. Back up all configured instances together.
 
